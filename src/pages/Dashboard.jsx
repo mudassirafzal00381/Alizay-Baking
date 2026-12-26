@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { collection, getDocs, orderBy, query, doc, onSnapshot, addDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase/config';
@@ -8,24 +8,24 @@ import { useAccess } from '../context/access';
 import { compressImage, isImageFile } from '../utils/image';
 import { getDashboardMetrics } from '../utils/metrics';
 import { statusLabel } from '../utils/orderStatus';
+import { useLiveOrders } from '../utils/useLiveOrders';
+import SourceBadge from '../components/SourceBadge';
+import SourceReport from '../components/SourceReport';
 import './Dashboard.css';
 
-const fetchDashboardMetrics = async () => {
-  // All orders: the cards show totals, so a part of the orders would be wrong
-  const [ordersSnap, usersSnap] = await Promise.all([
-    getDocs(query(collection(db, 'orders'), orderBy('createdAt', 'desc'))),
-    getDocs(collection(db, 'users'))
-  ]);
-  const read = (snap) => snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-  return getDashboardMetrics(read(ordersSnap), read(usersSnap));
+const fetchUsers = async () => {
+  const snapshot = await getDocs(collection(db, 'users'));
+  return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 };
 
 const Dashboard = () => {
   const { isOwner } = useAccess();
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ['dashboard_metrics'],
-    queryFn: fetchDashboardMetrics
-  });
+  // All orders, live: the cards show totals, so a part of the orders would be wrong
+  const live = useLiveOrders();
+  const users = useQuery({ queryKey: ['dashboard_users'], queryFn: fetchUsers });
+  const isLoading = live.isLoading || users.isLoading;
+  const isError = live.isError || users.isError;
+  const data = useMemo(() => getDashboardMetrics(live.orders, users.data || []), [live.orders, users.data]);
 
   const [sliders, setSliders] = useState([]);
   const [selectedFile, setSelectedFile] = useState(null);
@@ -139,6 +139,7 @@ const Dashboard = () => {
               </div>
             </div>
           </div>
+          <SourceReport orders={live.orders} />
           {/* graph  */}
 
           <div className="charts-grid">
@@ -201,6 +202,7 @@ const Dashboard = () => {
                   <thead>
                     <tr>
                       <th>Customer Name</th>
+                      <th>Source</th>
                       <th>Total Amount</th>
                       <th>Status</th>
                     </tr>
@@ -214,6 +216,7 @@ const Dashboard = () => {
                             {order.fulfillmentType === 'pickup' ? '🏪 Pickup' : '🚚 Delivery'}
                           </div>
                         </td>
+                        <td><SourceBadge order={order} /></td>
                         <td>PKR {Number(order.totalAmount || 0).toLocaleString()}</td>
                         <td>
                           <span className={`badge ${order.status === 'delivered' ? 'badge-success' :
@@ -228,7 +231,7 @@ const Dashboard = () => {
                     ))}
                     {(!data?.recentOrders || data.recentOrders.length === 0) && (
                       <tr>
-                        <td colSpan="3" style={{ textAlign: 'center', padding: '2rem' }}>No recent orders.</td>
+                        <td colSpan="4" style={{ textAlign: 'center', padding: '2rem' }}>No recent orders.</td>
                       </tr>
                     )}
                   </tbody>

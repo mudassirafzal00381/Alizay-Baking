@@ -1,5 +1,6 @@
 import { getRole } from '../context/access';
 import { toDate, todayString, toNumber } from './format';
+import { getSourceKey, SOURCES } from './orderSource';
 
 const isCancelled = (order) => order.status === 'cancelled' || order.status === 'rejected';
 
@@ -48,4 +49,26 @@ export const getDashboardMetrics = (orders, users, now = new Date()) => {
     })),
     trendData: days.map(({ date, revenue, orders: count }) => ({ date, revenue, orders: count }))
   };
+};
+
+// Orders, sales, cancelled orders and average order for every source, for orders placed
+// from the first to the last day (YYYY-MM-DD, both included)
+export const getSourceReport = (orders, from, to) => {
+  const rows = Object.fromEntries(['total', ...Object.keys(SOURCES)].map(key => [key, { key, orders: 0, sales: 0, cancelled: 0, kept: 0 }]));
+  orders.forEach(order => {
+    const created = toDate(order.createdAt);
+    const day = created && todayString(created);
+    if (!day || day < from || day > to) return;
+    [rows.total, rows[getSourceKey(order)]].forEach(row => {
+      row.orders += 1;
+      if (isCancelled(order)) row.cancelled += 1;
+      else row.kept += toNumber(order.totalAmount);
+      if (isRevenue(order)) row.sales += toNumber(order.totalAmount);
+    });
+  });
+  const { total, ...sources } = Object.fromEntries(Object.values(rows).map(({ kept, ...row }) => {
+    const count = row.orders - row.cancelled;
+    return [row.key, { ...row, average: count > 0 ? Math.round(kept / count) : 0 }];
+  }));
+  return { total, sources: Object.values(sources).filter(row => row.orders > 0) };
 };

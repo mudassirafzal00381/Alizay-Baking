@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 
 const env = { ...process.env };
+env.FUNCTIONS_DISCOVERY_TIMEOUT ||= '60'; // seconds to load functions/index.js; 10 is too short on a busy small computer
 
 if (process.platform === 'win32') {
   // An older Java may come first on this computer; the emulator needs 25

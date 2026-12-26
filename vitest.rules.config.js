@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 import { fakeFirebase, mobileAliases, mobileSource, root } from './tests/config/aliases.js';
 
 const common = { environment: 'node', testTimeout: 15000, hookTimeout: 30000 };
-// The emulator starts a new process for every call at the same moment, which is slow on a small computer
+// The first call of a function takes some seconds
 const slow = { ...common, testTimeout: 60000, hookTimeout: 60000 };
 
 // Runs inside the Firebase emulators: `npm run test:rules`

@@ -86,7 +86,7 @@ function App() {
   const ownerPage = (page) => <OwnerOnly>{page}</OwnerOnly>;
 
   return (
-    <AccessContext.Provider value={{ user, profile, role, isOwner: role === 'owner' }}>
+    <AccessContext.Provider value={{ user, profile, person: { uid: user.uid, name: profile.name }, role, isOwner: role === 'owner' }}>
       <Router>
         <Routes>
           <Route path="/" element={<Layout />}>

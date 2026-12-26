@@ -15,5 +15,5 @@ export const OWNER_PATHS = [
   '/products', '/categories', '/quick-actions', '/users', '/notifications', '/builder-options', '/settings',
 ];
 
-export const AccessContext = createContext({ user: null, profile: null, role: null, isOwner: false });
+export const AccessContext = createContext({ user: null, person: null, profile: null, role: null, isOwner: false });
 export const useAccess = () => useContext(AccessContext);

@@ -3,9 +3,14 @@ import { useState, useEffect } from 'react';
 import { collection, doc, updateDoc, onSnapshot, query, orderBy } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import ConvertOrderForm from '../components/ConvertOrderForm';
+import SourceBadge, { NewBadge } from '../components/SourceBadge';
+import { useAccess } from '../context/access';
+import { markOpened } from '../services/orders';
 import { getRequestDisplayData } from '../utils/customOrder';
 import { toDate } from '../utils/format';
 import { openImage } from '../utils/image';
+import { getSourceKey, SOURCES } from '../utils/orderSource';
+import { isNewOrder, orderCode } from '../utils/orderStatus';
 import { useNavigate } from 'react-router-dom';
 import { Eye, Loader2, MessageSquare, ArrowRight, X, Calendar, Search, Clock } from 'lucide-react';
 
@@ -30,6 +35,8 @@ const formatRequestDate = (req) => {
 const CustomOrders = () => {
   // Navigation, orders, and search states
   const navigate = useNavigate();
+  const { person } = useAccess();
+  const [sourceFilter, setSourceFilter] = useState('all');
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -56,6 +63,7 @@ const CustomOrders = () => {
   const handleOpenDetails = (req) => {
     setSelectedReq(req);
     setShowConvertForm(false);
+    if (isNewOrder(req)) markOpened('customOrders', req, person);
   };
 
 
@@ -84,10 +92,12 @@ const CustomOrders = () => {
 
   // Filter requests by search text
   const filteredOrders = orders.filter(order => {
+    if (sourceFilter !== 'all' && getSourceKey(order) !== sourceFilter) return false;
     if (!searchTerm) return true;
     const term = searchTerm.trim().toLowerCase().replace(/^#/, '');
     return (
       (order.id && order.id.toLowerCase().includes(term)) ||
+      String(order.orderNumber || '').toLowerCase().includes(term) ||
       (order.userName && order.userName.toLowerCase().includes(term)) ||
       (order.userPhone && String(order.userPhone).toLowerCase().includes(term))
     );
@@ -127,6 +137,15 @@ const CustomOrders = () => {
             </button>
           )}
         </div>
+        <select
+          style={{ border: '1px solid var(--glass-border)', borderRadius: 'var(--radius-sm)', padding: '0.5rem 1rem', fontFamily: 'Outfit', background: 'white', cursor: 'pointer' }}
+          aria-label="Filter by source"
+          value={sourceFilter}
+          onChange={(e) => setSourceFilter(e.target.value)}
+        >
+          <option value="all">All Sources</option>
+          {['website', 'android', 'ios', 'unverified', 'old'].map(key => <option key={key} value={key}>{SOURCES[key].emoji} {SOURCES[key].label}</option>)}
+        </select>
       </div>
 
       {/* Show loading spinner or table */}
@@ -169,8 +188,9 @@ const CustomOrders = () => {
                       style={{ fontWeight: '600', color: 'var(--color-primary)', cursor: 'pointer' }}
                       onClick={() => handleOpenDetails(req)}
                     >
-                      {req.id.slice(0, 8).toUpperCase()}
+                      {orderCode(req)} {isNewOrder(req) && <NewBadge />}
                       <div style={{ fontSize: '0.75rem', fontWeight: 'normal', color: 'var(--color-text-muted)', marginTop: '2px' }}>{reqDate}</div>
+                      <div style={{ marginTop: '6px' }}><SourceBadge order={req} /></div>
                     </td>
                     {/* Customer name and phone number */}
                     <td>
@@ -240,7 +260,7 @@ const CustomOrders = () => {
                             cursor: 'pointer'
                           }}
                           value={req.status || 'pending_review'}
-                          aria-label={`Status of request ${req.id.slice(0, 8).toUpperCase()}`}
+                          aria-label={`Status of request ${orderCode(req)}`}
                           disabled={Boolean(req.convertedOrderId)}
                           title={req.convertedOrderId ? 'Already an order: change its status on the Orders page' : undefined}
                           onChange={(e) => handleStatusChange(req, e.target.value)}
@@ -308,7 +328,8 @@ const CustomOrders = () => {
             <div style={{ borderBottom: '1px solid #f1f5f9', paddingBottom: '0.75rem', marginBottom: '1.5rem' }}>
               <h2 style={{ fontSize: '1.5rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
                 🍰 Custom Request Details
-                <span style={{ fontSize: '1rem', color: '#64748b', fontWeight: 'normal' }}>#{selectedReq.id.slice(0, 8).toUpperCase()}</span>
+                <span style={{ fontSize: '1rem', color: '#64748b', fontWeight: 'normal' }}>#{orderCode(selectedReq)}</span>
+                <SourceBadge order={selectedReq} />
               </h2>
               {selectedReq.createdAt && (
                 <div style={{ fontSize: '0.85rem', color: '#64748b', marginTop: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -432,7 +453,7 @@ const CustomOrders = () => {
                   ) : selectedReq.convertedOrderId ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1rem' }}>
                       <div style={{ background: 'rgba(16, 185, 129, 0.1)', color: '#10b981', padding: '12px', borderRadius: '8px', textAlign: 'center', fontWeight: 'bold', fontSize: '0.95rem' }}>
-                        ✓ Converted to Order #{selectedReq.convertedOrderId.slice(0, 8).toUpperCase()}
+                        ✓ Converted to Order #{orderCode({ orderNumber: selectedReq.orderNumber, id: selectedReq.convertedOrderId })}
                       </div>
                       <button
                         className="btn btn-secondary"

@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { useAccess } from '../context/access';
-import { statusLabel } from '../utils/orderStatus';
+import SourceBadge, { NewBadge } from '../components/SourceBadge';
+import { isNewOrder, orderCode, statusLabel } from '../utils/orderStatus';
 import { Search as SearchIcon, Package, ShoppingBag, User, Loader2 } from 'lucide-react';
 
 const read = async (name) => {
@@ -26,7 +27,7 @@ const findMatches = (data, term) => {
   if (!data || !q) return { orders: [], products: [], users: [] };
   const has = (...values) => values.some(value => String(value ?? '').toLowerCase().includes(q));
   return {
-    orders: data.orders.filter(o => has(o.id, o.userName, o.userPhone, o.shippingAddress?.phone)),
+    orders: data.orders.filter(o => has(o.id, o.orderNumber, o.userName, o.userPhone, o.shippingAddress?.phone)),
     products: data.products.filter(p => has(p.name, p.category)),
     users: data.users.filter(u => has(u.name, u.email, u.phone))
   };
@@ -84,7 +85,7 @@ const Search = () => {
               {results.orders.slice(0, 10).map(order => (
                 <div key={order.id} style={{ padding: '1rem', background: 'rgba(255,255,255,0.5)', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }} onClick={() => navigate(`/orders?search=${order.id}`)}>
                   <div>
-                    <strong>#{order.id.slice(0,8).toUpperCase()}</strong> - {order.userName || 'Guest'}
+                    <strong>#{orderCode(order)}</strong> - {order.userName || 'Guest'} <SourceBadge order={order} /> {isNewOrder(order) && <NewBadge />}
                   </div>
                   <span className="badge badge-primary">{statusLabel(order.status)}</span>
                 </div>

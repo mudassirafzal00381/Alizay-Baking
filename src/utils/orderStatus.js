@@ -17,14 +17,21 @@ export const statusLabel = (status) =>
   ORDER_STATUSES.find(([value]) => value === status)?.[1]
   || String(status || 'placed').replace(/_/g, ' ');
 
+// The short number of an order or request. Older ones have no number: part of their ID is shown.
+export const orderCode = (order) => order?.orderNumber || String(order?.id || '').slice(0, 8).toUpperCase();
+
+// "New" until somebody of the bakery has opened it
+export const isNewOrder = (order) =>
+  !order.openedAt && ['placed', 'waiting_for_approval', 'pending', 'pending_review'].includes(order.status || 'placed');
+
 export const PAYMENT_METHODS_MAP = {
   cod: 'Cash on Delivery 💵'
 };
 export const paymentLabel = (method) => PAYMENT_METHODS_MAP[method] || PAYMENT_METHODS_MAP.cod;
 
 // Message sent to the customer when the status of an order changes
-export const getStatusMessage = (orderId, status) => {
-  const shortId = orderId ? `#${orderId.slice(0, 8).toUpperCase()}` : '';
+export const getStatusMessage = (order, status) => {
+  const shortId = `#${orderCode(order)}`;
   switch (status) {
     case 'confirmed':
       return { title: 'Order Confirmed! 👨‍🍳', body: `Your order ${shortId} has been confirmed and is being prepared.` };

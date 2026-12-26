@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { CheckCircle2, Loader2, ShoppingBag } from 'lucide-react';
+import { useAccess } from '../context/access';
 import { convertRequest } from '../services/customOrders';
 import { getInitialWeight } from '../utils/customOrder';
 import { todayString } from '../utils/format';
@@ -17,6 +18,7 @@ const Field = ({ label, wide, children }) => (
 // Used by the Custom Orders and Messages pages. Give it `key={request.id}` so that
 // one customer's address and date never carry over to the next request.
 const ConvertOrderForm = ({ request, onBack, onDone, onBusyChange }) => {
+  const { person } = useAccess();
   const [form, setForm] = useState({
     price: request.quotePrice ? String(request.quotePrice) : '',
     weight: getInitialWeight(request),
@@ -44,7 +46,7 @@ const ConvertOrderForm = ({ request, onBack, onDone, onBusyChange }) => {
     setIsConverting(true);
     onBusyChange?.(true);
     try {
-      const orderId = await convertRequest(request, form);
+      const orderId = await convertRequest(request, form, person);
       alert('Order created successfully!');
       onDone(orderId);
     } catch (error) {

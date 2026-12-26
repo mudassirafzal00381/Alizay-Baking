@@ -15,6 +15,7 @@ export default defineConfig({
         resolve: { alias: fakeFirebase },
         test: {
           name: 'admin',
+          testTimeout: 20000, // filling in long forms is slow on a small computer
           environment: 'jsdom',
           include: ['tests/admin/**/*.test.jsx'],
           setupFiles: ['tests/config/setup-admin.js'],

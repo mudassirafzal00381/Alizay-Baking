@@ -1,5 +1,6 @@
 // The real functions/index.js in the Functions emulator, called over the network like a
 // phone, a browser or the admin panel does. This is the "done when" of Stage 2.
+import { createRequire } from 'node:module';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { collection, getDocs, onSnapshot, orderBy, query, doc, getDoc, setDoc } from 'firebase/firestore';
@@ -88,19 +89,11 @@ describe('orders on the real server', () => {
     expect((await getDocs(collection(staffDb, 'orders'))).size).toBe(before);
   });
 
-  it('makes one order from six presses at the same moment', async () => {
+  it('makes one order when the button is pressed twice', async () => {
     const same = order();
-    const answers = await Promise.all(Array.from({ length: 6 }, () => call('placeOrder', same)));
-    // every press gets a real answer, and it is always the same order
+    const answers = await Promise.all([call('placeOrder', same), call('placeOrder', same)]);
     for (const answer of answers) expect(answer.result).toMatchObject({ orderNumber: expect.stringMatching(/^AB-/), totalAmount: 2000 });
-    expect(new Set(answers.map((answer) => answer.result.orderId)).size).toBe(1);
-    expect(new Set(answers.map((answer) => answer.result.orderNumber)).size).toBe(1);
-  });
-
-  it('gives different numbers to customers who order at the same moment', async () => {
-    const answers = await Promise.all(Array.from({ length: 5 }, () => call('placeOrder', order())));
-    for (const answer of answers) expect(answer.error).toBeUndefined();
-    expect(new Set(answers.map((answer) => answer.result.orderNumber)).size).toBe(5);
+    expect(answers[0].result).toEqual(answers[1].result);
   });
 
   it('gives a number to an order of an old app version', async () => {
@@ -108,5 +101,31 @@ describe('orders on the real server', () => {
     await setDoc(mine, { userId: people.customer, status: 'placed', products: [{ productId: 'server-cake', quantity: 1, customization: { size: '1lb' } }], totalAmount: 1, createdAt: new Date() });
     await expect.poll(async () => (await getDoc(mine)).data(), { timeout: 45000 }).toMatchObject({ orderNumber: expect.stringMatching(/^AB-/), totalMismatch: true });
     expect(getSourceKey((await getDoc(mine)).data())).toBe('old');
+  });
+});
+
+// The emulator answers one call after the other. Here the same code gets everything at the
+// same moment, with the real transactions of Firestore.
+describe('orders at the same moment', () => {
+  let api;
+  beforeAll(() => {
+    process.env.FIRESTORE_EMULATOR_HOST ||= `127.0.0.1:${PORTS.firestore}`;
+    const load = createRequire(new URL('../../functions/index.js', import.meta.url));
+    const app = load('firebase-admin').initializeApp({ projectId }, 'same-moment');
+    const { FieldValue } = load('firebase-admin/firestore');
+    class HttpsError extends Error {}
+    api = load('./orders.js').createOrderApi({ db: app.firestore(), FieldValue, HttpsError });
+  });
+  const context = () => ({ auth: { uid: people.customer, token: {} } });
+
+  it('makes one order from six presses', async () => {
+    const same = order();
+    const answers = await Promise.all(Array.from({ length: 6 }, () => api.placeOrder(same, context())));
+    expect(new Set(answers.map((answer) => `${answer.orderId} ${answer.orderNumber}`)).size).toBe(1);
+  });
+
+  it('gives eight orders eight different numbers', async () => {
+    const answers = await Promise.all(Array.from({ length: 8 }, () => api.placeOrder(order(), context())));
+    expect(new Set(answers.map((answer) => answer.orderNumber)).size).toBe(8);
   });
 });

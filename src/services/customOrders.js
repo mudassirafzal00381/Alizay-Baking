@@ -2,9 +2,11 @@ import { collection, doc, getDoc, serverTimestamp, updateDoc, writeBatch } from 
 import { db } from '../firebase/config';
 import { buildCustomOrderProduct, getRequestDisplayData } from '../utils/customOrder';
 import { parsePrice, todayString } from '../utils/format';
+import { orderCode } from '../utils/orderStatus';
 import { notifyCustomer, sendBakeryMessage } from './chat';
+import { addHistory } from './orders';
 
-const shortId = (id) => `#${id.slice(0, 8).toUpperCase()}`;
+const shortId = (order) => `#${orderCode(order)}`;
 
 // Returns the first problem with the form, or null when it can be submitted
 export const checkConversion = (form) => {
@@ -19,8 +21,9 @@ export const checkConversion = (form) => {
   return null;
 };
 
-// Turn a custom request into an order. Returns the new order ID.
-export const convertRequest = async (request, form) => {
+// Turn a custom request into an order. Returns the new order ID. The order keeps the number
+// and the source of the request. `person` is the signed-in account { uid, name }.
+export const convertRequest = async (request, form, person) => {
   const problem = checkConversion(form);
   if (problem) throw new Error(problem);
 
@@ -28,7 +31,7 @@ export const convertRequest = async (request, form) => {
   const latest = await getDoc(requestRef);
   if (!latest.exists()) throw new Error('This request no longer exists.');
   if (latest.data().convertedOrderId) {
-    throw new Error(`This request has already been converted to order ${shortId(latest.data().convertedOrderId)}.`);
+    throw new Error(`This request has already been converted to order ${shortId({ orderNumber: latest.data().orderNumber, id: latest.data().convertedOrderId })}.`);
   }
 
   const isPickup = form.fulfillment === 'pickup';
@@ -38,7 +41,14 @@ export const convertRequest = async (request, form) => {
 
   // Both changes are saved together, so a request can never lose its order
   const batch = writeBatch(db);
+  const lastChange = addHistory(batch, orderRef, person, { action: 'created', from: '', to: 'confirmed' });
+  const origin = Object.fromEntries(['orderNumber', 'source', 'claimedPlatform', 'appVersion', 'campaign']
+    .filter(key => latest.data()[key] !== undefined).map(key => [key, latest.data()[key]]));
   batch.set(orderRef, {
+    ...origin,
+    lastChange,
+    openedAt: serverTimestamp(),
+    openedBy: person.uid,
     userId: request.userId || 'guest',
     userName: request.userName || 'Customer',
     userPhone: request.userPhone || '',
@@ -67,12 +77,12 @@ export const convertRequest = async (request, form) => {
     const results = await Promise.allSettled([
       sendBakeryMessage(
         request.userId,
-        `🎉 Custom cake request has been approved and confirmed as Order ${shortId(orderRef.id)}!\nDelivery/Collection Date: ${form.date} (${form.timeSlot})`,
+        `🎉 Custom cake request has been approved and confirmed as Order ${shortId({ ...origin, id: orderRef.id })}!\nDelivery/Collection Date: ${form.date} (${form.timeSlot})`,
         { preview: '🎉 Custom order confirmed!', userName: request.userName }
       ),
       notifyCustomer(request.userId, {
         title: 'Custom Cake Order Confirmed! 🎉',
-        body: `Your custom cake request ${shortId(request.id)} has been converted into a confirmed order. Delivery date: ${form.date}.`,
+        body: `Your custom cake request ${shortId(request)} has been converted into a confirmed order. Delivery date: ${form.date}.`,
         type: 'order',
         orderId: orderRef.id
       })
@@ -96,7 +106,7 @@ export const sendQuote = async (request, value) => {
   );
   await notifyCustomer(request.userId, {
     title: 'Custom Cake Quote Sent! 💰',
-    body: `We have sent a quotation of PKR ${price.toLocaleString()} for request ${shortId(request.id)}. Check details in chat!`,
+    body: `We have sent a quotation of PKR ${price.toLocaleString()} for request ${shortId(request)}. Check details in chat!`,
     type: 'chat'
   }).catch((error) => console.error('Quote sent, but not the notification:', error));
   return price;

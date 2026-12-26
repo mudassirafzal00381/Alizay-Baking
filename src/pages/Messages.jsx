@@ -8,7 +8,8 @@ import { sendQuote } from '../services/customOrders';
 import { getRequestDisplayData } from '../utils/customOrder';
 import { toDate } from '../utils/format';
 import { openImage } from '../utils/image';
-import { statusLabel } from '../utils/orderStatus';
+import SourceBadge from '../components/SourceBadge';
+import { orderCode, statusLabel } from '../utils/orderStatus';
 import { Send, Loader2, MessageSquare, ShoppingBag, X, ArrowRight } from 'lucide-react';
 
 const Messages = () => {
@@ -324,7 +325,7 @@ const Messages = () => {
                               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 'bold', fontSize: '0.85rem', marginBottom: '4px' }}>
                                 <ShoppingBag size={14} /> Shared Order Details
                               </div>
-                              <div style={{ fontSize: '0.9rem' }}>Order ID: {msg.orderInfo.orderId?.slice(0, 8).toUpperCase()}</div>
+                              <div style={{ fontSize: '0.9rem' }}>Order ID: {orderCode({ orderNumber: msg.orderInfo.orderNumber, id: msg.orderInfo.orderId })}</div>
                               <div style={{ fontSize: '0.8rem', opacity: 0.9 }}>Total: PKR {Math.round(msg.orderInfo.totalAmount || 0).toLocaleString()}</div>
                               <div style={{ fontSize: '0.8rem', opacity: 0.9 }}>Status: {statusLabel(msg.orderInfo.status)}</div>
                             </div>
@@ -447,7 +448,7 @@ const Messages = () => {
             </button>
 
             <h2 style={{ fontSize: '1.4rem', fontWeight: 'bold', marginBottom: '1.5rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              🍰 Custom Request Details <span style={{ fontSize: '0.95rem', color: '#64748b', fontWeight: 'normal' }}>#{activeCustomReq.id.slice(0, 8).toUpperCase()}</span>
+              🍰 Custom Request Details <span style={{ fontSize: '0.95rem', color: '#64748b', fontWeight: 'normal' }}>#{orderCode(activeCustomReq)}</span> <SourceBadge order={activeCustomReq} />
             </h2>
 
             <div style={{ display: 'grid', gridTemplateColumns: showConvertForm ? '1fr' : '1fr 1fr', gap: '2rem' }}>
@@ -571,7 +572,7 @@ const Messages = () => {
                     </button>
                   ) : activeCustomReq.convertedOrderId ? (
                     <div style={{ background: 'rgba(16, 185, 129, 0.1)', color: '#10b981', padding: '10px', borderRadius: '8px', textAlign: 'center', fontWeight: 'bold', fontSize: '0.85rem' }}>
-                      ✓ Converted to Order #{activeCustomReq.convertedOrderId.slice(0, 8).toUpperCase()}
+                      ✓ Converted to Order #{orderCode({ orderNumber: activeCustomReq.orderNumber, id: activeCustomReq.convertedOrderId })}
                     </div>
                   ) : null}
                 </div>

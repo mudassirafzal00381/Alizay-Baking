@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Header from './Header';
 import ErrorBoundary from './ErrorBoundary';
+import OrderAlerts from './OrderAlerts';
 
 const Layout = () => {
   const [menuOpen, setMenuOpen] = useState(false); // only used on small screens
@@ -20,6 +21,7 @@ const Layout = () => {
           </ErrorBoundary>
         </main>
       </div>
+      <OrderAlerts />
     </div>
   );
 };

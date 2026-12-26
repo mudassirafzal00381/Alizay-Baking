@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Bell, Search, Menu, X } from 'lucide-react';
 import { useAccess } from '../context/access';
+import AlertButton from './AlertButton';
 import './Header.css';
 
 const Header = ({ onMenuClick }) => {
@@ -42,6 +43,7 @@ const Header = ({ onMenuClick }) => {
       </div>
       
       <div className="header-right">
+        <AlertButton />
         {isOwner && (
           <Link to="/notifications" className="notification-btn" aria-label="Notifications" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Bell size={20} />

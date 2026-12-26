@@ -1,26 +1,22 @@
 // Import React, Firebase, and icons
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { collection, getDocs, doc, deleteDoc, orderBy, query } from 'firebase/firestore';
+import { doc, deleteDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { useSaveMutation } from '../utils/useSaveMutation';
 import { useAccess } from '../context/access';
-import { changeOrderStatus } from '../services/orders';
-import { isCake, toNumber } from '../utils/format';
+import AddOrderForm from '../components/AddOrderForm';
+import OrderHistory from '../components/OrderHistory';
+import SourceBadge, { NewBadge } from '../components/SourceBadge';
+import { changeOrderStatus, markOpened } from '../services/orders';
+import { downloadCsv, ordersToCsv } from '../utils/csv';
+import { isCake, todayString, toNumber } from '../utils/format';
 import { openImage } from '../utils/image';
-import { FINAL_STATUSES, ORDER_STATUSES, paymentLabel, statusLabel } from '../utils/orderStatus';
-import { Search, Filter, Eye, Edit, Trash, Loader2, X, ShoppingBag, Calendar, MapPin, User } from 'lucide-react';
-
-// Get all orders from Firestore
-const fetchOrders = async () => {
-  const ordersQuery = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
-  const querySnapshot = await getDocs(ordersQuery);
-  return querySnapshot.docs.map(doc => ({
-    id: doc.id,
-    ...doc.data()
-  }));
-};
+import { getSourceKey, SOURCES } from '../utils/orderSource';
+import { FINAL_STATUSES, isNewOrder, ORDER_STATUSES, orderCode, paymentLabel, statusLabel } from '../utils/orderStatus';
+import { printSlip } from '../utils/slips';
+import { useLiveOrders } from '../utils/useLiveOrders';
+import { Download, Plus, Printer, Search, Filter, Eye, Edit, Trash, Loader2, X, ShoppingBag, Calendar, MapPin, User } from 'lucide-react';
 
 // Getcake size number 
 const getMultiplier = (size) => {
@@ -35,6 +31,8 @@ const Orders = () => {
   const [searchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState(searchParams.get('search') || '');
   const [statusFilter, setStatusFilter] = useState('All Statuses');
+  const [sourceFilter, setSourceFilter] = useState('all');
+  const [isAdding, setIsAdding] = useState(false);
 
   // Sync search box with URL (a new search from the results page)
   const urlTerm = searchParams.get('search');
@@ -49,27 +47,21 @@ const Orders = () => {
   const [orderStatus, setOrderStatus] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
-  // Fetch all orders using ReactQuery
-  const queryClient = useQueryClient();
-  const { isOwner } = useAccess();
+  const { isOwner, person } = useAccess();
 
-  const { data: orders = [], isLoading, isError } = useQuery({
-    queryKey: ['orders'],
-    queryFn: fetchOrders
-  });
+  // All orders, live
+  const { orders, isLoading, isError } = useLiveOrders();
 
   // Update order status in Firestore,notify customer ,refresh order list
   const mutation = useSaveMutation({
     mutationFn: async ({ order, status }) => {
-      await changeOrderStatus(order, status);
+      await changeOrderStatus(order, status, person);
       return true;
     },
     onError: (error) => {
       console.error('Error updating order:', error);
       alert(error.code ? 'Failed to update the order. Please try again.' : error.message);
-    },
-    // also after an error: the list may be out of date
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['orders'] })
+    }
   });
 
   // Returns true when the new status has been saved
@@ -96,9 +88,6 @@ const Orders = () => {
     onError: (error) => {
       console.error('Error deleting order:', error);
       alert('Failed to delete the order.');
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['orders'] });
     }
   });
 
@@ -113,7 +102,10 @@ const Orders = () => {
   const openModal = (order) => {
     setSelectedOrder(order);
     setOrderStatus(order.status || 'placed');
+    if (isNewOrder(order)) markOpened('orders', order, person);
   };
+
+  const handleExport = () => downloadCsv(ordersToCsv(filteredOrders), `orders-${todayString()}.csv`);
 
   // Save updated order status
   const handleSaveDetails = async () => {
@@ -130,12 +122,14 @@ const Orders = () => {
   const filteredOrders = orders.filter(order => {
     const term = searchTerm.trim().toLowerCase().replace(/^#/, '');
     const matchesSearch = (order.id && order.id.toLowerCase().includes(term)) ||
+      String(order.orderNumber || '').toLowerCase().includes(term) ||
       (order.userName && order.userName.toLowerCase().includes(term)) ||
       (order.userPhone && String(order.userPhone).toLowerCase().includes(term)) ||
       (order.shippingAddress?.phone && String(order.shippingAddress.phone).toLowerCase().includes(term));
 
     const matchesStatus = statusFilter === 'All Statuses' || (order.status || 'placed') === statusFilter;
-    return matchesSearch && matchesStatus;
+    const matchesSource = sourceFilter === 'all' || getSourceKey(order) === sourceFilter;
+    return matchesSearch && matchesStatus && matchesSource;
   });
 
 
@@ -150,6 +144,16 @@ const Orders = () => {
         <div>
           <h1 style={{ fontSize: '1.75rem' }}>Order Management</h1>
           <p style={{ color: 'var(--color-text-muted)' }}>Track and update customer orders.</p>
+        </div>
+        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          {isOwner && (
+            <button type="button" className="btn btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: '6px' }} disabled={filteredOrders.length === 0} onClick={handleExport} title="Download the orders in this list for Excel">
+              <Download size={16} /> Export CSV
+            </button>
+          )}
+          <button type="button" className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '6px' }} onClick={() => setIsAdding(true)}>
+            <Plus size={16} /> Add Order
+          </button>
         </div>
       </div>
 
@@ -188,6 +192,15 @@ const Orders = () => {
             {ORDER_STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </div>
+        <select
+          style={{ background: 'white', padding: '0.5rem 1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--glass-border)', outline: 'none', fontFamily: 'Outfit', cursor: 'pointer' }}
+          aria-label="Filter by source"
+          value={sourceFilter}
+          onChange={(e) => setSourceFilter(e.target.value)}
+        >
+          <option value="all">All Sources</option>
+          {Object.entries(SOURCES).map(([key, { emoji, label }]) => <option key={key} value={key}>{emoji} {label}</option>)}
+        </select>
       </div>
 
       {/* Same-Day Pending Approvals Section */}
@@ -214,7 +227,8 @@ const Orders = () => {
               return (
                 <div key={order.id} className="glass" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '8px', border: '1px solid rgba(255,255,255,0.7)', background: 'white', borderRadius: '10px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px dashed #e2e8f0', paddingBottom: '8px', marginBottom: '4px' }}>
-                    <span style={{ fontWeight: '700', color: 'var(--color-primary)' }}>#{order.id.slice(0, 8).toUpperCase()}</span>
+                    <span style={{ fontWeight: '700', color: 'var(--color-primary)' }}>#{orderCode(order)} {isNewOrder(order) && <NewBadge />}</span>
+                    <SourceBadge order={order} />
                     <span style={{ fontSize: '0.8rem', fontWeight: '600', color: '#64748b', background: '#e2e8f0', padding: '2px 8px', borderRadius: '4px' }}>
                       {paymentLabel(order.paymentMethod)}
                     </span>
@@ -308,6 +322,7 @@ const Orders = () => {
             <thead>
               <tr>
                 <th>Order ID</th>
+                <th>Source</th>
                 <th>Customer Info</th>
                 <th>Product Details</th>
                 <th>Delivery Date & Time</th>
@@ -335,13 +350,14 @@ const Orders = () => {
                       style={{ fontWeight: '600', color: 'var(--color-primary)', cursor: 'pointer' }}
                       onClick={() => openModal(order)}
                     >
-                      {order.id.slice(0, 8).toUpperCase()}
+                      {orderCode(order)} {isNewOrder(order) && <NewBadge />}
                       {order.createdAt && (
                         <div style={{ fontSize: '0.75rem', fontWeight: 'normal', color: 'var(--color-text-muted)', marginTop: '4px' }}>
                           Placed: {order.createdAt.toDate ? order.createdAt.toDate().toLocaleDateString() : new Date(order.createdAt).toLocaleDateString()}
                         </div>
                       )}
                     </td>
+                    <td><SourceBadge order={order} /></td>
                     {/* Customer name and phone number */}
                     <td>
                       <div style={{ fontWeight: '600' }}>{order.userName || 'Guest'}</div>
@@ -401,7 +417,7 @@ const Orders = () => {
                           fontSize: '0.85rem',
                           cursor: 'pointer'
                         }}
-                        aria-label={`Status of order ${order.id.slice(0, 8).toUpperCase()}`}
+                        aria-label={`Status of order ${orderCode(order)}`}
                         value={order.status || 'placed'}
                         disabled={mutation.isPending}
                         onChange={(e) => saveStatus(order, e.target.value)}
@@ -444,7 +460,7 @@ const Orders = () => {
               })}
               {filteredOrders.length === 0 && (
                 <tr>
-                  <td colSpan="8" style={{ textAlign: 'center', padding: '2rem', color: 'var(--color-text-muted)' }}>
+                  <td colSpan="9" style={{ textAlign: 'center', padding: '2rem', color: 'var(--color-text-muted)' }}>
                     No orders found.
                   </td>
                 </tr>
@@ -453,6 +469,16 @@ const Orders = () => {
           </table>
         )}
       </div>
+
+      {isAdding && (
+        <AddOrderForm
+          onClose={() => setIsAdding(false)}
+          onAdded={(orderNumber) => {
+            setIsAdding(false);
+            alert(`Order ${orderNumber} has been saved.`);
+          }}
+        />
+      )}
 
       {/* Popup modal for order details */}
       {selectedOrder && (
@@ -489,7 +515,8 @@ const Orders = () => {
               <div>
                 <h2 style={{ fontSize: '1.35rem', margin: 0, fontWeight: '700' }}>Order Details</h2>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
-                  <span style={{ fontSize: '0.85rem', color: 'var(--color-primary)', fontWeight: '600' }}>#{selectedOrder.id.toUpperCase()}</span>
+                  <span style={{ fontSize: '0.85rem', color: 'var(--color-primary)', fontWeight: '600' }}>#{orderCode(selectedOrder)}</span>
+                  <SourceBadge order={selectedOrder} />
                   {selectedOrder.createdAt && (
                     <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', borderLeft: '1px solid #cbd5e1', paddingLeft: '8px' }}>
                       Placed: {selectedOrder.createdAt.toDate ? selectedOrder.createdAt.toDate().toLocaleDateString() : new Date(selectedOrder.createdAt).toLocaleDateString()}
@@ -677,6 +704,22 @@ const Orders = () => {
                   </div>
                 </div>
 
+              </div>
+
+              {(selectedOrder.campaign || selectedOrder.appVersion) && (
+                <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                  {selectedOrder.appVersion && <div>Version: {selectedOrder.appVersion}</div>}
+                  {selectedOrder.campaign && <div>Campaign: {Object.values(selectedOrder.campaign).join(' / ')}</div>}
+                </div>
+              )}
+              <OrderHistory orderId={selectedOrder.id} />
+
+              <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                {[['kitchen', 'Kitchen Slip'], ['delivery', 'Delivery Slip']].map(([kind, label]) => (
+                  <button key={kind} type="button" className="btn btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: '6px' }} onClick={() => printSlip(selectedOrder, kind)}>
+                    <Printer size={16} /> {label}
+                  </button>
+                ))}
               </div>
 
               {/* Actions Footer */}

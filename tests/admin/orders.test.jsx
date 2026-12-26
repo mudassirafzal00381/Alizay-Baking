@@ -24,12 +24,14 @@ describe('orders', () => {
   it('does not bake an order that the customer has just cancelled', async () => {
     const user = userEvent.setup();
     await openPage('/orders', { docs: { 'orders/order0001': order() } });
+    await user.click(screen.getByTitle('View Details')); // this window keeps what it showed when it was opened
     seed({ 'orders/order0001': order({ status: 'cancelled' }) });
-    await user.selectOptions(screen.getByLabelText('Status of order ORDER000'), 'baking');
+    await waitFor(() => expect(screen.getByLabelText('Status of order ORDER000')).toHaveValue('cancelled')); // live
+    await user.selectOptions(screen.getByLabelText('Order Status'), 'baking');
+    await user.click(screen.getByText('Save Details'));
     await waitFor(() => expect(window.alert).toHaveBeenCalledWith(expect.stringContaining('now "Cancelled"')));
     expect(getData('orders/order0001').status).toBe('cancelled');
     expect(listData('notifications')).toHaveLength(0);
-    await waitFor(() => expect(screen.getByLabelText('Status of order ORDER000')).toHaveValue('cancelled'));
   });
 
   it('asks before changing a finished order', async () => {
@@ -121,7 +123,7 @@ describe('dashboard', () => {
   });
 
   it('shows an error instead of empty numbers', async () => {
-    failNext('list', 'orders');
+    failNext('listen', 'orders');
     await openPage('/');
     expect(await screen.findByText(/Failed to load the dashboard/)).toBeVisible();
     expect(screen.queryByText(/undefined/)).toBeNull();
