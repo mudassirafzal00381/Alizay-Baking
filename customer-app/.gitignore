@@ -44,5 +44,3 @@ yarn-error.*
 credentials.json
 credentials/
 *.keystore
-google-services.json
-GoogleService-Info.plist

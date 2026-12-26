@@ -18,6 +18,8 @@ import NotificationsScreen from '../../customer-app/src/screens/notifications/No
 import OrderTrackingScreen from '../../customer-app/src/screens/orders/OrderTrackingScreen';
 import HomeScreen from '../../customer-app/src/screens/home/HomeScreen';
 import ProductDetailScreen from '../../customer-app/src/screens/products/ProductDetailScreen';
+import { BackHandler, Platform } from 'react-native';
+import { useStepBack } from '../../customer-app/src/hooks/useStepBack';
 import { useCart } from '../../customer-app/src/context/CartContext';
 import { linking } from '../../customer-app/src/navigation/linking';
 import { idInPath, productPath } from '../../customer-app/src/utils/links';
@@ -203,6 +205,27 @@ describe('order again', () => {
     await press(/Order Again/);
     await waitFor(() => expect(cart.cartItems.map((item) => [item.productId, item.quantity])).toEqual([['p1', 2]]));
     expect(navigation.navigate).toHaveBeenCalledWith('MainTabs', { screen: 'CartTab' });
+  });
+});
+
+describe('the back button of the phone', () => {
+  const real = Platform.OS;
+  afterEach(() => { Platform.OS = real; vi.restoreAllMocks(); });
+
+  it('goes one step back, leaves on the first step, and waits while an order is sent', () => {
+    let press;
+    vi.spyOn(BackHandler, 'addEventListener').mockImplementation((_name, listener) => { press = listener; return { remove() {} }; });
+    Platform.OS = 'android';
+    const setStep = vi.fn();
+    const Form = ({ step, locked }) => { useStepBack(step, setStep, locked); return null; };
+    const { rerender } = render(<Form step={3} />);
+    expect(press()).toBe(true);
+    expect(setStep).toHaveBeenCalledWith(2);
+    rerender(<Form step={3} locked />);
+    expect(press()).toBe(true);
+    expect(setStep).toHaveBeenCalledTimes(1);
+    rerender(<Form step={1} />);
+    expect(press()).toBe(false);
   });
 });
 

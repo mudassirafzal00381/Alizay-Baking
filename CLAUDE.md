@@ -36,6 +36,8 @@ Work on one stage at a time, only when the owner asks for it.
 - Admin panel: `src/` (React 19, Vite, React Query). Hosted on Vercel.
 - Customer app: `customer-app/` (Expo SDK 58, React Native).
 - Customer website: `website/` (Next.js, server-rendered). Prices, stock and database settings are imported from `customer-app/src`; menu data in `website/src/lib/shop.js`, browser code in `website/src/lib/client`. Guide and go-live: `docs/WEBSITE.md`. `npm --prefix website run dev` opens it on port 3200.
+- App builds, store IDs, push, links and the checklist for real phones: `docs/MOBILE_APP.md`. Pages that need an account are wrapped in `needsLogin` (`customer-app/src/components/LoginPrompt.js`).
+- Account deletion: `functions/account.js`. Error reports: `functions/problems.js`. Pausing the app or forcing an update: `settings/app`, read by `AppGate.js`.
 - Cloud Functions: `functions/`. Database rules: `firestore.rules`.
 - Orders: made only in `functions/orders.js` (`placeOrder`, `requestCustomOrder`). Number, source, history and roll-out: `docs/ORDERS.md`.
 - Roles: Owner and Staff in `users/{uid}.role`. Keep `src/context/access.js` and `firestore.rules` in step.

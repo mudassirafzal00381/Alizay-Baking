@@ -44,7 +44,7 @@ Pehle `GO_LIVE.md` ke qadam poore karein: functions ke baghair website par order
 | `APP_CHECK_KEY` | qadam 2 ki site key |
 | `SHOW_IN_GOOGLE` | `yes`, lekin **sab se aakhir mein** |
 
-In mein se koi secret nahi. Vercel Pro $20 mahina hai; free plan ki hadein hain aur had guzarne par website ruk sakti hai (vercel.com, 26 Dec 2026). Shuru karne se pehle Vercel ki terms mein business website ki ijazat dekh lein.
+App ke links ke liye do aur naam `MOBILE_APP.md` mein hain. In mein se koi secret nahi. Vercel Pro $20 mahina hai; free plan ki hadein hain aur had guzarne par website ruk sakti hai (vercel.com, 26 Dec 2026). Shuru karne se pehle Vercel ki terms mein business website ki ijazat dekh lein.
 
 7. **Aik asli test order** apne phone se dein, admin panel mein 🌐 Website badge dekhein, phir cancel karein.
 8. **Policies parhein:** Refund, Terms, Privacy app ke text se banaye gaye hain. Yeh aap ke waade hain, is liye khud parh kar theek karein.
@@ -66,6 +66,5 @@ Link ke aakhir mein `?utm_source=instagram&utm_campaign=eid` lagayein. Order ke 
 ## Abhi nahi hai
 
 - Coupon: Stage 7.
-- Account khud delete hona: Stage 4. Tab tak "Delete account" page customer ko WhatsApp/email karne ko kehta hai, aur delete aap ko karna hoga.
-- Link se app ka khulna: Stage 4, jab store ki IDs hon.
+- Link se app ka khulna: code tayyar hai, domain aur store ki chabi chahiye (`MOBILE_APP.md`).
 - Online payment: Stage 6.
