@@ -96,7 +96,7 @@ const LoginScreen = ({ navigation, route }) => {
 
           {/* The menu can be seen without an account */}
           <TouchableOpacity accessibilityLabel="Go back" style={styles.closeBtn} onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.replace('MainTabs'))}>
-            <Ionicons name="arrow-back" size={24} color={COLORS.white} />
+            <Ionicons name="arrow-back" size={24} color={COLORS.primaryDark} />
           </TouchableOpacity>
 
           {/* TEXT */}
