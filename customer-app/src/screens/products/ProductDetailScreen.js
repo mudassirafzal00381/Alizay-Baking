@@ -25,17 +25,25 @@ import { isCake, toNumber, getDiscount } from '../../utils/pricing';
 import { isInStock } from '../../utils/stock';
 import { prepareImage } from '../../utils/image';
 import { showAlert } from '../../utils/dialog';
+import { SITE_URL, productPath } from '../../utils/links';
 import EmptyState from '../../components/EmptyState';
 
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
+// A link to another product, opened while this page is open, starts with a clean form
 export default function ProductDetailScreen() {
+  const { product, productId, editCartItem } = useRoute().params || {};
+  return <ProductDetail key={editCartItem?.cartItemId || product?.id || productId || 'none'} />;
+}
+
+function ProductDetail() {
   // w Get navigation tools, passed product/edit data, cart actions, recent history, and favorites
   const route = useRoute();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const { product: initialProduct, editCartItem } = route.params || {};
+  const { product: initialProduct, productId, editCartItem } = route.params || {};
+  const idToLoad = editCartItem?.productId || productId; // `productId` comes from a shared link
   const { addToCart, updateCartItem } = useCart();
   const { addToRecentlyViewed } = useRecentlyViewed();
   const { isFavorited, toggleFavorite } = useFavorites();
@@ -54,16 +62,19 @@ export default function ProductDetailScreen() {
   const [productReviews, setProductReviews] = useState([]);
   const [relatedProducts, setRelatedProducts] = useState([]);
 
-  //  o Fetches product details from Firebase when editing a cart item.
+  //  o Fetches product details from Firebase when editing a cart item or opening a link.
   useEffect(() => {
     const fetchProduct = async () => {
-      if (!product && !editCartItem?.productId) {
+      if (!product && !idToLoad) {
         setLoadingProduct(false);
       } else if (!product) {
         try {
-          const docRef = doc(db, 'products', editCartItem.productId);
+          const docRef = doc(db, 'products', idToLoad);
           const docSnap = await getDoc(docRef);
-          if (docSnap.exists()) {
+          // Custom cakes are asked for in the cake builder, like everywhere in the app
+          if (productId && docSnap.data()?.category?.toLowerCase() === 'custom cakes') {
+            navigation.replace('CustomCakeBuilder');
+          } else if (docSnap.exists()) {
             setProduct({ id: docSnap.id, ...docSnap.data() });
           }
         } catch (e) {
@@ -74,7 +85,7 @@ export default function ProductDetailScreen() {
       }
     };
     fetchProduct();
-  }, [editCartItem]);
+  }, [idToLoad]);
 
   // o Loads the existing cart item's details into the fields
   //  so the customer can edit them.
@@ -210,7 +221,7 @@ export default function ProductDetailScreen() {
   const handleShare = async () => {
     try {
       await Share.share({
-        message: `Check out ${product.name} from Alizay Baking! PKR ${totalPrice.toLocaleString()}`,
+        message: [`Check out ${product.name} from Alizay Baking!${totalPrice > 0 ? ` PKR ${totalPrice.toLocaleString()}` : ''}`, SITE_URL && SITE_URL + productPath(product)].filter(Boolean).join('\n'),
       });
     } catch (error) { console.error('Share error', error); }
   };

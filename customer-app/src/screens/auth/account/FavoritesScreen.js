@@ -13,9 +13,10 @@ import { Ionicons } from '@expo/vector-icons';
 import ProductCard from '../../../components/ProductCard';
 import EmptyState from '../../../components/EmptyState';
 import SkeletonLoader from '../../../components/SkeletonLoader';
+import { needsLogin } from '../../../components/LoginPrompt';
 
 
-export default function FavoritesScreen() {
+function FavoritesScreen() {
   // Navigation, favorites list, and states
   const navigation = useNavigation();
   const { favorites } = useFavorites();
@@ -132,3 +133,5 @@ const styles = StyleSheet.create({
   skeletonRow: { flexDirection: 'row', justifyContent: 'space-between' },
   listContent: { paddingHorizontal: 10, paddingBottom: 30, paddingTop: 10 },
 });
+
+export default needsLogin(FavoritesScreen, { icon: 'heart-outline', title: 'My Wishlist', text: 'Log in to keep your favourite cakes in one place.' });

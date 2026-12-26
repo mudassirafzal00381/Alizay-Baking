@@ -61,7 +61,9 @@ const LoginScreen = ({ navigation, route }) => {
     setLoading(true);
     try {
       await loginUser(cleanEmail, password);
-      // Success is handled by AuthContext onAuthStateChanged
+      // Back to where the customer was, e.g. the checkout or a product
+      if (navigation.canGoBack()) navigation.goBack();
+      else navigation.replace('MainTabs');
     } catch (error) {
       Toast.show({
         type: 'error',
@@ -91,6 +93,11 @@ const LoginScreen = ({ navigation, route }) => {
             style={styles.logoImage}
             resizeMode="contain"
           />
+
+          {/* The menu can be seen without an account */}
+          <TouchableOpacity accessibilityLabel="Go back" style={styles.closeBtn} onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.replace('MainTabs'))}>
+            <Ionicons name="arrow-back" size={24} color={COLORS.white} />
+          </TouchableOpacity>
 
           {/* TEXT */}
 
@@ -180,6 +187,7 @@ const LoginScreen = ({ navigation, route }) => {
 
 // Login screen UI styles
 const styles = StyleSheet.create({
+  closeBtn: { position: 'absolute', top: 44, left: 12, padding: 10 },
   container: {
     flex: 1,
     backgroundColor: COLORS.white,

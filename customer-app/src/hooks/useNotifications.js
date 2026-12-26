@@ -5,7 +5,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
-  requestNotificationPermission,
+  getPushPermission,
   registerPushToken,
   subscribeToUserNotifications,
   markNotificationRead,
@@ -26,14 +26,15 @@ export const useNotifications = (navigation, { handlePush = false } = {}) => {
   const pushEnabled = userData ? userData.notificationsEnabled !== false : null;
   const readBroadcasts = userData?.readBroadcasts;
 
-  // Ask permission and save the push token once per account.
+  // Save the push token once per account, when the customer has already allowed it.
+  // The question itself comes later, with a reason (PushPermissionCard).
   // Depends on plain values, not on `userData`: saving the token changes the
   // profile, and that must not start the registration again.
   useEffect(() => {
     if (!handlePush || !uid || !pushEnabled) return;
     let active = true;
-    requestNotificationPermission().then((granted) => {
-      if (granted && active) registerPushToken(uid);
+    getPushPermission().then((permission) => {
+      if (permission === 'granted' && active) registerPushToken(uid);
     });
     return () => { active = false; };
   }, [handlePush, uid, pushEnabled]);

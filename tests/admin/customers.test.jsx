@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { callsTo, failNext, getData, listData, seed } from '../fakes/store.js';
@@ -240,6 +240,50 @@ describe('settings', () => {
     fill('Google Play Link', '');
     save();
     await waitFor(() => expect(getData('settings/global')).toMatchObject({ address: 'Shop 4, Main Road', foodLicence: 'ABC-123', deliveryAreas: 'Area One\nArea Two' }));
+  });
+
+  describe('mobile app', () => {
+    const shop = { ...docs['settings/global'], playStoreLink: 'https://play.example/app' };
+    const open = async (extra = {}) => {
+      await openPage('/settings', { docs: { 'settings/global': shop, ...extra } });
+      return screen.findByText('Save App Settings');
+    };
+    const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+    it('closes the app with a message, after a question', async () => {
+      const button = await open();
+      fireEvent.click(screen.getByLabelText(/Close the app for a while/));
+      type('Message While Closed', ' Back at 5 PM ');
+      window.confirm = vi.fn(() => false);
+      fireEvent.click(button);
+      expect(getData('settings/app')).toBeUndefined();
+      window.confirm = vi.fn(() => true);
+      fireEvent.click(button);
+      await waitFor(() => expect(getData('settings/app')).toMatchObject({ maintenance: true, maintenanceMessage: 'Back at 5 PM' }));
+    });
+
+    it('accepts an oldest version only when it can be read and customers can update', async () => {
+      const button = await open();
+      window.confirm = vi.fn(() => true);
+      type('Oldest Android Version', 'two');
+      fireEvent.click(button);
+      expect(window.alert).toHaveBeenLastCalledWith(expect.stringMatching(/like 1.0.0/));
+      type('Oldest Android Version', '1.2.0');
+      type('Oldest iPhone Version', '1.2.0');
+      fireEvent.click(button);
+      expect(window.alert).toHaveBeenLastCalledWith(expect.stringMatching(/save the App Store link first/));
+      expect(getData('settings/app')).toBeUndefined();
+      type('Oldest iPhone Version', '');
+      fireEvent.click(button);
+      await waitFor(() => expect(getData('settings/app')).toMatchObject({ minVersionAndroid: '1.2.0', minVersionIos: '', androidLink: 'https://play.example/app' }));
+    });
+
+    it('lists problems of the app and removes one', async () => {
+      await open({ 'appProblems/p1': { message: 'Broken button', count: 3, platform: 'android', version: '1.0.0', place: 'pay' } });
+      expect(screen.getByText(/3 times/)).toBeVisible();
+      fireEvent.click(screen.getByLabelText('Remove problem'));
+      await waitFor(() => expect(getData('appProblems/p1')).toBeUndefined());
+    });
   });
 
   it('shows no form when loading failed, so nothing is overwritten', async () => {

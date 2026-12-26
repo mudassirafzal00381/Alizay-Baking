@@ -20,16 +20,20 @@ export const AuthProvider = ({ children }) => {
   const [currentUser, setCurrentUser] = useState(null);
   const [userData, setUserData] = useState(null);
   const [loading, setLoading] = useState(true);
+  // Whose profile has been asked for. With bad internet the app does not wait for it longer than 5 seconds.
+  const [profileFor, setProfileFor] = useState(null);
 
   // Listen to login/logout changes and user's Firestore profile
   useEffect(() => {
     let unsubscribeDoc = null;
+    let timer;
 
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
       // Ignore temporary session while Sign Up creates account and signs out
       if (isRegistrationInProgress()) {
         return;
       }
+      clearTimeout(timer);
       // Stop listening to the previous account's profile
       if (unsubscribeDoc) {
         unsubscribeDoc();
@@ -39,6 +43,8 @@ export const AuthProvider = ({ children }) => {
         // Load live profile data when logged in
         setCurrentUser(user);
         setUserData(null);
+        const finish = () => { clearTimeout(timer); setProfileFor(user.uid); setLoading(false); };
+        timer = setTimeout(finish, 5000);
         unsubscribeDoc = onSnapshot(doc(db, 'users', user.uid), (userDoc) => {
           const data = userDoc.exists() ? userDoc.data() : null;
           // Blocking an account in the admin panel also ends a session that is already open
@@ -48,21 +54,23 @@ export const AuthProvider = ({ children }) => {
             return;
           }
           setUserData(data);
-          setLoading(false);
+          finish();
         }, (error) => {
           console.error("Error fetching user data:", error);
-          setLoading(false);
+          finish();
         });
       } else {
         // Clear data and stop listener on logout
         setCurrentUser(null);
         setUserData(null);
+        setProfileFor(null);
         setLoading(false);
       }
     });
 
     // Clean up listeners on unmount
     return () => {
+      clearTimeout(timer);
       unsubscribeAuth();
       if (unsubscribeDoc) unsubscribeDoc();
     };
@@ -91,6 +99,7 @@ export const AuthProvider = ({ children }) => {
     currentUser,
     userData,
     loading,
+    isProfileReady: Boolean(currentUser) && profileFor === currentUser.uid,
     logout
   };
 

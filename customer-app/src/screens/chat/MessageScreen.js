@@ -28,9 +28,11 @@ import { prepareImage } from '../../utils/image';
 import { showAlert } from '../../utils/dialog';
 import { toNumber } from '../../utils/pricing';
 import { orderLabel } from '../../utils/orderNumber';
+import PushPermissionCard from '../../components/PushPermissionCard';
+import { needsLogin } from '../../components/LoginPrompt';
 
 
-export default function MessageScreen() {
+function MessageScreen() {
 
   const navigation = useNavigation();
   const route = useRoute();
@@ -198,13 +200,8 @@ export default function MessageScreen() {
           showAlert('Permission needed', 'Please allow camera access to take a photo.');
           return;
         }
-      } else {
-        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (status !== 'granted') {
-          showAlert('Permission needed', 'Please allow gallery access to pick an image.');
-          return;
-        }
       }
+      // The phone's own gallery needs no permission: the app only gets the chosen picture
 
       const result = useCamera
         ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 0.8 })
@@ -447,9 +444,11 @@ export default function MessageScreen() {
         </GlassCard>
       )}
 
+      {messages.length > 0 && <PushPermissionCard text="We can send you a message on this phone when the bakery answers." />}
+
       <KeyboardAvoidingView
         style={styles.keyboardAvoid}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
         {/* chat mesage scroll,bottom new message  */}
         <FlatList
@@ -749,3 +748,5 @@ const styles = StyleSheet.create({
   removePreviewBtn: { position: 'absolute', top: -8, right: -8, backgroundColor: 'rgba(0,0,0,0.6)', width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   removePreviewText: { color: COLORS.white, fontSize: 12, fontWeight: 'bold' },
 });
+
+export default needsLogin(MessageScreen, { icon: 'chatbubbles-outline', title: 'Chat with the bakery', text: 'Log in so that we can answer you here.' });

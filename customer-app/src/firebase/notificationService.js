@@ -8,6 +8,7 @@
 
 // Firebase apps.
 import { isRunningInExpoGo } from 'expo';
+import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import { collection, doc, addDoc, updateDoc, onSnapshot, setDoc, arrayUnion, query, where, serverTimestamp } from 'firebase/firestore';
@@ -66,7 +67,21 @@ export const createNotification = async (userId, title, body, type = 'order', or
   }
 };
 
-// Ask customer for phone push notification permission
+// 'granted', 'ask' (the phone's question can still be shown), 'blocked', or 'none' (not possible here)
+export const getPushPermission = async () => {
+  try {
+    const Notifications = await getNotificationsModule();
+    if (!Notifications) return 'none';
+    const { status, canAskAgain } = await Notifications.getPermissionsAsync();
+    if (status === 'granted') return 'granted';
+    return canAskAgain === false ? 'blocked' : 'ask';
+  } catch (error) {
+    return 'none';
+  }
+};
+
+// Ask customer for phone push notification permission.
+// Only after the customer has been told why: PushPermissionCard and the notification settings.
 export const requestNotificationPermission = async () => {
   try {
     if (!Device.isDevice || checkIsExpoGo()) {
@@ -219,7 +234,34 @@ export const markBroadcastsRead = async (userId, notificationIds) => {
   }
 };
 
-// Show foreground alerts and open matching screen when tapped
+// Open the screen that belongs to a notification
+export const openNotification = (navigation, data) => {
+  if (data?.type === 'order' && data.orderId) navigation.navigate('OrderTrackingScreen', { orderId: data.orderId });
+  else if (data?.type === 'chat') navigation.navigate('MessageScreen');
+  else if (data?.type === 'promo') navigation.navigate('MainTabs', { screen: 'HomeTab' });
+};
+
+// Prepare the phone: how alerts look while the app is open, and the Android channels.
+// Offers have their own channel, so that they can also be switched off in the phone settings.
+export const initNotifications = async () => {
+  const Notifications = await getNotificationsModule();
+  if (!Notifications) return;
+  try {
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+    });
+    if (Platform.OS === 'android') {
+      const { AndroidImportance } = Notifications;
+      await Notifications.setNotificationChannelAsync('default', { name: 'Orders and chat', importance: AndroidImportance.MAX, vibrationPattern: [0, 250, 250, 250], lightColor: '#db7093' });
+      await Notifications.setNotificationChannelAsync('offers', { name: 'Offers and news', importance: AndroidImportance.DEFAULT, lightColor: '#db7093' });
+    }
+  } catch (error) {
+    console.warn('Notifications could not be prepared:', error?.message);
+  }
+};
+
+// Open matching screen when an alert is tapped, also when the tap has started the app
+const opened = new Set();
 export const setupNotificationHandler = (navigation) => {
   if (!Device.isDevice || checkIsExpoGo()) {
     return () => { };
@@ -231,29 +273,15 @@ export const setupNotificationHandler = (navigation) => {
   getNotificationsModule().then((Notifications) => {
     if (!Notifications || closed) return;
 
-    // Show banner and sound when alert arrives
-    Notifications.setNotificationHandler({
-      handleNotification: async () => ({
-        shouldShowAlert: true,
-        shouldPlaySound: true,
-        shouldSetBadge: true,
-      }),
-    });
-
-    // Open Order, Chat, or Home screen when user taps alert
-    subscription = Notifications.addNotificationResponseReceivedListener(response => {
-      const data = response.notification.request.content.data;
-
-      if (data && navigation) {
-        if (data.type === 'order' && data.orderId) {
-          navigation.navigate('OrderTrackingScreen', { orderId: data.orderId });
-        } else if (data.type === 'chat') {
-          navigation.navigate('MessageScreen');
-        } else if (data.type === 'promo') {
-          navigation.navigate('MainTabs', { screen: 'HomeTab' });
-        }
-      }
-    });
+    const open = (response) => {
+      const id = response?.notification?.request?.identifier;
+      if (!id || opened.has(id)) return; // the same tap can arrive in both ways
+      opened.add(id);
+      Notifications.clearLastNotificationResponse?.();
+      openNotification(navigation, response.notification.request.content.data);
+    };
+    open(Notifications.getLastNotificationResponse?.());
+    subscription = Notifications.addNotificationResponseReceivedListener(open);
   });
 
   // Remove listener on unmount

@@ -19,6 +19,27 @@ const sameCustomization = (a = {}, b = {}) =>
   ['size', 'flavor', 'message', 'themeColor', 'specialInstructions', 'designImageUrl']
     .every(key => (a[key] || '') === (b[key] || ''));
 
+// Put a line into a list, or raise the quantity of an identical line
+const mergeLine = (list, line) => {
+  const isSame = item => item.productId === line.productId && sameCustomization(item.customization, line.customization);
+  return list.some(isSame)
+    ? list.map(item => (isSame(item) ? { ...item, quantity: item.quantity + line.quantity } : item))
+    : [...list, line];
+};
+
+// What a visitor puts into the cart before signing in moves into the cart of the account
+const loadCart = async (uid) => {
+  const saved = await loadUserList(STORAGE_KEYS.cart, uid);
+  if (!uid) return saved;
+  const asVisitor = await loadUserList(STORAGE_KEYS.cart, null);
+  if (asVisitor.length === 0) return saved;
+  const together = asVisitor.reduce(mergeLine, saved);
+  await saveUserList(STORAGE_KEYS.cart, uid, together);
+  await saveUserList(STORAGE_KEYS.cart, null, []);
+  if (saved.length > 0) Toast.show({ type: 'info', text1: 'Your carts were put together', text2: 'Items from your last visit are in the cart too.' });
+  return together;
+};
+
 // Provider managing cart items, edits, and totals
 export const CartProvider = ({ children }) => {
   // Cart items list and initial loading flag
@@ -36,7 +57,7 @@ export const CartProvider = ({ children }) => {
     loadedFor.current = undefined;
     setIsLoading(true);
     setCartItems([]);
-    loadUserList(STORAGE_KEYS.cart, uid)
+    loadCart(uid)
       .then(stored => {
         // Keep anything added while the saved cart was still loading
         if (active) setCartItems(prev => [...stored, ...prev]);
@@ -58,7 +79,7 @@ export const CartProvider = ({ children }) => {
   }, [cartItems, isLoading, uid]);
 
   // Add product to cart, or increase the quantity of an identical item
-  const addToCart = (product, customization = {}, quantity = 1) => {
+  const addToCart = (product, customization = {}, quantity = 1, { silent = false } = {}) => {
     const isItemCake = isCake(product.category);
     const selectedSize = isItemCake ? (customization.size || '1lb') : '1pc';
     const sizeMultiplier = isItemCake ? getMultiplier(selectedSize) : 1;
@@ -73,31 +94,22 @@ export const CartProvider = ({ children }) => {
       designImageUrl: isItemCake ? (customization.designImageUrl || customization.designImage || null) : null
     };
 
-    setCartItems(prev => {
-      const isSame = item => item.productId === product.id &&
-        sameCustomization(item.customization, fullCustomization);
-
-      if (prev.some(isSame)) {
-        return prev.map(item => (isSame(item) ? { ...item, quantity: item.quantity + quantity } : item));
-      }
-
-      return [...prev, {
-        cartItemId: `cart_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`,
-        productId: product.id,
-        productName: product.name || product.productName || 'Item',
-        productPrice: product.price || 0,
-        originalPrice: product.originalPrice || product.price || 0,
-        discount: product.discount || 0,
-        image: product.image || product.images?.[0] || null,
-        quantity,
-        customization: fullCustomization,
-        isCake: isItemCake,
-        weight: isItemCake ? selectedSize : null,
-        sizeMultiplier,
-        unitPrice: product.price || 0
-      }];
-    });
-    Toast.show({ type: 'success', text1: 'Added to Cart', text2: `${product.name || 'Item'} is in your cart 🛒` });
+    setCartItems(prev => mergeLine(prev, {
+      cartItemId: `cart_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`,
+      productId: product.id,
+      productName: product.name || product.productName || 'Item',
+      productPrice: product.price || 0,
+      originalPrice: product.originalPrice || product.price || 0,
+      discount: product.discount || 0,
+      image: product.image || product.images?.[0] || null,
+      quantity,
+      customization: fullCustomization,
+      isCake: isItemCake,
+      weight: isItemCake ? selectedSize : null,
+      sizeMultiplier,
+      unitPrice: product.price || 0
+    }));
+    if (!silent) Toast.show({ type: 'success', text1: 'Added to Cart', text2: `${product.name || 'Item'} is in your cart 🛒` });
   };
 
   // Remove one item from cart and show notice

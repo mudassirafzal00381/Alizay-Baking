@@ -7,12 +7,13 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  StyleSheet, View, Text, ScrollView, TouchableOpacity, TextInput, Alert, Modal, ActivityIndicator, Platform, Image
+  StyleSheet, View, Text, ScrollView, TouchableOpacity, TextInput, Alert, Modal, ActivityIndicator, KeyboardAvoidingView, Platform, Image
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
+import Toast from 'react-native-toast-message';
 import { LinearGradient } from 'expo-linear-gradient';
 import { collection, addDoc, serverTimestamp, doc, updateDoc, increment, getDoc } from 'firebase/firestore';
 import { db } from '../../firebase/config';
@@ -27,6 +28,7 @@ import { cleanFields, FALLBACK_CONFIG, getFallbackKey } from '../../utils/builde
 import { prepareImage } from '../../utils/image';
 import { toLocalDateString } from '../../utils/date';
 import { showAlert } from '../../utils/dialog';
+import { useStepBack } from '../../hooks/useStepBack';
 
 const CustomCakeBuilderScreen = () => {
   // Get navigation tools and logged-in customer profile
@@ -44,6 +46,8 @@ const CustomCakeBuilderScreen = () => {
   // Set at once, unlike state, so that a fast second tap cannot send the request twice
   const isSubmittingRef = useRef(false);
   const [progressText, setProgressText] = useState('');
+
+  useStepBack(step, setStep, uploading);
 
   // States for available categories and 
   // which category the customer picked
@@ -117,15 +121,9 @@ const CustomCakeBuilderScreen = () => {
     setDesignImage(null);
   };
 
-  // Ask gallery permission and let customer pick a reference cake photo
+  // Let customer pick a reference cake photo (the phone's own gallery needs no permission)
   const pickImage = async () => {
     try {
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== 'granted') {
-        showAlert('Permission needed', 'Please allow gallery access to pick an image.');
-        return;
-      }
-
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: false,
@@ -229,7 +227,9 @@ const CustomCakeBuilderScreen = () => {
       return;
     }
     if (!currentUser?.uid) {
-      showAlert('Login required', 'Please log in to send a custom order request.');
+      // This page stays open behind the login, with everything that was filled in
+      Toast.show({ type: 'info', text1: 'One last step', text2: 'Please log in, then tap "Submit" again.' });
+      navigation.navigate('Login');
       return;
     }
     if (isSubmittingRef.current) return;
@@ -554,12 +554,12 @@ const CustomCakeBuilderScreen = () => {
       </View>
 
       {/* Show the currently active step screen (1, 2, 3, or 4) */}
-      <View style={styles.content}>
+      <KeyboardAvoidingView style={styles.content} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         {step === 1 && renderStep1()}
         {step === 2 && renderStep2()}
         {step === 3 && renderStep3()}
         {step === 4 && renderStep4()}
-      </View>
+      </KeyboardAvoidingView>
 
       {/* Bottom Previous and Next step navigation buttons (hidden on Step 4) */}
       {step < 4 && (

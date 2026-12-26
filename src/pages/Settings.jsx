@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { collection, getDocs, doc, setDoc } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { auth, db } from '../firebase/config';
+import MobileAppSettings from '../components/MobileAppSettings';
 import { parsePrice } from '../utils/format';
 import { Save, Loader2, Plus, Trash2, LogOut } from 'lucide-react';
 
@@ -399,6 +400,8 @@ const Settings = () => {
           <button className="btn btn-primary" style={{ marginTop: '1rem' }} onClick={handleSave} disabled={isSaving}>
             {isSaving ? <Loader2 className="animate-spin" size={18} /> : <><Save size={18} /> Save Settings</>}
           </button>
+
+          <MobileAppSettings shop={getInitialSettings(settingsData)} />
 
           <div style={{ marginTop: '3rem', paddingTop: '2rem', borderTop: '1px solid var(--glass-border)' }}>
             <h3 style={{ marginBottom: '1rem', color: '#db7093' }}>Account Actions</h3>

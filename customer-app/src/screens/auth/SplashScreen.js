@@ -1,6 +1,6 @@
 // First welcome screen when app opens 
 // (Shows Alizay Baking logo for 2.5 seconds, 
-// then goes to Login screen)
+// then goes to Home: nobody needs a login to look around)
 
 
 
@@ -14,15 +14,13 @@ import { useAuth } from '../../context/AuthContext';
 // Main SplashScreen component
 const SplashScreen = ({ navigation }) => {
   // Get auth loading state
-  const { currentUser, loading } = useAuth();
+  const { loading } = useAuth();
 
-  // Redirect to Login after delay
+  // Go on after a short welcome
   useEffect(() => {
-    // Wait 2.5 seconds then navigate based on auth state
     const timeout = setTimeout(() => {
       if (!loading) {
-        // Go to Login screen when not authenticated
-        navigation.replace('Login');
+        navigation.replace('MainTabs');
       }
     }, 2500);
 

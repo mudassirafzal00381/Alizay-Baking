@@ -71,7 +71,7 @@ export default function AccountScreen() {
       title: 'Logout',
       message: 'Are you sure you want to logout?',
       confirmLabel: 'Logout',
-      // App.js switches to the login screens by itself once the account is signed out
+      // App.js goes back to Home by itself once the account is signed out
       onConfirm: () => logout?.()
     });
   };
@@ -101,8 +101,8 @@ export default function AccountScreen() {
             </View>
             {/* EDIT SHOW ,NO EDIT  */}
             {/* Creates a button that starts editing when tapped. */}
-            {!isEditing && (
-              <TouchableOpacity style={styles.editAvatarBtn} onPress={handleStartEdit}>
+            {!isEditing && currentUser && (
+              <TouchableOpacity accessibilityLabel="Edit profile" style={styles.editAvatarBtn} onPress={handleStartEdit}>
                 <Ionicons name="pencil" size={16} color={COLORS.white} />
               </TouchableOpacity>
             )}
@@ -126,7 +126,7 @@ export default function AccountScreen() {
             // no profile ,guest data 
             <View style={styles.profileInfo}>
               <Text style={styles.profileName}>{userData?.name || 'Guest User'}</Text>
-              <Text style={styles.profilePhone}>{userData?.phone || 'No phone added'}</Text>
+              <Text style={styles.profilePhone}>{currentUser ? userData?.phone || 'No phone added' : 'Log in to order and to follow your orders'}</Text>
             </View>
           )}
         </View>
@@ -192,13 +192,46 @@ export default function AccountScreen() {
             <Text style={styles.settingLabel}>Privacy Policy</Text>
             <Ionicons name="chevron-forward" size={20} color={COLORS.primaryDark} />
           </TouchableOpacity>
+
+          {currentUser && (
+            <>
+              <View style={styles.settingDivider} />
+              <TouchableOpacity style={styles.settingRow} onPress={() => navigation.navigate('NotificationSettingsScreen')}>
+                <View style={[styles.settingIconBg, { backgroundColor: 'rgba(219, 112, 147, 0.15)' }]}>
+                  <Ionicons name="notifications" size={20} color={COLORS.primary} />
+                </View>
+                <Text style={styles.settingLabel}>Notifications</Text>
+                <Ionicons name="chevron-forward" size={20} color={COLORS.primaryDark} />
+              </TouchableOpacity>
+              <View style={styles.settingDivider} />
+              <TouchableOpacity style={styles.settingRow} onPress={() => navigation.navigate('DeleteAccountScreen')}>
+                <View style={[styles.settingIconBg, { backgroundColor: 'rgba(255, 59, 48, 0.12)' }]}>
+                  <Ionicons name="trash" size={20} color={COLORS.error} />
+                </View>
+                <Text style={styles.settingLabel}>Delete My Account</Text>
+                <Ionicons name="chevron-forward" size={20} color={COLORS.primaryDark} />
+              </TouchableOpacity>
+            </>
+          )}
         </GlassCard>
 
-        {/* LOGOUT BUTTON: Logs out current customer */}
-        <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
-          <Ionicons name="log-out-outline" size={22} color={COLORS.primary} style={{ marginRight: 8 }} />
-          <Text style={styles.logoutText}>Logout</Text>
-        </TouchableOpacity>
+        {/* LOGOUT BUTTON: Logs out current customer. Visitors can log in or create an account. */}
+        {currentUser ? (
+          <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
+            <Ionicons name="log-out-outline" size={22} color={COLORS.primary} style={{ marginRight: 8 }} />
+            <Text style={styles.logoutText}>Logout</Text>
+          </TouchableOpacity>
+        ) : (
+          <>
+            <TouchableOpacity style={[styles.logoutBtn, { marginBottom: SIZES.spacingMd }]} onPress={() => navigation.navigate('Login')}>
+              <Ionicons name="log-in-outline" size={22} color={COLORS.primary} style={{ marginRight: 8 }} />
+              <Text style={styles.logoutText}>Login</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.logoutBtn} onPress={() => navigation.navigate('SignUp')}>
+              <Text style={styles.logoutText}>Create Account</Text>
+            </TouchableOpacity>
+          </>
+        )}
 
       </ScrollView>
     </SafeAreaView>

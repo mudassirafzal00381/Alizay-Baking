@@ -6,6 +6,6 @@ export const metadata = pageInfo({ title: 'Account', path: '/account', descripti
 const Account = async ({ searchParams }) => {
   const next = String([(await searchParams).next].flat()[0] || '');
   // Only pages of this website: a link must not lead to another one after the login
-  return <div className="band narrow"><AccountView next={['/checkout', '/custom-cake', '/account/orders'].includes(next) ? next : ''} /></div>;
+  return <div className="band narrow"><AccountView next={['/checkout', '/custom-cake', '/account/orders', '/delete-account'].includes(next) ? next : ''} /></div>;
 };
 export default Account;

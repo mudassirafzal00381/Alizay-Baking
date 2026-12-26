@@ -14,6 +14,7 @@ import COLORS from '../../constants/colors';
 import { SIZES, SHADOWS } from '../../constants/theme';
 import GlassCard from '../../components/GlassCard';
 import { getItemTotal, isCake } from '../../utils/pricing';
+import PushPermissionCard from '../../components/PushPermissionCard';
 import { orderLabel } from '../../utils/orderNumber';
 
 
@@ -206,6 +207,8 @@ export default function OrderConfirmationScreen() {
             All orders are final after confirmation. If you have concerns, contact us via chat.
           </Text>
         </View>
+
+        <PushPermissionCard text="We can send you a message on this phone when your order is confirmed, on its way and delivered." />
 
         {/* Bottom action buttons: Track Order, Chat with Admin, and Back to Home */}
         {/* Button to open live Order Tracking screen for this order */}

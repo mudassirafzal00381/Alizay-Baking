@@ -15,9 +15,10 @@ import { useAuth } from '../../../context/AuthContext';
 import { deleteAddress, subscribeToAddresses, updateAddress } from '../../../firebase/addressService';
 import { normalizePhone, PHONE_ERROR } from '../../../utils/validation';
 import { confirmAction } from '../../../utils/dialog';
+import { needsLogin } from '../../../components/LoginPrompt';
 
 
-export default function SavedAddressesScreen() {
+function SavedAddressesScreen() {
 
   const navigation = useNavigation();
   const { currentUser } = useAuth();
@@ -299,3 +300,5 @@ const styles = StyleSheet.create({
   modalSaveBtn: { flex: 1, paddingVertical: 14, alignItems: 'center', borderRadius: SIZES.radiusLg, backgroundColor: COLORS.primary, marginLeft: 8 },
   modalSaveText: { fontSize: 16, fontWeight: 'bold', color: COLORS.white },
 });
+
+export default needsLogin(SavedAddressesScreen, { icon: 'location-outline', title: 'Saved Address', text: 'Log in to save your addresses for the next order.' });

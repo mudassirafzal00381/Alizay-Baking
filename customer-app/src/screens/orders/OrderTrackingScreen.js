@@ -18,14 +18,19 @@ import { getRequestChoices } from '../../utils/customRequest';
 import { toLocalDateString } from '../../utils/date';
 import { confirmAction } from '../../utils/dialog';
 import { orderLabel } from '../../utils/orderNumber';
+import { askForRating } from '../../utils/rating';
+import { canOrderAgain } from '../../utils/reorder';
+import { useOrderAgain } from '../../hooks/useOrderAgain';
 import EmptyState from '../../components/EmptyState';
+import { needsLogin } from '../../components/LoginPrompt';
 
 // Main Order Tracking screen showing live status updates
-export default function OrderTrackingScreen() {
+function OrderTrackingScreen() {
   // Get navigation tools and passed orderId / isCustomRequest flag
   const navigation = useNavigation();
   const route = useRoute();
-  const { orderId, isCustomRequest } = route.params || {};
+  const { orderId, kind } = route.params || {};
+  const isCustomRequest = route.params?.isCustomRequest || kind === 'request'; // `kind` comes from a link
 
   // States for live order data and whether the Order Summary card is expanded
   const [order, setOrder] = useState(null);
@@ -33,6 +38,7 @@ export default function OrderTrackingScreen() {
   const [problem, setProblem] = useState('');
   const [isCancelling, setIsCancelling] = useState(false);
   const previousStatus = useRef(null);
+  const { orderAgain, isAdding } = useOrderAgain();
 
   // Pulsing animation value for the active status dot and progress bar
   const pulseAnim = useRef(new Animated.Value(1)).current;
@@ -77,6 +83,14 @@ export default function OrderTrackingScreen() {
       if (unsubscribe) unsubscribe();
     };
   }, [orderId, isCustomRequest]);
+
+  // The best moment to ask for a rating is a delivered order. Closing the page first is fine too.
+  const isFinished = order?.status === 'delivered' && !isCustomRequest;
+  useEffect(() => {
+    if (!isFinished) return undefined;
+    const timer = setTimeout(askForRating, 3000);
+    return () => clearTimeout(timer);
+  }, [isFinished]);
 
   // Loop a smooth fade in/out pulse animation for the current active status
   useEffect(() => {
@@ -158,7 +172,7 @@ export default function OrderTrackingScreen() {
       {/* Top header bar with Back button, "Track Order" title, and short Order ID */}
       <View style={styles.header}>
         {/* Go back to previous screen */}
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+        <TouchableOpacity onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('MainTabs'))} style={styles.backButton}>
           <Text style={styles.backButtonIcon}>←</Text>
         </TouchableOpacity>
         <View style={styles.headerTitleContainer}>
@@ -389,6 +403,16 @@ export default function OrderTrackingScreen() {
               disabled={isCancelling}
             >
               <Text style={{ color: COLORS.error, fontWeight: 'bold' }}>Cancel Order</Text>
+            </TouchableOpacity>
+          )}
+          {!order.isCustomRequest && !isDelivered && !isCancelled && !isRejected && (
+            <Text style={styles.cancelRule}>
+              {canCancel ? 'You can cancel here until the bakery confirms your order.' : 'The bakery has confirmed this order, so it can no longer be cancelled here. Please chat with us if something has changed.'}
+            </Text>
+          )}
+          {(isDelivered || isCancelled || isRejected) && canOrderAgain(order) && (
+            <TouchableOpacity style={[styles.chatButton, { marginBottom: 20, opacity: isAdding ? 0.5 : 1 }]} onPress={() => orderAgain(order)} disabled={isAdding}>
+              <Text style={styles.chatButtonText}>🔁 Order Again</Text>
             </TouchableOpacity>
           )}
           <Text style={styles.helpText}>Need help with your order?</Text>
@@ -676,6 +700,7 @@ const styles = StyleSheet.create({
     color: COLORS.gray,
     marginBottom: SIZES.spacingSm,
   },
+  cancelRule: { fontSize: 13, color: COLORS.gray, textAlign: 'center', lineHeight: 19, marginBottom: 20 },
   chatButton: {
     paddingHorizontal: SIZES.spacingXl,
     paddingVertical: 12,
@@ -689,3 +714,5 @@ const styles = StyleSheet.create({
     fontSize: 14,
   }
 });
+
+export default needsLogin(OrderTrackingScreen, { icon: 'cube-outline', title: 'Track your order', text: 'Log in to the account that you ordered with.' });

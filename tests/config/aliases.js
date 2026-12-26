@@ -16,7 +16,7 @@ const appModule = (name) => at('customer-app/node_modules', name);
 // `react-native` pieces without a browser version
 export const mobileAliases = [
   ...fakeFirebase,
-  ...['expo', 'expo-constants', 'expo-device', 'expo-notifications', 'expo-image-manipulator', 'expo-image-picker', 'expo-linear-gradient']
+  ...['expo', 'expo-constants', 'expo-device', 'expo-notifications', 'expo-image-manipulator', 'expo-image-picker', 'expo-linear-gradient', 'expo-store-review']
     .map((name) => exact(name, at('tests/stubs', `${name}.js`))),
   exact('@expo/vector-icons', at('tests/stubs/vector-icons.js')),
   exact('@react-native-community/datetimepicker', at('tests/stubs/datetimepicker.js')),

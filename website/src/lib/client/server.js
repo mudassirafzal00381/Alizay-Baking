@@ -29,12 +29,14 @@ export const submitOnce = async (name, uid, payload) => {
   }
 };
 
-export const trackOrder = async (orderNumber, phone) => {
+// For questions that may be asked twice without harm
+export const askServer = async (name, payload) => {
   try {
-    return (await callServer('trackOrder', { orderNumber, phone })).data;
+    return (await callServer(name, payload)).data;
   } catch (error) {
     if (refusal(error)) throw refusal(error);
-    console.warn('trackOrder failed:', error?.message);
+    console.warn(`${name} failed:`, error?.message);
     throw new Error('No answer from the bakery. Please check your internet and try again.');
   }
 };
+export const trackOrder = (orderNumber, phone) => askServer('trackOrder', { orderNumber, phone });

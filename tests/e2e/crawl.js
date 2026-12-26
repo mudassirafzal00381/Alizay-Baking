@@ -39,15 +39,14 @@ const serveAdmin = () => serve('admin', {
 
 const serveMobile = () => serve('mobile', {
   root: path.join(root, 'tests/e2e/mobile'),
-  define: { __DEV__: 'true', global: 'globalThis', 'process.env.NODE_ENV': '"development"', 'process.env.EXPO_OS': '"web"', 'process.env.EXPO_PUBLIC_DATABASE': '"local"' },
+  define: { __DEV__: 'true', global: 'globalThis', 'process.env.NODE_ENV': '"development"', 'process.env.EXPO_OS': '"web"', 'process.env.EXPO_PUBLIC_DATABASE': '"local"', 'process.env.EXPO_PUBLIC_SITE_URL': '"https://bakery.example"' },
   resolve: { alias: mobileAliases, extensions: ['.web.js', '.web.tsx', '.web.ts', '.mjs', '.js', '.tsx', '.ts', '.jsx', '.json'] },
   plugins: [{
     name: 'expose-navigation',
     enforce: 'pre',
     transform(code, id) {
-      if (!id.replace(/\\/g, '/').endsWith('/customer-app/App.js')) return null;
-      if (!code.includes('<NavigationContainer>')) throw new Error('App.js has changed: <NavigationContainer> not found');
-      return code.replace('<NavigationContainer>', '<NavigationContainer ref={(nav) => { globalThis.__nav = nav; }}>');
+      if (!id.replace(/\\/g, '/').endsWith('/navigation/navigationRef.js')) return null;
+      return `${code}\nglobalThis.__nav = navigationRef;\n`;
     },
   }, mobileSource()],
 });
@@ -127,9 +126,8 @@ const crawlMobile = async (browser, summary) => {
     OrderConfirmationScreen: [{ orderId: 'order0001aaaa', orderData: { totalAmount: 100, products: [] } }, undefined],
   };
   const screens = [
-    ...[...names('AppNavigator.js'), ...names('BottomTabNavigator.js')].map((name) => ({ user: 'customer', name })),
-    ...names('AuthNavigator.js').filter((name) => name !== 'Splash').map((name) => ({ user: '', name })),
-  ].flatMap((screen) => (params[screen.name] || [undefined]).map((p) => ({ ...screen, params: p, place: `mobile ${screen.name}${p ? ` ${JSON.stringify(p).slice(0, 50)}` : ''}` })));
+    ...[...names('AppNavigator.js'), ...names('BottomTabNavigator.js')].filter((name) => name !== 'Splash').flatMap((name) => ['customer', ''].map((user) => ({ user, name }))),
+  ].flatMap((screen) => (params[screen.name] || [undefined]).map((p) => ({ ...screen, params: p, place: `mobile ${screen.user || 'visitor'} ${screen.name}${p ? ` ${JSON.stringify(p).slice(0, 50)}` : ''}` })));
 
   for (const user of ['customer', '']) {
     const tabs = await Promise.all(Array.from({ length: WORKERS }, () => openTab(browser, url, user, { width: 390, height: 800 })));
@@ -137,8 +135,10 @@ const crawlMobile = async (browser, summary) => {
       await tab.page.goto(url);
       await tab.page.waitForFunction(() => globalThis.__nav?.isReady(), null, { timeout: 10000 });
       await tab.page.evaluate(({ screen, values }) => {
-        if (/Tab$/.test(screen)) globalThis.__nav.navigate('MainTabs', { screen });
-        else globalThis.__nav.navigate(screen, values);
+        // a new history, so that the welcome page cannot move on in the middle of a check
+        const routes = [{ name: 'MainTabs', ...(/Tab$/.test(screen) ? { params: { screen } } : {}) }];
+        if (!/Tab/.test(screen)) routes.push({ name: screen, params: values });
+        globalThis.__nav.resetRoot({ index: routes.length - 1, routes });
       }, { screen: name, values: p });
       await tab.page.waitForTimeout(450); // sliding in
     };

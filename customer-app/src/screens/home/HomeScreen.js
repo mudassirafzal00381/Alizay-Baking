@@ -48,6 +48,9 @@ import ReviewCard from '../../components/ReviewCard';
 import SectionHeader from '../../components/SectionHeader';
 import NotificationBadge from '../../components/NotificationBadge';
 import { HomeScreenSkeleton } from '../../components/SkeletonLoader';
+import Toast from 'react-native-toast-message';
+import EmptyState from '../../components/EmptyState';
+import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import AddReviewModal from '../../components/AddReviewModal';
 
 // Gets the device screen width and stores it in SCREEN_WIDTH.
@@ -89,6 +92,13 @@ const HomeScreen = () => {
     { id: 'fondant', name: 'Fondant Art', price: 2000 },
     { id: 'sculpted', name: '3D / Sculpted', price: 2500 },
   ]);
+
+  // A bakery always has something on the menu: an empty list means that it could not be loaded
+  const menuMissing = !loading && products.length === 0;
+  const { isConnected } = useNetworkStatus();
+  useEffect(() => {
+    if (isConnected && menuMissing) loadData(); // the internet is back
+  }, [isConnected]);
 
   // Loads data when the screen opens
   useEffect(() => {
@@ -247,6 +257,11 @@ const HomeScreen = () => {
 
   // Save a new customer review to Firebase 
   // (waits for admin approval)
+  const openReview = () => {
+    if (currentUser) { setIsAddReviewVisible(true); return; }
+    Toast.show({ type: 'info', text1: 'Login Required', text2: 'Please log in to write a review.' });
+    navigation.navigate('Login');
+  };
   const handleAddReview = async (reviewData) => {
     // The product page looks for reviews by product ID, so find the product that was typed
     const typedName = String(reviewData.productName || '').trim().toLowerCase();
@@ -439,7 +454,9 @@ const HomeScreen = () => {
 
         {/* Show loading placeholder while data loads,
          then show all home sections */}
-        {loading ? <HomeScreenSkeleton /> : (
+        {loading ? <HomeScreenSkeleton /> : menuMissing ? (
+          <EmptyState icon="cloud-offline-outline" title="The menu could not be loaded" subtitle="Please check your internet and try again." buttonLabel="Try Again" onButtonPress={() => loadData()} />
+        ) : (
           <>
 
             {/* Today's Offers */}
@@ -640,7 +657,7 @@ const HomeScreen = () => {
                   shadowRadius: 8,
                   elevation: 4
                 }}
-                onPress={() => setIsAddReviewVisible(true)}
+                onPress={openReview}
               >
                 <Text style={{ color: COLORS.white, fontWeight: 'bold', fontSize: 15 }}>Add Your Review</Text>
               </TouchableOpacity>

@@ -4,7 +4,7 @@
 // TILL PLACE order
 
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -19,10 +19,12 @@ import GlassCard from '../../components/GlassCard';
 import Toast from 'react-native-toast-message';
 import { getItemTotal, isCake } from '../../utils/pricing';
 import { normalizePhone, PHONE_ERROR } from '../../utils/validation';
+import { useStepBack } from '../../hooks/useStepBack';
 import { buildDateOptions, toLocalDateString } from '../../utils/date';
+import { needsLogin } from '../../components/LoginPrompt';
 
 
-export default function CheckoutScreen() {
+function CheckoutScreen() {
   // Navigation, cart, and auth hooks
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -33,6 +35,8 @@ export default function CheckoutScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Set at once, unlike state, so that a fast second tap cannot order twice
   const isSubmittingRef = useRef(false);
+
+  useStepBack(step, setStep, isSubmitting);
 
   // An empty cart cannot be checked out, whichever step is open
   useEffect(() => {
@@ -615,7 +619,8 @@ export default function CheckoutScreen() {
       {/* 3-Step progress indicator bar */}
       {renderProgressIndicator()}
 
-      {/* Show active checkout step screen */}
+      {/* Show active checkout step screen; the keyboard must not cover the field */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView
         // Shows the correct step of the form.
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}
@@ -625,6 +630,7 @@ export default function CheckoutScreen() {
         {step === 2 && renderStep2()}
         {step === 3 && renderStep3()}
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -1064,3 +1070,5 @@ const styles = StyleSheet.create({
     color: COLORS.primaryDark,
   }
 });
+
+export default needsLogin(CheckoutScreen, { icon: 'bag-check-outline', title: 'Almost there', text: 'Log in to place your order and to follow it. Your cart stays as it is.' });

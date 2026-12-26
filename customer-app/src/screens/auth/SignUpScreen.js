@@ -73,7 +73,7 @@ const SignUpScreen = ({ navigation }) => {
         text1: 'Account Created!',
         text2: 'Please login with your email and password.'
       });
-      navigation.replace('Login', { registeredEmail: cleanEmail });
+      navigation.popTo('Login', { registeredEmail: cleanEmail });
     } catch (error) {
       Toast.show({
         type: 'error',

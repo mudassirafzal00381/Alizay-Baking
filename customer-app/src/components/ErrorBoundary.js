@@ -8,6 +8,7 @@ import React, { Component } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView } from 'react-native';
 import COLORS from '../constants/colors';
 import { SIZES } from '../constants/theme';
+import { reportProblem } from '../utils/problems';
 
 // Error boundary class component
 class ErrorBoundary extends Component {
@@ -22,11 +23,12 @@ class ErrorBoundary extends Component {
     return { hasError: true, error };
   }
 
-  // Log crash details in development mode
+  // Log crash details in development mode; otherwise tell the bakery, without personal data
   componentDidCatch(error, errorInfo) {
     if (__DEV__) {
       console.error('ErrorBoundary caught an error:', error, errorInfo);
     }
+    reportProblem(error, { componentStack: errorInfo?.componentStack });
   }
 
   // Reset error state so user can try again

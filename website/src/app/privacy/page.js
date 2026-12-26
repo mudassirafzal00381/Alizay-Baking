@@ -12,7 +12,9 @@ const Privacy = async () => (
       ['Why', 'To bake and deliver your order, to answer you, and to see which orders came from the website or the app. Order numbers and the code by SMS protect you from orders in your name.'],
       ['Where', 'In Firebase, a service of Google. Google also sends the SMS code and helps us to keep robots away. Our bakery team sees your orders. We do not sell your details or give them to advertisers.'],
       ['On your phone or computer', 'This website keeps your cart, your last order and your login in your browser. There are no advertising cookies.'],
-      ['Your rights', 'You can see and change your details under "Account". You can ask us for a copy, or ask us to delete them: see "Delete account". We may have to keep the bill of an order for our accounts.'],
+      ['Your rights', 'You can see and change your details under "Account". You can ask us for a copy.'],
+      ['Deleting your account', 'You can delete your account yourself, on the page "Delete account" or in the app. This removes your login, name, email, mobile number, addresses, favourites, chat, pictures, reviews and custom cake requests. We keep the bills of your orders for six years, because the tax laws of Pakistan ask for it, but without your name, mobile number, email and address. An order that is still open keeps your details until it is finished. Safety copies of our database are deleted by themselves after 14 weeks at the latest.'],
+      ['In our app', 'If you allow notifications, we save an address of your phone (a push token) to tell you about your order. Offers are sent only if you switch them on, and you can switch them off again. When the app has an error, it sends us the kind of error, the place in the app, the phone system and the app version, and nothing about you.'],
     ]} />
     <div className="band narrow"><h2>Ask us about privacy</h2><ContactList settings={(await getShop()).settings} /></div>
   </>

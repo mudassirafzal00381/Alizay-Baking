@@ -1,1 +1,1 @@
-export default { expoConfig: { extra: {} }, executionEnvironment: 'standalone' };
+export default { expoConfig: { extra: { eas: { projectId: 'test' } } }, executionEnvironment: 'standalone' };

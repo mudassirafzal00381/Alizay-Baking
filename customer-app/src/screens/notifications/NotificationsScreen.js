@@ -13,12 +13,13 @@ import COLORS from '../../constants/colors';
 import { SIZES } from '../../constants/theme';
 import GlassCard from '../../components/GlassCard';
 import EmptyState from '../../components/EmptyState';
+import { needsLogin } from '../../components/LoginPrompt';
 import SkeletonLoader from '../../components/SkeletonLoader';
 import { formatTimeAgo } from '../../utils/date';
 
 
 const FILTERS = ['All', 'Orders', 'Promotions', 'Messages'];
-export default function NotificationsScreen() {
+function NotificationsScreen() {
 
   const navigation = useNavigation();
   const { notifications, unreadCount, isLoading, markAsRead, markAllAsRead } = useNotifications(navigation);
@@ -194,3 +195,5 @@ const styles = StyleSheet.create({
   unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.primary, marginBottom: 8 },
   chevron: { fontSize: 20, color: COLORS.gray },
 });
+
+export default needsLogin(NotificationsScreen, { icon: 'notifications-outline', title: 'Notifications', text: 'Log in to see news about your orders.' });

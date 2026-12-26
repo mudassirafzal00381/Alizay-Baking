@@ -39,6 +39,7 @@ const ProductListScreen = () => {
   // Product list, loading, filter, and sort states
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [activeFilter, setActiveFilter] = useState(category || 'All');
   const [sortBy, setSortBy] = useState('default');
   const [showSort, setShowSort] = useState(false);
@@ -105,6 +106,8 @@ const ProductListScreen = () => {
         }
       }
       setProducts(data);
+      // Nothing found: is this shelf empty, or could the menu not be loaded at all?
+      setLoadFailed(data.length === 0 && (await getAllProducts()).length === 0);
     } catch (error) {
       console.error('Error loading products:', error);
     } finally {
@@ -190,9 +193,14 @@ const ProductListScreen = () => {
       ) : (
         // NO DATA MESSAGE 
         <View style={styles.emptyState}>
-          <Text style={styles.emptyEmoji}>🧁</Text>
-          <Text style={styles.emptyText}>Coming Soon!</Text>
-          <Text style={styles.emptySubtext}>We are creating delicious new things for you...</Text>
+          <Text style={styles.emptyEmoji}>{loadFailed ? '📡' : '🧁'}</Text>
+          <Text style={styles.emptyText}>{loadFailed ? 'The menu could not be loaded' : 'Coming Soon!'}</Text>
+          <Text style={styles.emptySubtext}>{loadFailed ? 'Please check your internet and try again.' : 'We are creating delicious new things for you...'}</Text>
+          {loadFailed && (
+            <TouchableOpacity style={styles.retryBtn} onPress={loadProducts}>
+              <Text style={styles.retryText}>Try Again</Text>
+            </TouchableOpacity>
+          )}
         </View>
       )}
     </View>
@@ -292,6 +300,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  retryBtn: { marginTop: 24, backgroundColor: COLORS.primary, borderRadius: 999, paddingHorizontal: 32, paddingVertical: 14 },
+  retryText: { color: COLORS.white, fontWeight: 'bold', fontSize: 16 },
   // Empty state styles
   emptyState: {
     flex: 1,

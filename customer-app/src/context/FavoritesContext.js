@@ -7,6 +7,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useAuth } from './AuthContext';
 import { addToFavorites, removeFromFavorites, subscribeToUserFavorites } from '../firebase/favoritesService';
+import { openLogin } from '../navigation/navigationRef';
 import Toast from 'react-native-toast-message';
 
 // Create favorites context
@@ -42,10 +43,11 @@ export const FavoritesProvider = ({ children }) => {
     // Ask guest users to log in first
     if (!currentUser || currentUser.uid === 'guest') {
       Toast.show({
-        type: 'error',
+        type: 'info',
         text1: 'Login Required',
         text2: 'Please log in to add products to your favorites list.'
       });
+      openLogin();
       return;
     }
 

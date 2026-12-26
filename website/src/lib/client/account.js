@@ -2,6 +2,8 @@
 // The same accounts as in the app (customer-app/src/firebase/authService.js)
 import { CANCELLABLE_STATUSES } from '../../../../customer-app/src/constants/orderConstants.js';
 import { getAuthTools, getDataTools } from './firebase';
+import { lastOrder } from './lastOrder';
+import { askServer } from './server';
 
 export const normalizeEmail = (email) => String(email || '').replace(/[\s\u200B-\u200D\uFEFF]+/g, '').toLowerCase();
 export const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizeEmail(email));
@@ -68,6 +70,28 @@ export const sendCode = async (phone, place) => {
       try { return (await sent.confirm(code)).user; } catch (error) { throw friendly(error, 'The code could not be checked. Please try again.'); }
     };
   } catch (error) { throw friendly(error, 'We could not send a code to this number. Please log in, or order on WhatsApp.'); }
+};
+
+// The server deletes everything (functions/account.js). It wants a login from the last minutes:
+// the password here, or a new code by SMS from a guest.
+export const deleteAccount = async (password) => {
+  const { auth, EmailAuthProvider, reauthenticateWithCredential, reload, signOut } = await getAuthTools();
+  const user = auth.currentUser;
+  if (!user) throw new Error('Please log in first.');
+  if (password !== null) {
+    try { await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password)); } catch (error) {
+      throw ['auth/invalid-credential', 'auth/wrong-password'].includes(error.code) ? new Error('This password is not right.') : friendly(error, 'The password could not be checked. Please try again.');
+    }
+  }
+  let result = { openOrders: 0 };
+  try { result = await askServer('deleteAccount', { confirm: 'delete' }); } catch (error) {
+    // When only the answer got lost, the account is gone
+    const gone = await reload(user).then(() => false, (problem) => ['auth/user-not-found', 'auth/user-token-expired'].includes(problem?.code));
+    if (!gone) throw error;
+  }
+  lastOrder.write(undefined);
+  await signOut(auth);
+  return result;
 };
 
 export const saveProfile = async (uid, { name, phone }) => {

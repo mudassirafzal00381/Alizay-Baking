@@ -33,6 +33,7 @@ export const createUserWithEmailAndPassword = async (_auth, email, password) => 
 export const signOut = async () => { state().currentUser = null; emit(); };
 export const sendPasswordResetEmail = async () => {};
 export const connectAuthEmulator = () => {};
+export const reload = async (user) => { if (![...state().accounts.values()].some(({ uid }) => uid === user.uid)) throw new FirebaseError('auth/user-token-expired'); };
 export const EmailAuthProvider = { credential: (email, password) => ({ email, password }) };
 export const reauthenticateWithCredential = async (user, { email, password }) => {
   const account = state().accounts.get(email);

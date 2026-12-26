@@ -35,7 +35,7 @@ const AUTH_ERROR_MESSAGES = {
   'auth/network-request-failed': 'Network error. Please check your internet connection.',
 };
 
-const getFriendlyAuthError = (error, action) => {
+export const getFriendlyAuthError = (error, action) => {
   if (error?.code && AUTH_ERROR_MESSAGES[error.code]) {
     return AUTH_ERROR_MESSAGES[error.code];
   }

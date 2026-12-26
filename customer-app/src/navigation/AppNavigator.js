@@ -1,4 +1,5 @@
-// after login , all screens ,parts navigation
+// all screens ,parts navigation. Everybody can look around; pages that need an
+// account show a login button (components/LoginPrompt.js)
 // App Navigator can include Bottom Tab Navigation.
 // APP navigation system 
 // ADDS screens to  stack navigation 
@@ -26,14 +27,28 @@ import SavedAddressesScreen from '../screens/auth/account/SavedAddressesScreen';
 import FAQScreen from '../screens/misc/FAQScreen';
 import TermsScreen from '../screens/misc/TermsScreen';
 import PrivacyScreen from '../screens/misc/PrivacyScreen';
+import NotificationSettingsScreen from '../screens/auth/account/NotificationSettingsScreen';
+import DeleteAccountScreen from '../screens/auth/account/DeleteAccountScreen';
+
+// Welcome, login and sign up
+import SplashScreen from '../screens/auth/SplashScreen';
+import LoginScreen from '../screens/auth/LoginScreen';
+import SignUpScreen from '../screens/auth/SignUpScreen';
+import ForgotPasswordScreen from '../screens/auth/ForgotPasswordScreen';
 
 // Create stack navigator
 const Stack = createStackNavigator();
 
 // Main app screen stack
-const AppNavigator = () => {
+const AppNavigator = ({ initialRouteName }) => {
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator initialRouteName={initialRouteName} screenOptions={{ headerShown: false }}>
+      {/* Welcome, login and sign up */}
+      <Stack.Screen name="Splash" component={SplashScreen} />
+      <Stack.Screen name="Login" component={LoginScreen} />
+      <Stack.Screen name="SignUp" component={SignUpScreen} />
+      <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+
       {/* Bottom tab bar (Home, Messages, Cart, Account) */}
       <Stack.Screen name="MainTabs" component={BottomTabNavigator} />
 
@@ -64,6 +79,8 @@ const AppNavigator = () => {
       <Stack.Screen name="FAQScreen" component={FAQScreen} />
       <Stack.Screen name="TermsScreen" component={TermsScreen} />
       <Stack.Screen name="PrivacyScreen" component={PrivacyScreen} />
+      <Stack.Screen name="NotificationSettingsScreen" component={NotificationSettingsScreen} />
+      <Stack.Screen name="DeleteAccountScreen" component={DeleteAccountScreen} />
     </Stack.Navigator>
   );
 };

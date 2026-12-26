@@ -32,12 +32,14 @@ export default function PrivacyScreen() {
       {/* Scrollable Privacy Policy text sections */}
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Policy last updated date */}
-        <Text style={styles.lastUpdated}>Last Updated: Nov 9, 2026</Text>
+        <Text style={styles.lastUpdated}>Last Updated: Dec 26, 2026</Text>
 
         {/* Section 1: What personal details the app collects */}
         <Text style={styles.heading}>1. Data Collection</Text>
         <Text style={styles.paragraph}>
-          We collect personal information necessary to process your orders and provide a seamless experience. This includes your name, email address, phone number, and delivery address. We also collect device push tokens to send you order updates.
+          We collect personal information necessary to process your orders and provide a seamless experience. This includes your name, email address, phone number, and delivery address. If you allow notifications, we save a device push token to send you order updates. Pictures reach us only when you choose or take one yourself.
+          {"\n"}{"\n"}You can see the menu and the prices without an account.
+          {"\n"}{"\n"}When the app has an error, it sends us the kind of error, the place in the app, the phone system and the app version. This report contains nothing about you.
         </Text>
 
         {/* Section 2: How customer data is used for orders and chat */}
@@ -47,7 +49,7 @@ export default function PrivacyScreen() {
           {"\n"}• Process and deliver your bakery orders.
           {"\n"}• Communicate with you regarding your order status.
           {"\n"}• Provide customer support via the in-app chat.
-          {"\n"}• Send promotional offers (which you can opt out of).
+          {"\n"}• Send you offers, but only if you switch them on under Account, Notifications. You can switch them off again at any time.
         </Text>
 
         {/* Section 3: How data is safely stored on Firebase */}
@@ -65,7 +67,9 @@ export default function PrivacyScreen() {
         {/* Section 5: Customer rights to view, edit, or delete data */}
         <Text style={styles.heading}>5. Your Rights</Text>
         <Text style={styles.paragraph}>
-          You have the right to access, update, or request deletion of your personal data at any time. You can edit your profile information directly in the Account tab or contact us via chat for further assistance.
+          You can see and change your details in the Account tab. You can delete your account yourself, in the app under Account, Delete My Account, or on our website. This removes your login, name, email, phone number, addresses, favourites, chat, pictures, reviews and custom cake requests.
+          {"\n"}{"\n"}We keep the bills of your orders for six years, because the tax laws of Pakistan ask for it, but without your name, phone number, email and address. An order that is still open keeps your details until it is finished.
+          {"\n"}{"\n"}Our safety copies of the database are deleted by themselves after 14 weeks at the latest.
         </Text>
 
         {/* Section 6: How to contact the bakery about privacy */}

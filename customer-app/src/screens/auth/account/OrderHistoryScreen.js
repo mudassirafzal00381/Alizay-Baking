@@ -20,15 +20,19 @@ import { ACTIVE_STATUSES, formatStatus } from '../../../constants/orderConstants
 import { getItemTotal } from '../../../utils/pricing';
 import { orderLabel } from '../../../utils/orderNumber';
 import { getRequestChoices, summarizeRequest } from '../../../utils/customRequest';
+import { useOrderAgain } from '../../../hooks/useOrderAgain';
+import { canOrderAgain } from '../../../utils/reorder';
+import { needsLogin } from '../../../components/LoginPrompt';
 
 // Filter tabs and active statuses
 const FILTERS = ['All', 'Active', 'Delivered', 'Cancelled'];
 
-export default function OrderHistoryScreen() {
+function OrderHistoryScreen() {
 
   // Navigation and auth hooks
   const navigation = useNavigation();
   const { currentUser } = useAuth();
+  const { orderAgain, isAdding } = useOrderAgain();
 
   // Orders list and filter states
   const [orders, setOrders] = useState([]);
@@ -216,7 +220,7 @@ export default function OrderHistoryScreen() {
         {/* detail button popup */}
         <View style={styles.actionsRow}>
           <TouchableOpacity
-            style={[styles.secondaryBtn, isActive && { marginRight: 8 }]}
+            style={[styles.secondaryBtn, { marginRight: 8 }]}
             onPress={() => { setDetailsOrder(item); setDetailsModalVisible(true); }}
           >
             <Text style={styles.secondaryBtnText}>Detail</Text>
@@ -229,6 +233,11 @@ export default function OrderHistoryScreen() {
               onPress={() => navigation.navigate('OrderTrackingScreen', { orderId: item.id })}
             >
               <Text style={styles.primaryBtnText}>Track Order</Text>
+            </TouchableOpacity>
+          )}
+          {!isActive && canOrderAgain(item) && (
+            <TouchableOpacity style={[styles.primaryBtn, isAdding && { opacity: 0.5 }]} onPress={() => orderAgain(item)} disabled={isAdding}>
+              <Text style={styles.primaryBtnText}>Order Again</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -414,3 +423,5 @@ const styles = StyleSheet.create({
   modalTitle: { fontSize: 20, fontWeight: 'bold', color: COLORS.primaryDark },
   modalClose: { fontSize: 20, color: COLORS.gray, padding: 4 },
 });
+
+export default needsLogin(OrderHistoryScreen, { icon: 'cube-outline', title: 'My Orders', text: 'Log in to see your orders.' });
