@@ -289,7 +289,47 @@ const customRequest = async (tab) => {
   await checkPage(tab);
 };
 
-await Promise.all([['guest order', guestOrder, PHONE], ['customer order', customerOrder, DESKTOP], ['custom cake', customRequest, PHONE]].map(async ([name, job, viewport]) => {
+// A customer with a password and a guest with a mobile number both delete themselves
+const deleting = async (tab) => {
+  const { page } = tab;
+  const email = `leaver${started}@example.test`;
+  await open(tab, '/account?next=/delete-account');
+  await page.getByRole('button', { name: 'New account' }).click();
+  await page.getByLabel('Name').fill('Leaver');
+  await page.getByLabel('Mobile number').fill('03335556666');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel(/Password/).fill('pass1234');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await page.waitForURL(/delete-account/);
+  const button = page.getByRole('button', { name: 'Delete my account' });
+  await page.getByLabel('Password').fill('wrong-password');
+  await button.click();
+  await page.getByText(/Please tick the box/).waitFor();
+  await page.getByLabel(/cannot be undone/).check();
+  await button.click();
+  await page.getByText('This password is not right.').waitFor();
+  await checkPage(tab);
+  await page.getByLabel('Password').fill('pass1234');
+  await button.click();
+  await page.getByRole('heading', { name: 'Your account is deleted' }).waitFor();
+  await checkPage(tab);
+  await open(tab, '/account');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill('pass1234');
+  await page.locator('form').getByRole('button', { name: 'Log in' }).click();
+  await page.getByText(/does not match your registered account/).waitFor();
+
+  await open(tab, '/delete-account');
+  await page.getByLabel('Mobile number').fill('03336667777');
+  await page.getByLabel(/cannot be undone/).check();
+  await page.getByRole('button', { name: /Send me a code/ }).click();
+  await page.getByLabel(/Code from the SMS/).waitFor();
+  await page.getByLabel(/Code from the SMS/).fill(await smsCode('03336667777'));
+  await button.click();
+  await page.getByRole('heading', { name: 'Your account is deleted' }).waitFor();
+};
+
+await Promise.all([['guest order', guestOrder, PHONE], ['delete account', deleting, PHONE], ['customer order', customerOrder, DESKTOP], ['custom cake', customRequest, PHONE]].map(async ([name, job, viewport]) => {
   const tab = await newTab(viewport, wrongTries);
   tab.place = name;
   try { await job(tab); } catch (error) {

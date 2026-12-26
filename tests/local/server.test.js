@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, getDocs, onSnapshot, orderBy, query, doc, getDoc, setDoc } from 'firebase/firestore';
+import { collection, getDocs, onSnapshot, orderBy, query, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { FUNCTIONS_REGION, PORTS, PROJECTS } from '../../src/firebase/environments.js';
 import { getSourceKey } from '../../src/utils/orderSource.js';
 import { addDocs, createAccount } from './data.js';
@@ -101,6 +101,42 @@ describe('orders on the real server', () => {
     await setDoc(mine, { userId: people.customer, status: 'placed', products: [{ productId: 'server-cake', quantity: 1, customization: { size: '1lb' } }], totalAmount: 1, createdAt: new Date() });
     await expect.poll(async () => (await getDoc(mine)).data(), { timeout: 45000 }).toMatchObject({ orderNumber: expect.stringMatching(/^AB-/), totalMismatch: true });
     expect(getSourceKey((await getDoc(mine)).data())).toBe('old');
+  });
+});
+
+describe('deleting an account', () => {
+  const person = { uid: `d${run}`, email: `d${run}@example.test` };
+  beforeAll(async () => {
+    await addDocs({ [`users/${person.uid}`]: { name: 'Zara', phone: '03007654321' }, [`users/${person.uid}/addresses/a1`]: { city: 'Lahore' }, [`chats/chat_${person.uid}/messages/m1`]: { text: 'Hi', senderId: person.uid } });
+    await createAccount({ ...person, password });
+    tokens.leaver = await signIn(person.email);
+  });
+
+  it('removes the person at once, and from an open order when it is delivered', async () => {
+    const { result } = await call('placeOrder', order({ userName: 'Zara', userPhone: '03007654321' }), { person: 'leaver' });
+    const saved = doc(staffDb, 'orders', result.orderId);
+    expect((await call('deleteAccount', { confirm: 'delete' }, { person: null })).error.status).toBe('UNAUTHENTICATED');
+    expect((await call('deleteAccount', { confirm: 'delete' }, { person: 'leaver' })).result).toEqual({ deleted: true, openOrders: 1 });
+    expect(await signIn(person.email)).toBeUndefined();
+    await env.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      expect((await getDoc(doc(db, 'users', person.uid))).exists()).toBe(false);
+      expect((await getDocs(collection(db, `users/${person.uid}/addresses`))).size).toBe(0);
+      expect((await getDocs(collection(db, `chats/chat_${person.uid}/messages`))).size).toBe(0);
+    });
+    expect((await getDoc(saved)).data().userPhone).toBe('03007654321'); // the driver still needs it
+    await env.withSecurityRulesDisabled((context) => updateDoc(doc(context.firestore(), 'orders', result.orderId), { status: 'delivered' }));
+    await expect.poll(async () => JSON.stringify((await getDoc(saved)).data()), { timeout: 45000 }).not.toMatch(/Zara|03007654321/);
+    expect((await getDoc(saved)).data()).toMatchObject({ totalAmount: 2000, orderNumber: result.orderNumber });
+  });
+
+  it('keeps the accounts of the bakery', async () => {
+    expect((await call('deleteAccount', { confirm: 'delete' }, { person: 'staff' })).error.status).toBe('PERMISSION_DENIED');
+    expect((await getDoc(doc(staffDb, 'users', people.staff))).exists()).toBe(true);
+  });
+
+  it('collects an app error without personal data, from anybody', async () => {
+    expect((await call('reportProblem', { message: `Broken ${run} for a@b.test`, platform: 'android', version: '1.0.0', place: ['pay'] }, { person: null })).result).toEqual({ saved: true });
   });
 });
 

@@ -1,8 +1,9 @@
 // The customer app's own code against the real rules in the emulator. If the rules
 // become stricter than the app, customers could no longer order; these tests notice it.
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { doc, getDoc, getDocs, collection } from 'firebase/firestore';
+import { doc, getDoc, getDocs, setDoc, collection } from 'firebase/firestore';
 import { auth, database, db } from '../../customer-app/src/firebase/config';
+import { deleteMyAccount } from '../../customer-app/src/firebase/accountService';
 import { loginUser, logoutUser, registerUser } from '../../customer-app/src/firebase/authService';
 import { getChatId, initializeChat, sendMessage } from '../../customer-app/src/firebase/chatService';
 import { addToFavorites, removeFromFavorites } from '../../customer-app/src/firebase/favoritesService';
@@ -77,4 +78,22 @@ it('saves favorites, a review and a notification for the bakery', async () => {
   await removeFromFavorites(uid, 'cake');
   expect(await addReview({ userId: uid, userName: 'Hina', productName: 'Cake', rating: 5, comment: 'Good' })).toMatchObject({ success: true });
   expect(await createNotification('admin', 'New order', 'Hina has ordered', 'order')).toBeTruthy();
+});
+
+it('chooses notifications', async () => {
+  await setDoc(doc(db, 'users', uid), { offersEnabled: true, notificationsEnabled: false }, { merge: true });
+  expect((await getDoc(doc(db, 'users', uid))).data()).toMatchObject({ offersEnabled: true, notificationsEnabled: false, name: 'Hina' });
+});
+
+it('deletes the account for good, but not with a wrong password', async () => {
+  await expect(deleteMyAccount('wrong-password')).rejects.toThrow('This password is not right.');
+  expect((await getDoc(doc(db, 'users', uid))).exists()).toBe(true);
+  await deleteMyAccount(password);
+  expect(auth.currentUser).toBeNull();
+  await expect(loginUser(email, password)).rejects.toThrow();
+  // the same email can start again, with nothing from before
+  const again = (await registerUser(email, password, 'Hina', '03001234567')).uid;
+  await loginUser(email, password);
+  expect(again).not.toBe(uid);
+  expect(await getUserOrders(again)).toEqual([]);
 });

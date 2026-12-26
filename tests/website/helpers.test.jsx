@@ -4,12 +4,25 @@ import { render } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { deliveryAreas, international, openingTimes, whatsappLink } from '../../website/src/lib/contact.js';
 import { bakeryData, productData } from '../../website/src/lib/data.js';
+import { androidLinks, appleLinks, jsonOrNothing } from '../../website/src/lib/appLinks.js';
 import { idInPath, productPath } from '../../website/src/lib/format.js';
 import { dayChoices, hourChoices } from '../../website/src/lib/slots.js';
 import { addToCart, readCart, setQuantity } from '../../website/src/lib/client/cart.js';
 import Facts from '../../website/src/components/Facts.js';
 
 beforeEach(() => localStorage.clear());
+
+describe('links that open the app', () => {
+  const print = Array(32).fill('ab').join(':');
+  it('are switched on only with real values', () => {
+    expect(androidLinks('')).toBeNull();
+    expect(androidLinks('something')).toBeNull();
+    expect(androidLinks(`${print}, x`)[0].target).toEqual({ namespace: 'android_app', package_name: 'com.alizaybaking.app', sha256_cert_fingerprints: [print.toUpperCase()] });
+    expect(appleLinks(undefined)).toBeNull();
+    expect(appleLinks('ABCDE12345').applinks.details[0].appIDs).toEqual(['ABCDE12345.com.alizaybaking.app']);
+    expect(jsonOrNothing(null).status).toBe(404);
+  });
+});
 
 describe('day and hour', () => {
   // 20:30 on 26 December in London and New York is already 27 December in Pakistan
