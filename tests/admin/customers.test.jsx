@@ -227,6 +227,21 @@ describe('settings', () => {
     expect(getData('settings/global')).toMatchObject({ extra: 'keep', customPricingTiers: [{ id: 't', name: 'Basic', price: 1250 }] });
   });
 
+  it('saves what the website shows, and only real links to the app', async () => {
+    await openPage('/settings', { docs });
+    const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    fill('Bakery Address', ' Shop 4, Main Road ');
+    fill('Food Licence Number', 'ABC-123');
+    fill('Delivery Areas (one per line)', 'Area One\nArea Two');
+    fill('Google Play Link', 'javascript:alert(1)');
+    save();
+    expect(window.alert).toHaveBeenCalledWith('The Google Play link must start with https://');
+    expect(callsTo('set', 'settings')).toHaveLength(0);
+    fill('Google Play Link', '');
+    save();
+    await waitFor(() => expect(getData('settings/global')).toMatchObject({ address: 'Shop 4, Main Road', foodLicence: 'ABC-123', deliveryAreas: 'Area One\nArea Two' }));
+  });
+
   it('shows no form when loading failed, so nothing is overwritten', async () => {
     failNext('list', 'settings');
     await openPage('/settings', { docs });

@@ -17,7 +17,14 @@ export const FieldValue = {
 
 // The part of firebase-admin that functions/orders.js uses
 const docRef = (path) => ({ id: path.split('/').pop(), path, collection: (name) => colRef(`${path}/${name}`) });
-const colRef = (path) => ({ doc: (id) => docRef(`${path}/${id || newId()}`) });
+const colRef = (path) => ({
+  doc: (id) => docRef(`${path}/${id || newId()}`),
+  where: (field, _equals, value) => ({ limit: (max) => ({ query: { path, field, value, max } }) }),
+});
+const runQuery = ({ path, field, value, max }) => ({
+  docs: [...state().docs].filter(([key, data]) => key.startsWith(`${path}/`) && key.split('/').length === 2 && data[field] === value)
+    .slice(0, max).map(([key, data]) => ({ id: key.split('/').pop(), data: () => clone(data) })),
+});
 let queue = Promise.resolve(); // one transaction after the other
 export const adminDb = {
   collection: colRef,
@@ -27,6 +34,7 @@ export const adminDb = {
       const result = await work({
         get: async (ref) => {
           if (changes.length) throw new Error('Firestore transactions require all reads to be executed before all writes.');
+          if (ref.query) return runQuery(ref.query);
           const data = state().docs.get(ref.path);
           return { exists: data !== undefined, id: ref.id, data: () => clone(data) };
         },

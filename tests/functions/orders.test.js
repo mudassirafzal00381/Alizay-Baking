@@ -220,3 +220,65 @@ describe('custom requests', () => {
     expect(listData('customOrders')).toHaveLength(0);
   });
 });
+
+describe('a guest from the website', () => {
+  const guest = as('guest1', WEBSITE, { phone_number: '+923331112222' });
+
+  it('can ask for a custom cake, and the bakery hears about it', async () => {
+    const { requestId } = await api.requestCustomOrder({ key: newKey(), userName: 'Nida', category: 'Cakes', dynamicOptions: {}, deliveryDate: '2026-07-01' }, guest);
+    expect(getData(`customOrders/${requestId}`)).toMatchObject({ userName: 'Nida', userPhone: '03331112222', source: 'website' });
+    expect(listData('notifications')).toMatchObject([{ userId: 'admin', type: 'custom_order', customCakeId: requestId }]);
+  });
+
+  it('cannot change the name of an account', async () => {
+    const { requestId } = await api.requestCustomOrder({ key: newKey(), userName: 'Someone else', deliveryDate: '2026-07-01', client: { platform: 'website' } }, as('sara', WEBSITE));
+    expect(getData(`customOrders/${requestId}`).userName).toBe('Sara');
+    expect(listData('notifications')).toMatchObject([{ body: 'Sara has requested a custom order on the website.' }]);
+  });
+});
+
+describe('tracking with order number and mobile number', () => {
+  const track = (orderNumber, phone) => api.trackOrder({ orderNumber, phone });
+  beforeEach(() => place());
+
+  it('shows how far the order is, and nothing private', async () => {
+    const answer = await track('AB-1001', '+92 300 1234567');
+    expect(answer).toEqual({
+      orderNumber: 'AB-1001', isCustomRequest: false, status: 'placed', fulfillmentType: 'delivery', deliveryDate: '2026-06-18', deliveryTime: '5 PM',
+      totalAmount: 1950, items: [{ name: 'Truffle', quantity: 1, size: '2lb' }],
+    });
+    for (const typed of ['ab 1001', '#AB-1001', ' 1001 ']) expect((await track(typed, '0300-1234567')).orderNumber).toBe('AB-1001');
+  });
+
+  it('finds a custom request with its price', async () => {
+    seed({ 'customOrders/r': { orderNumber: 'AB-1050', userPhone: '0300-1234567', status: 'quote_sent', quotePrice: 4000, category: 'Wedding' } });
+    expect(await track('AB-1050', '03001234567')).toMatchObject({ isCustomRequest: true, status: 'quote_sent', totalAmount: 4000 });
+  });
+
+  it('gives the same answer for a wrong order number and a wrong mobile number', async () => {
+    const wrongPhone = await track('AB-1001', '03009999999').catch((error) => error);
+    const wrongNumber = await track('AB-9999', '03001234567').catch((error) => error);
+    expect(wrongPhone).toMatchObject({ code: 'not-found' });
+    expect([wrongNumber.code, wrongNumber.message]).toEqual([wrongPhone.code, wrongPhone.message]);
+  });
+
+  it('never matches an order without a mobile number', async () => {
+    seed({ 'orders/w': { orderNumber: 'AB-1060', userPhone: '' } });
+    await expect(track('AB-1060', '')).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(track('AB-1060', '03001234567')).rejects.toMatchObject({ code: 'not-found' });
+  });
+
+  it('stops guessing the mobile number of one order, then helps again after an hour', async () => {
+    for (let i = 0; i < 10; i += 1) await expect(track('AB-1001', `0300999990${i}`)).rejects.toMatchObject({ code: 'not-found' });
+    await expect(track('AB-1001', '03009999911')).rejects.toMatchObject({ code: 'resource-exhausted' });
+    await expect(track('AB-1001', '03001234567')).rejects.toMatchObject({ code: 'resource-exhausted' });
+    const later = ordersModule.createOrderApi({ db: adminDb, FieldValue, HttpsError, clock: () => new Date(NOW.getTime() + 3700000) });
+    expect((await later.trackOrder({ orderNumber: 'AB-1001', phone: '03001234567' })).status).toBe('placed');
+  });
+
+  it('stops trying all order numbers with one mobile number', async () => {
+    for (let i = 0; i < 10; i += 1) await expect(track(`AB-20${i}0`, '03001234567')).rejects.toMatchObject({ code: 'not-found' });
+    await expect(track('AB-1001', '03001234567')).rejects.toMatchObject({ code: 'resource-exhausted' });
+    expect(JSON.stringify([...listData('trackingLimits')])).not.toContain('0300');
+  });
+});

@@ -19,6 +19,11 @@ const DEFAULT_SETTINGS = {
   whatsapp: '',
   instagram: '',
   facebook: '',
+  address: '',
+  foodLicence: '',
+  deliveryAreas: '',
+  playStoreLink: '',
+  appStoreLink: '',
   currency: 'PKR',
   openTime: '09:00',
   closeTime: '21:00',
@@ -37,6 +42,15 @@ const getInitialSettings = (saved) => ({
   ]
 });
 
+// Only write here what is true: the website shows it as it is
+const WEBSITE_FIELDS = [
+  { key: 'address', label: 'Bakery Address', example: 'House, street, area, city', rows: 2 },
+  { key: 'foodLicence', label: 'Food Licence Number', example: 'From your food authority licence' },
+  { key: 'deliveryAreas', label: 'Delivery Areas (one per line)', example: 'One area per line', rows: 4 },
+  { key: 'playStoreLink', label: 'Google Play Link', example: 'https:// (when the app is published)' },
+  { key: 'appStoreLink', label: 'App Store Link', example: 'https:// (when the app is published)' },
+];
+
 const isWebLink = (value) => {
   try {
     return ['http:', 'https:'].includes(new URL(value).protocol);
@@ -53,7 +67,7 @@ const prepareSettings = (form) => {
   for (const [key, label] of [['phone', 'phone'], ['whatsapp', 'WhatsApp']]) {
     if (text(key) && !/^\+?\d{10,15}$/.test(text(key).replace(/[\s()-]/g, ''))) return { problem: `Please enter a valid ${label} number.` };
   }
-  for (const [key, label] of [['instagram', 'Instagram'], ['facebook', 'Facebook']]) {
+  for (const [key, label] of [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['playStoreLink', 'Google Play'], ['appStoreLink', 'App Store']]) {
     if (text(key) && !isWebLink(text(key))) return { problem: `The ${label} link must start with https://` };
   }
   const tiers = [];
@@ -64,7 +78,7 @@ const prepareSettings = (form) => {
     if (price === null) return { problem: `Please enter a price above 0 for "${name}".` };
     tiers.push({ ...tier, name, price });
   }
-  const cleaned = Object.fromEntries(['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook'].map(key => [key, text(key)]));
+  const cleaned = Object.fromEntries(['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook', 'address', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink'].map(key => [key, text(key)]));
   return { data: { ...form, ...cleaned, customPricingTiers: tiers } };
 };
 
@@ -252,6 +266,30 @@ const Settings = () => {
             </div>
           </div>
           
+          <div style={{ marginBottom: '2rem', marginTop: '2rem', borderTop: '1px solid var(--glass-border)', paddingTop: '2rem' }}>
+            <h3 style={{ marginBottom: '0.5rem' }}>Website</h3>
+            <p style={{ marginBottom: '1rem', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>Shown to customers on the website. Empty fields are left out.</p>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1rem' }}>
+              {WEBSITE_FIELDS.map(({ key, label, example, rows }) => {
+                const Field = rows ? 'textarea' : 'input';
+                return (
+                  <div key={key}>
+                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>{label}</label>
+                    <Field
+                      aria-label={label}
+                      rows={rows}
+                      value={settings[key] || ''}
+                      onChange={(e) => setSettings({...settings, [key]: e.target.value})}
+                      className="glass"
+                      style={{ width: '100%', padding: '0.75rem', border: '1px solid var(--glass-border)', borderRadius: '8px', outline: 'none', font: 'inherit' }}
+                      placeholder={example}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
           <div style={{ marginBottom: '2rem', marginTop: '2rem' }}>
             <h3 style={{ marginBottom: '1rem' }}>Business Hours</h3>
             <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>

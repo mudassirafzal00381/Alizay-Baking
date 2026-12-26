@@ -1,6 +1,7 @@
 // The one place where orders are made, for the website, the app and the admin panel.
 // Everything that arrives here can have been changed on a phone or in a browser: the
 // server looks up prices, discount, stock and role itself and decides total, status and source.
+const { createHash } = require('node:crypto');
 const { CHANNELS, describeSource } = require('./source');
 const { deliveryFeeFor, getDiscount, isCake, lineTotal, toNumber } = require('./orderTotals');
 
@@ -12,6 +13,7 @@ const MAX_LINES = 50;
 const MAX_QUANTITY = 100;
 const MAX_POUNDS = 100;
 const MAX_CHARS = 900000; // Firestore refuses documents over 1 MB
+const MAX_WRONG_TRIES = 10; // for one order number, or one mobile number, in an hour
 const PHONE_ERROR = 'Enter a valid mobile number, e.g. 0300-1234567';
 const PHOTOS_TOO_LARGE = 'The design photos in this order are too large. Please remove one or use smaller photos.';
 
@@ -311,7 +313,7 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
   // A custom cake request has no price yet, but the same key, number and source as an order.
   // The order made from it later keeps this number.
   const requestCustomOrder = async (data, context) => {
-    onlyFields(data, ['key', 'client', 'category', 'dynamicOptions', 'specialInstructions', 'designImageUrl', 'deliveryDate'], 'request');
+    onlyFields(data, ['key', 'client', 'userName', 'category', 'dynamicOptions', 'specialInstructions', 'designImageUrl', 'deliveryDate'], 'request');
     if (!context.auth) refuse('Please log in to send a custom order request.', 'unauthenticated');
     const requestRef = db.collection('customOrders').doc(`${context.auth.uid}_${checkKey(data.key)}`);
     const client = readClient(data.client);
@@ -335,6 +337,7 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
       ...client.fields,
     };
     if (JSON.stringify(request).length > MAX_CHARS) refuse(PHOTOS_TOO_LARGE);
+    const guestName = text(data.userName, 'Name', 100);
 
     return inTransaction(async (tx) => {
       const caller = await readCaller(tx, context);
@@ -345,10 +348,22 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
         ...request,
         orderNumber: number.orderNumber,
         userId: caller.uid,
-        userName: caller.profile?.name || 'Customer',
+        userName: caller.profile?.name || guestName || 'Customer',
         userPhone: caller.guestPhone || caller.profile?.phone || '',
         createdAt: FieldValue.serverTimestamp(),
       });
+      // The app tells the bakery itself, with a chat message
+      if (caller.guestPhone || client.platform === 'website') {
+        tx.create(db.collection('notifications').doc(), {
+          userId: 'admin',
+          title: 'New Custom Order 🛒',
+          body: `${caller.profile?.name || guestName || 'A guest'} has requested a custom order on the website.`,
+          type: 'custom_order',
+          customCakeId: requestRef.id,
+          isRead: false,
+          createdAt: FieldValue.serverTimestamp(),
+        });
+      }
       useNumber(tx, number);
       return { requestId: requestRef.id, orderNumber: number.orderNumber };
     });
@@ -363,7 +378,55 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
     useNumber(tx, number);
   });
 
-  return { placeOrder, requestCustomOrder, numberOrder };
+  // For guests: the order number together with the mobile number shows how far the order is.
+  // Nobody may try out numbers until one fits, so wrong tries are counted for the order
+  // number and for the mobile number. The answer never says which of the two was wrong.
+  const trackOrder = async (data) => {
+    onlyFields(data, ['orderNumber', 'phone'], 'question');
+    const digits = /^#?(?:AB)?[\s-]*(\d{1,9})$/i.exec(text(data.orderNumber, 'Order number', 20, { required: true }));
+    if (!digits) refuse('Please enter the order number, e.g. AB-1001.');
+    const orderNumber = `AB-${Number(digits[1])}`;
+    const phone = normalizePhone(data.phone);
+    if (!phone) refuse(PHONE_ERROR);
+    const now = clock().getTime();
+    // Phone numbers are not stored, only a fingerprint
+    const limits = [`order ${orderNumber}`, `phone ${phone}`]
+      .map((what) => db.collection('trackingLimits').doc(createHash('sha256').update(what).digest('hex')));
+
+    const found = await inTransaction(async (tx) => {
+      const tries = [];
+      for (const limit of limits) {
+        const snap = await tx.get(limit);
+        const saved = snap.exists ? snap.data() : null;
+        tries.push(saved && saved.until > now ? saved : { wrong: 0, until: now + 3600000 });
+      }
+      if (tries.some(({ wrong }) => wrong >= MAX_WRONG_TRIES)) return 'too many';
+      for (const name of ['orders', 'customOrders']) {
+        const { docs } = await tx.get(db.collection(name).where('orderNumber', '==', orderNumber).limit(1));
+        const saved = docs[0]?.data();
+        if (saved && normalizePhone(saved.userPhone) === phone) return { ...saved, isCustomRequest: name === 'customOrders' };
+      }
+      limits.forEach((limit, i) => tx.set(limit, { wrong: tries[i].wrong + 1, until: tries[i].until, expireAt: new Date(tries[i].until) }));
+      return null;
+    });
+    if (found === 'too many') refuse('Too many tries. Please wait an hour, or ask us on WhatsApp.', 'resource-exhausted');
+    if (!found) refuse('We could not find an order with this number and mobile number. Please check both.', 'not-found');
+    // No name, address or photos: a lost slip must not give them away
+    return {
+      orderNumber,
+      isCustomRequest: found.isCustomRequest,
+      status: found.status || 'placed',
+      fulfillmentType: found.fulfillmentType || '',
+      deliveryDate: found.deliveryDate || '',
+      deliveryTime: found.deliveryTime || '',
+      totalAmount: toNumber(found.isCustomRequest ? found.quotePrice : found.totalAmount),
+      items: found.isCustomRequest
+        ? [{ name: found.category || 'Custom Cake', quantity: 1, size: '' }]
+        : (found.products || []).map((line) => ({ name: line.productName || 'Item', quantity: line.quantity || 1, size: line.isCake ? line.weight || '' : '' })),
+    };
+  };
+
+  return { placeOrder, requestCustomOrder, trackOrder, numberOrder };
 };
 
 module.exports = { createOrderApi, bakeryDay, normalizePhone, isInStock };

@@ -20,6 +20,7 @@ const orders = createOrderApi({
  */
 exports.placeOrder = functions.https.onCall(orders.placeOrder);
 exports.requestCustomOrder = functions.https.onCall(orders.requestCustomOrder);
+exports.trackOrder = functions.https.onCall(orders.trackOrder);
 
 /**
  * Helper to send messages via Expo Push API
