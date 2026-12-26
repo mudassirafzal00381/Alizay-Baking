@@ -1,0 +1,108 @@
+// What every crawler needs: a browser page that writes down what goes wrong, and clicking.
+import os from 'node:os';
+
+// Every tab needs about 400 MB; without enough memory the browser crashes
+export const WORKERS = Math.max(1, Math.min(6, os.cpus().length, Math.floor(os.freemem() / 4e8)));
+
+export const problems = new Map(); // text -> places
+export const report = (place, text) => {
+  if (!problems.has(text)) {
+    problems.set(text, new Set());
+    console.log(`found: ${text.slice(0, 160)} (${place})`); // at once, so that a stopped run still tells something
+  }
+  problems.get(text).add(place);
+};
+
+// Messages of the browser version only; phones have these features
+const BROWSER_ONLY = [/`useNativeDriver` is not supported/, /Share is not supported in this browser/];
+const BAD_TEXT = /\bundefined\b|\bNaN\b|\[object Object\]|Invalid Date|Something went wrong/;
+
+// One browser page that writes down everything that goes wrong
+export const openTab = async (browser, base, user, viewport, { allow = [], known = [] } = {}) => {
+  const context = await browser.newContext({ viewport, timezoneId: 'Asia/Karachi' });
+  const page = await context.newPage();
+  const tab = { page, place: '' };
+  await context.addInitScript((uid) => {
+    if (!sessionStorage.getItem('crawl:ready')) {
+      sessionStorage.setItem('crawl:ready', '1');
+      if (uid) sessionStorage.setItem('crawl:user', uid);
+    }
+    window.__opened = [];
+    window.open = (url) => { window.__opened.push(String(url)); return null; };
+  }, user);
+  // Pictures and fonts from other websites are replaced; nothing leaves this computer
+  await context.route((url) => url.origin !== base && !allow.includes(url.port), (route) => (
+    ['http:', 'https:'].includes(new URL(route.request().url()).protocol)
+      ? route.fulfill({ status: 200, contentType: route.request().resourceType() === 'image' ? 'image/svg+xml' : 'text/css', body: route.request().resourceType() === 'image' ? '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>' : '' })
+      : route.continue()));
+  page.on('dialog', (dialog) => dialog.accept().catch(() => {}));
+  page.on('pageerror', (error) => report(tab.place, `CRASH ${error.message}`));
+  page.on('console', (message) => {
+    if (['error', 'warning'].includes(message.type()) && ![...BROWSER_ONLY, ...known].some((text) => text.test(message.text()))) report(tab.place, `CONSOLE ${message.type()}: ${message.text().slice(0, 400)}`);
+  });
+  page.on('response', (response) => { if (response.status() >= 400 && !known.some((text) => text.test(response.url()))) report(tab.place, `HTTP ${response.status()} ${response.url()}`); });
+  tab.check = async () => {
+    const { text, broken } = await page.evaluate(async () => {
+      // A tiny picture in a list of sizes also has the width 0, so such a picture is loaded once more on its own
+      const works = (src) => new Promise((resolve) => { const img = new Image(); img.onload = () => resolve(img.naturalWidth > 0); img.onerror = () => resolve(false); img.src = src; });
+      const suspects = [...document.images].filter((img) => img.complete && !img.naturalWidth && img.getAttribute('src'));
+      const results = await Promise.all(suspects.map((img) => works(img.currentSrc || img.src)));
+      return { text: document.body.innerText, broken: suspects.filter((_, i) => !results[i]).map((img) => img.src.slice(0, 80)) };
+    });
+    const bad = text.split('\n').find((line) => BAD_TEXT.test(line));
+    if (bad) report(tab.place, `TEXT "${bad.slice(0, 120)}"`);
+    if (!text.trim()) report(tab.place, 'EMPTY PAGE');
+    broken.forEach((src) => report(tab.place, `BROKEN PICTURE ${src}`));
+  };
+  return tab;
+};
+
+// Works through a list of jobs with several tabs at the same time
+export const runJobs = async (tabs, jobs, run) => {
+  const queue = [...jobs];
+  await Promise.all(tabs.map(async (tab) => {
+    for (let job = queue.shift(); job; job = queue.shift()) {
+      tab.place = job.place;
+      try {
+        await run(tab, job);
+      } catch (error) {
+        report(job.place, `CRAWLER ${error.message.split('\n')[0]}`);
+      }
+    }
+  }));
+};
+
+export const settle = (page) => page.waitForTimeout(150);
+const CLICKABLE = 'button:not([disabled]), a[href], [role="button"], [tabindex="0"]:not(svg)';
+
+const label = (element) => (element.innerText || element.title || element.getAttribute('aria-label') || element.tagName).trim().replace(/\s+/g, ' ').slice(0, 40);
+// The visible things to click; `labelSource` is the function above as text
+export const listClickable = (page, scope = '') => page.evaluate(({ selector, scope: area, labelSource }) => {
+  const name = new Function(`return (${labelSource})`)();
+  const all = [...document.querySelectorAll(selector)];
+  return all.map((element, index) => ({ element, index }))
+    .filter(({ element }) => (!area || element.closest(area)) && element.checkVisibility() && element.getBoundingClientRect().width > 0)
+    .map(({ element, index }) => ({ index, label: name(element) }));
+}, { selector: CLICKABLE, scope, labelSource: label.toString() });
+
+export const clickAt = async (page, { index, label: wanted }) => {
+  // Lists can take a moment to load, and longer on a busy computer
+  await page.waitForFunction(({ selector, text, labelSource }) => {
+    const name = new Function(`return (${labelSource})`)();
+    return [...document.querySelectorAll(selector)].some((element) => name(element) === text);
+  }, { selector: CLICKABLE, text: wanted, labelSource: label.toString() }, { timeout: 15000 });
+  await page.evaluate(({ selector, i, text, labelSource }) => {
+    const name = new Function(`return (${labelSource})`)();
+    const all = [...document.querySelectorAll(selector)];
+    // something above it may have loaded sooner or later than last time
+    const element = all[i] && name(all[i]) === text ? all[i] : all.find((other) => other.checkVisibility() && name(other) === text);
+    if (!element) throw new Error('This button is not always there');
+    element.scrollIntoView({ block: 'center' });
+    element.click();
+  }, { selector: CLICKABLE, i: index, text: wanted, labelSource: label.toString() });
+  await settle(page);
+};
+
+export const printProblems = () => {
+  for (const [text, places] of problems) console.log(`\n✗ ${text}\n    ${[...places].slice(0, 5).join('\n    ')}${places.size > 5 ? `\n    … and ${places.size - 5} more` : ''}`);
+};

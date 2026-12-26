@@ -420,6 +420,7 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
       deliveryDate: found.deliveryDate || '',
       deliveryTime: found.deliveryTime || '',
       totalAmount: toNumber(found.isCustomRequest ? found.quotePrice : found.totalAmount),
+      advancePaid: toNumber(found.advancePaid),
       items: found.isCustomRequest
         ? [{ name: found.category || 'Custom Cake', quantity: 1, size: '' }]
         : (found.products || []).map((line) => ({ name: line.productName || 'Item', quantity: line.quantity || 1, size: line.isCake ? line.weight || '' : '' })),

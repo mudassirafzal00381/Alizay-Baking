@@ -11,10 +11,25 @@ export default (phase) => {
   chooseProject(database); // stops here when it is not set up
   console.log(`Database: ${database}`);
   return {
-    env: { SHOP_DATABASE: database },
+    env: {
+      SHOP_DATABASE: database,
+      // Both are public by design (docs/WEBSITE.md). The first one only exists in the emulator.
+      WEBSITE_APP_ID: database === 'local' ? '1:000000000000:web:demo-website' : process.env.WEBSITE_APP_ID || '',
+      APP_CHECK_KEY: process.env.APP_CHECK_KEY || '',
+    },
+    headers: async () => [{
+      source: '/:path*',
+      headers: [
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'X-Frame-Options', value: 'SAMEORIGIN' }, // nobody may put the checkout inside another page
+        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+      ],
+    }],
+    allowedDevOrigins: ['127.0.0.1'],
     poweredByHeader: false,
     turbopack: { root }, // prices, stock and database settings are shared with ../customer-app
     outputFileTracingRoot: root,
+    outputFileTracingIncludes: { '/photo/*': ['../customer-app/assets/**/*.png', './assets/*.png'] }, // read by src/lib/photo.js
     images: {
       localPatterns: [{ pathname: '/photo/**' }, { pathname: '/_next/static/media/**' }],
       minimumCacheTTL: 2678400, // the address of a photo changes when the photo does

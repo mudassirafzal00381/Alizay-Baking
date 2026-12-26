@@ -1,0 +1,327 @@
+// Opens every page of the website on a phone and on a computer, presses every button, and
+// orders like a guest and like a customer. Runs inside the emulators (`npm run crawl website`),
+// with the real pages and the real server functions, never with the real bakery.
+import { spawn } from 'node:child_process';
+import net from 'node:net';
+import path from 'node:path';
+import { chromium } from 'playwright';
+import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import { collection, getDocs } from 'firebase/firestore';
+import { PORTS, PROJECTS } from '../../src/firebase/environments.js';
+import { root } from '../config/aliases.js';
+import { ACCOUNTS, fillEmulator } from '../local/data.js';
+import { openTab, printProblems, problems, report, runJobs, settle, WORKERS } from './browser.js';
+
+const { projectId } = PROJECTS.local;
+const started = Date.now();
+const website = path.join(root, 'website');
+const next = path.join(website, 'node_modules/next/dist/bin/next');
+const env = { ...process.env, DATABASE: 'local', NODE_ENV: 'production', NEXT_TELEMETRY_DISABLED: '1' };
+const run = (args) => new Promise((resolve, reject) => {
+  const child = spawn(process.execPath, [next, ...args], { cwd: website, env, stdio: ['ignore', 'ignore', 'inherit'] });
+  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`next ${args[0]} failed`))));
+});
+const freePort = () => new Promise((resolve) => { const server = net.createServer().listen(0, () => { const { port } = server.address(); server.close(() => resolve(port)); }); });
+
+const PHONE = { width: 360, height: 740 };
+const DESKTOP = { width: 1280, height: 850 };
+// The emulator has no robot check; the page then uses the simple one
+const known = [/recaptchaConfig/, /status of 501/];
+// Below, a wrong password, SMS code and phone number are tried on purpose
+const wrongTries = [/accounts:signInWith/, /\/trackOrder$/, /status of 40[04]/, /auth\/(wrong-password|invalid-verification-code)/];
+const summary = { pages: 0, buttons: 0, orders: 0 };
+
+await Promise.all([run(['build']), fillEmulator()]);
+const port = await freePort();
+const base = `http://localhost:${port}`;
+const server = spawn(process.execPath, [next, 'start', '-p', String(port)], { cwd: website, env, stdio: ['ignore', 'ignore', 'inherit'] });
+const answers = async () => { try { return (await fetch(`${base}/robots.txt`)).ok; } catch { return false; } };
+for (let i = 0; i < 60 && !await answers(); i += 1) await new Promise((resolve) => { setTimeout(resolve, 500); });
+
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+const newTab = async (viewport, expected = []) => {
+  const tab = await openTab(browser, base, '', viewport, { allow: Object.values(PORTS).map(String), known: [...known, ...expected] });
+  tab.page.setDefaultTimeout(20000);
+  tab.page.context().on('page', (page) => { if (page !== tab.page) page.close().catch(() => {}); }); // WhatsApp and the like
+  return tab;
+};
+const open = async (tab, url) => {
+  await tab.page.goto(base + url, { waitUntil: 'load' });
+  await tab.page.waitForFunction(() => !document.querySelector('.waiting'), null, { timeout: 15000 });
+  await settle(tab.page);
+};
+
+// What a person with a small phone, a keyboard or a screen reader would trip over
+const checkPage = async (tab) => {
+  await tab.check();
+  const found = await tab.page.evaluate(() => {
+    const seen = (element) => element.checkVisibility() && element.getBoundingClientRect().width > 0;
+    const name = (element) => (element.innerText || element.getAttribute('aria-label') || element.getAttribute('alt') || '').trim();
+    const all = (selector) => [...document.querySelectorAll(selector)].filter(seen);
+    const wide = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+    return [
+      ...(wide > 1 ? [`TOO WIDE by ${wide} px`] : []),
+      ...(document.querySelectorAll('h1').length !== 1 ? [`${document.querySelectorAll('h1').length} main headings`] : []),
+      ...all('img:not([alt])').map((img) => `PICTURE WITHOUT alt ${img.src.slice(0, 80)}`),
+      ...all('a, button').filter((element) => !name(element) && !element.querySelector('img[alt]:not([alt=""])')).map((element) => `NO NAME ${element.outerHTML.slice(0, 80)}`),
+      ...all('input, select, textarea').filter((element) => !element.labels?.length && !element.getAttribute('aria-label')).map((element) => `NO LABEL ${element.outerHTML.slice(0, 80)}`),
+      ...all('button, input:not([type=radio]), select, .main, .second').filter((element) => element.getBoundingClientRect().height < 43).map((element) => `SMALL TARGET ${name(element) || element.outerHTML.slice(0, 60)}`),
+      ...[...document.querySelectorAll('[id]')].filter((element, i, list) => list.findIndex((other) => other.id === element.id) !== i).map((element) => `ID TWICE ${element.id}`),
+    ];
+  });
+  found.forEach((text) => report(tab.place, text));
+};
+
+// 1. Every page that can be reached, in both sizes
+const titles = new Map();
+const pages = ['/'];
+const queued = new Set(pages);
+const visit = async (tab, url) => {
+  await open(tab, url);
+  await checkPage(tab);
+  summary.pages += 1;
+  const { links, title } = await tab.page.evaluate(() => ({ title: document.title, links: [...document.querySelectorAll('a[href^="/"]')].map((a) => a.getAttribute('href').split('#')[0]) }));
+  return { title, links };
+};
+const phoneTab = await newTab(PHONE);
+for (const url of ['/sitemap.xml', '/robots.txt']) if (!(await fetch(base + url)).ok) report(url, 'NOT FOUND');
+const inSitemap = [...(await (await fetch(`${base}/sitemap.xml`)).text()).matchAll(/<loc>https?:\/\/[^/]+(\/[^<]*)?<\/loc>/g)].map(([, url]) => url || '/');
+['/account/orders', '/cart', '/checkout', ...inSitemap].forEach((url) => { if (!queued.has(url)) { queued.add(url); pages.push(url); } });
+for (let i = 0; i < pages.length; i += 1) {
+  phoneTab.place = `phone ${pages[i]}`;
+  try {
+    const { links, title } = await visit(phoneTab, pages[i]);
+    links.forEach((url) => { if (url && !queued.has(url)) { queued.add(url); pages.push(url); } });
+    const twin = titles.get(title);
+    if (twin && inSitemap.includes(pages[i]) && inSitemap.includes(twin)) report(phoneTab.place, `SAME TITLE as ${twin}: ${title}`);
+    titles.set(title, pages[i]);
+  } catch (error) { report(phoneTab.place, `CRAWLER ${error.message.split('\n')[0]}`); }
+}
+if (!(await fetch(`${base}/product/gone--nothing`)).status.toString().startsWith('404')) report('/product/gone--nothing', 'A missing product must answer 404');
+
+const tabs = [phoneTab, ...await Promise.all(Array.from({ length: Math.min(3, WORKERS) - 1 }, () => newTab(DESKTOP)))];
+const desktop = tabs.length > 1 ? tabs.slice(1) : [await newTab(DESKTOP)];
+await runJobs(desktop, pages.map((url) => ({ place: `desktop ${url}`, url })), (tab, job) => visit(tab, job.url));
+
+// 2. Every button and every question that opens. The cart has something in it.
+const CART = JSON.stringify([
+  { lineId: 'a', productId: 'chocolate', name: 'Chocolate Truffle Cake', quantity: 2, customization: { size: '2lb', message: 'Hi' } },
+  { lineId: 'b', productId: 'donut', name: 'Pink Glazed Donut', quantity: 1, customization: {} },
+  { lineId: 'c', productId: 'gone', name: 'Not on the menu any more', quantity: 1, customization: {} },
+]);
+const withCart = async (tab, url) => {
+  await tab.page.evaluate((cart) => localStorage.setItem('alizay_cart', cart), CART).catch(() => {});
+  await open(tab, url);
+};
+const BUTTONS = '#main button:not([disabled]), #main summary';
+const kinds = new Set();
+const clicks = [];
+for (const url of pages) {
+  const kind = url.replace(/\?.*/, '').replace(/^\/(product|category)\/.*/, '/$1'); // one product stands for all
+  if (kinds.has(kind)) continue;
+  kinds.add(kind);
+  phoneTab.place = `phone ${url}`;
+  await withCart(phoneTab, url);
+  await phoneTab.check();
+  const count = await phoneTab.page.locator(BUTTONS).count();
+  for (let index = 0; index < count; index += 1) clicks.push({ place: `phone ${url} button ${index}`, url, index });
+}
+await runJobs(tabs, clicks, async (tab, job) => {
+  await withCart(tab, job.url);
+  await tab.page.locator(BUTTONS).nth(job.index).click({ timeout: 8000 });
+  await tab.page.waitForTimeout(300);
+  await tab.check();
+  summary.buttons += 1;
+});
+await Promise.all([...new Set([...tabs, ...desktop])].map((tab) => tab.page.context().close()));
+
+// 3. Orders from beginning to end
+const smsCode = async (phone) => {
+  const { verificationCodes } = await (await fetch(`http://127.0.0.1:${PORTS.auth}/emulator/v1/projects/${projectId}/verificationCodes`)).json();
+  return verificationCodes.filter((item) => item.phoneNumber === `+92${phone.slice(1)}`).at(-1).code;
+};
+const rules = await initializeTestEnvironment({ projectId, firestore: { host: '127.0.0.1', port: PORTS.firestore } });
+const saved = async (name, number) => {
+  let found;
+  await rules.withSecurityRulesDisabled(async (context) => { found = (await getDocs(collection(context.firestore(), name))).docs.map((item) => item.data()).find((item) => item.orderNumber === number); });
+  return found;
+};
+const expectOrder = async (tab, name, number, wanted) => {
+  const order = await saved(name, number);
+  if (!order) { report(tab.place, `${number} is not in the database`); return; }
+  Object.entries(wanted).forEach(([key, value]) => { if (order[key] !== value) report(tab.place, `${number}: ${key} is ${order[key]}, not ${value}`); });
+  summary.orders += 1;
+};
+const customer = ACCOUNTS.find(({ uid }) => uid === 'customer');
+
+const guestOrder = async (tab) => {
+  const { page } = tab;
+  await open(tab, '/?utm_source=instagram&utm_campaign=eid');
+  await page.getByLabel('Search the menu').fill('chocolate buttercream');
+  await page.getByRole('button', { name: 'Search' }).click();
+  await page.getByRole('link', { name: /Chocolate Truffle Cake/ }).click();
+  await page.getByLabel('Weight in pounds').fill('2');
+  await page.getByLabel(/Message on the cake/).fill('Happy Birthday Sara');
+  await page.locator('input[type=file]').setInputFiles(path.join(root, 'customer-app/assets/logo.png'));
+  await page.locator('.photo-field img').waitFor();
+  await page.getByRole('button', { name: 'Add to cart' }).click();
+  await page.getByRole('link', { name: 'Open the cart' }).click();
+  await page.getByRole('link', { name: 'Go to checkout' }).click();
+  await page.getByRole('button', { name: /Send me a code/ }).click();
+  await page.getByText('Please enter your name.').waitFor();
+  await checkPage(tab);
+  await page.getByLabel('Name').fill('Nida');
+  await page.getByLabel('Mobile number').fill('0333 1112222');
+  await page.getByLabel('Address').fill('House 5, Area One');
+  await page.getByLabel('City').fill('Lahore');
+  await page.getByLabel('Day').selectOption({ index: 2 });
+  await page.getByLabel('Time').selectOption({ index: 3 });
+  await page.getByRole('button', { name: /Send me a code/ }).click();
+  await page.getByLabel(/Code from the SMS/).fill('000000');
+  await page.getByRole('button', { name: /Place order/ }).click();
+  await page.locator('p.problem:not(:empty)').first().waitFor(); // a wrong code
+  await page.getByLabel(/Code from the SMS/).fill(await smsCode('03331112222'));
+  await page.getByRole('button', { name: /Place order/ }).click();
+  await page.waitForURL(/order-confirmation/);
+  await checkPage(tab);
+  const number = await page.locator('.number b').innerText();
+  await expectOrder(tab, 'orders', number, { source: 'website', status: 'placed', totalAmount: 3240, deliveryFee: 0, fulfillmentType: 'delivery', userName: 'Nida', userPhone: '03331112222' });
+  const { products, attribution, campaign, client } = await saved('orders', number) || {};
+  if (products?.[0]?.customization?.message !== 'Happy Birthday Sara' || !products[0].customization.designImageUrl) report(tab.place, 'The message or picture is missing in the order');
+  if (!JSON.stringify([attribution, campaign, client]).includes('instagram')) report(tab.place, 'The campaign is missing in the order');
+  // the same person, on another phone
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await open(tab, '/track');
+  await page.getByLabel('Order number').fill(number.toLowerCase());
+  await page.getByLabel('Mobile number of the order').fill('03331112223');
+  await page.getByRole('button', { name: 'Show my order' }).click();
+  await page.locator('p.problem:not(:empty)').first().waitFor(); // somebody else's number
+  await page.getByLabel('Mobile number of the order').fill('+92 333 1112222');
+  await page.getByRole('button', { name: 'Show my order' }).click();
+  await page.locator('.found').waitFor();
+  await checkPage(tab);
+};
+
+const customerOrder = async (tab) => {
+  const { page } = tab;
+  await open(tab, '/account');
+  await page.getByLabel('Email').fill(customer.email);
+  await page.getByLabel('Password').fill('wrong-password');
+  const login = page.locator('form').getByRole('button', { name: 'Log in' });
+  await login.click();
+  await page.locator('p.problem:not(:empty)').first().waitFor();
+  await page.getByLabel('Password').fill(customer.password);
+  await login.click();
+  await page.getByRole('heading', { name: 'My details' }).waitFor();
+  await checkPage(tab);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByText('Saved.').waitFor();
+  await page.getByRole('button', { name: 'Add an address' }).click();
+  await page.getByLabel('Address').fill('Street 9');
+  await page.getByLabel('City').fill('Multan');
+  const phones = page.getByLabel('Mobile number');
+  await phones.last().fill('03001234567');
+  await page.getByRole('button', { name: 'Save address' }).click();
+  await page.getByText('Street 9, Multan').waitFor();
+  await page.getByRole('button', { name: 'Remove Street 9' }).click();
+  await page.getByText('Street 9, Multan').waitFor({ state: 'detached' });
+  await withCart(tab, '/cart');
+  for (const name of ['Pink Glazed Donut', 'Not on the menu any more']) await page.locator('.lines li', { hasText: name }).getByRole('button', { name: /Remove/ }).click();
+  await page.getByRole('link', { name: 'Go to checkout' }).click();
+  await page.getByLabel('I collect it').check();
+  if (!await page.getByLabel('Name').inputValue()) await page.getByLabel('Name').fill('Sara');
+  await page.getByLabel('Mobile number').fill('03001234567');
+  await page.getByLabel('Day').selectOption({ index: 3 });
+  await page.getByLabel('Time').selectOption({ index: 1 });
+  await page.getByRole('button', { name: /Place order/ }).dblclick(); // one order, also with two presses
+  await page.waitForURL(/order-confirmation/);
+  const number = await page.locator('.number b').innerText();
+  await expectOrder(tab, 'orders', number, { source: 'website', userId: 'customer', totalAmount: 6480, deliveryFee: 0, fulfillmentType: 'pickup' });
+  await open(tab, '/account/orders');
+  await page.locator('.orders a', { hasText: number }).click();
+  await page.getByRole('button', { name: 'Cancel order' }).waitFor();
+  await checkPage(tab);
+  await page.getByRole('button', { name: 'Cancel order' }).click();
+  await page.getByRole('button', { name: 'Yes, cancel it' }).click();
+  await page.locator('.ended').waitFor();
+  let status; // the page shows it a moment before the server has it
+  for (let i = 0; i < 20 && !/cancel/i.test(status); i += 1) { status = (await saved('orders', number))?.status; await page.waitForTimeout(250); }
+  if (!/cancel/i.test(status)) report(tab.place, `${number} is still ${status}`);
+  await page.getByRole('button', { name: 'Order again' }).click();
+  await page.waitForURL(/\/cart/);
+  await page.locator('.lines li', { hasText: 'Chocolate Truffle Cake' }).waitFor();
+  await open(tab, '/account');
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await page.getByText('Use the same email and password').waitFor();
+};
+
+const customRequest = async (tab) => {
+  const { page } = tab;
+  await open(tab, '/custom-cake');
+  await page.getByRole('button', { name: /Send me a code/ }).click();
+  await page.getByText('Please choose a day').waitFor();
+  await checkPage(tab);
+  await page.getByLabel(/Anything else/).fill('Blue, with a small boat');
+  await page.getByLabel('Date').fill(new Date(Date.now() + 4 * 86400000).toISOString().slice(0, 10));
+  await page.getByLabel('Name').fill('Omar');
+  await page.getByLabel('Mobile number').fill('03334445555');
+  await page.getByRole('button', { name: /Send me a code/ }).click();
+  await page.getByLabel(/Code from the SMS/).waitFor();
+  await page.getByLabel(/Code from the SMS/).fill(await smsCode('03334445555'));
+  await page.getByRole('button', { name: 'Ask for a price' }).click();
+  await page.getByText('Thank you, we have your request').waitFor();
+  const number = await page.locator('.number b').innerText();
+  await expectOrder(tab, 'customOrders', number, { source: 'website', userName: 'Omar', specialInstructions: 'Blue, with a small boat' });
+  await page.getByRole('link', { name: 'See my request' }).click();
+  await page.getByLabel('Mobile number of the order').fill('03334445555');
+  await page.getByRole('button', { name: 'Show my order' }).click();
+  await page.locator('.found').waitFor();
+  await checkPage(tab);
+};
+
+await Promise.all([['guest order', guestOrder, PHONE], ['customer order', customerOrder, DESKTOP], ['custom cake', customRequest, PHONE]].map(async ([name, job, viewport]) => {
+  const tab = await newTab(viewport, wrongTries);
+  tab.place = name;
+  try { await job(tab); } catch (error) {
+    report(name, `CRAWLER ${error.message.split('\n').slice(0, 3).join(' ')}`);
+    if (process.env.SHOTS) await tab.page.screenshot({ path: path.join(process.env.SHOTS, `${name}.png`), fullPage: true });
+  }
+  await tab.page.context().close();
+}));
+
+// 4. Speed on a cheap phone with slow 4G (the numbers of Lighthouse's mobile test)
+const speeds = [];
+for (const url of ['/', '/menu', inSitemap.find((item) => item.startsWith('/product/'))]) {
+  const context = await browser.newContext({ viewport: PHONE, deviceScaleFactor: 2 });
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 1.6e6 / 8, uploadThroughput: 750e3 / 8 });
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  await page.addInitScript(() => {
+    window.__speed = { lcp: 0, cls: 0, press: 0 };
+    new PerformanceObserver((list) => { window.__speed.lcp = list.getEntries().at(-1).startTime; }).observe({ type: 'largest-contentful-paint', buffered: true });
+    new PerformanceObserver((list) => list.getEntries().forEach((entry) => { if (!entry.hadRecentInput) window.__speed.cls += entry.value; })).observe({ type: 'layout-shift', buffered: true });
+    new PerformanceObserver((list) => list.getEntries().forEach((entry) => { if (entry.interactionId) window.__speed.press = Math.max(window.__speed.press, entry.duration); })).observe({ type: 'event', durationThreshold: 16, buffered: true });
+  });
+  await page.goto(base + url, { waitUntil: 'networkidle' });
+  const { lcp } = await page.evaluate(() => window.__speed);
+  const button = page.getByRole('button', { name: 'Add to cart' });
+  if (await button.count()) await button.click();
+  await page.mouse.wheel(0, 3000);
+  await page.waitForTimeout(1200);
+  const { cls, press } = await page.evaluate(() => window.__speed);
+  speeds.push(`${url}: largest picture or text ${Math.round(lcp)} ms, movement ${cls.toFixed(3)}${press ? `, press ${press} ms` : ''}`);
+  if (lcp > 2500 || !lcp) report(`slow 4G ${url}`, `SLOW ${Math.round(lcp)} ms`);
+  if (cls > 0.1) report(`slow 4G ${url}`, `THE PAGE JUMPS ${cls.toFixed(3)}`);
+  if (press > 200) report(`slow 4G ${url}`, `SLOW BUTTON ${press} ms`);
+  await context.close();
+}
+
+await browser.close();
+await rules.cleanup();
+server.kill();
+printProblems();
+console.log(`\nSpeed on a cheap phone with slow 4G:\n  ${speeds.join('\n  ')}`);
+console.log(`\nVisited ${summary.pages} pages, pressed ${summary.buttons} buttons, checked ${summary.orders} orders in ${Math.round((Date.now() - started) / 1000)} s: ${problems.size} problem(s)`);
+process.exit(problems.size ? 1 : 0);

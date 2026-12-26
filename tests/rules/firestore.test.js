@@ -127,6 +127,9 @@ describe('favourites', () => {
 });
 
 describe('everything else is closed', () => {
+  // functions/orders.js counts wrong tries here; nobody may see or reset them
+  onlyFor('read the limits against guessing', [], (db) => all(db, 'trackingLimits'));
+  onlyFor('reset the limits against guessing', [], (db) => setDoc(doc(db, 'trackingLimits/x'), { wrong: 0 }));
   onlyFor('read an unknown collection', [], (db) => all(db, 'payments'));
   onlyFor('write to an unknown collection', [], (db) => addDoc(collection(db, 'payments'), { paid: true }));
 });

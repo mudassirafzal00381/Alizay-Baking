@@ -38,7 +38,7 @@ export const mobileSource = () => ({
     if (!file.endsWith('.js')) return null;
     // this package is published with JSX in it
     if (file.includes('/node_modules/') && !file.includes('/react-native-toast-message/')) return null;
-    if (!/\/(customer-app|tests)\//.test(file)) return null;
+    if (!/\/(customer-app|tests|website)\//.test(file)) return null;
     const imports = [];
     const source = code.replace(/require\((['"])([^'"]+\.png)\1\)/g, (_, _q, picture) => {
       imports.push(`import __picture${imports.length} from '${picture}';`);

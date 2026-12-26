@@ -245,7 +245,7 @@ describe('tracking with order number and mobile number', () => {
     const answer = await track('AB-1001', '+92 300 1234567');
     expect(answer).toEqual({
       orderNumber: 'AB-1001', isCustomRequest: false, status: 'placed', fulfillmentType: 'delivery', deliveryDate: '2026-06-18', deliveryTime: '5 PM',
-      totalAmount: 1950, items: [{ name: 'Truffle', quantity: 1, size: '2lb' }],
+      totalAmount: 1950, advancePaid: 0, items: [{ name: 'Truffle', quantity: 1, size: '2lb' }],
     });
     for (const typed of ['ab 1001', '#AB-1001', ' 1001 ']) expect((await track(typed, '0300-1234567')).orderNumber).toBe('AB-1001');
   });

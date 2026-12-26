@@ -1,0 +1,71 @@
+# Customer website
+
+`website/` folder. Products, categories, sliders, prices aur settings wahi hain jo admin panel mein hain. Price ya stock badlein to website par **1 minute ke andar** badal jata hai.
+
+## Apne computer par dekhna (test data, asli bakery nahi)
+
+Do terminal kholein.
+
+1. `npm run db` aur "Test database is ready" ka intezar karein.
+2. `npm --prefix website run dev` aur browser mein `http://localhost:3200` kholein.
+
+Login: `customer@...` wala test account jo pehla terminal likhta hai. Guest order ka SMS code asal mein nahi aata; pehle terminal mein likha hota hai.
+
+## Admin panel se kya badalta hai
+
+| Admin panel | Website |
+| --- | --- |
+| Products, Categories, Home Sliders | Menu, photos, offers (asli discount wale products) |
+| Settings > WhatsApp, phone, email, timings | WhatsApp button, Contact, checkout ke ghante |
+| Settings > Website: address, food licence, delivery areas | Har page ke neeche, "Delivery areas" page |
+| Settings > Website: Play Store / App Store link | "Get the app" (link khali ho to nazar nahi aata) |
+| Custom cake ke sawal | "Custom cakes" page |
+
+Jo cheez khali ho, website par nahi dikhti. Koi cheez khud se nahi banayi gayi. Reviews website par nahi hain, kyun ke abhi wale 4 reviews asli nahi.
+
+## Live karne se pehle (sirf malik kar sakta hai)
+
+Pehle `GO_LIVE.md` ke qadam poore karein: functions ke baghair website par order nahi ho sakta.
+
+1. **Firebase mein website register karein.** Project settings > Your apps > Add app > Web. Nayi **App ID** (`1:...:web:...`) `functions/source.js` ki list `WEBSITE_APP_IDS` mein jayegi, phir functions dobara deploy. Is ke baghair orders "not verified" aayenge.
+2. **App Check.** Firebase > App Check > website app > reCAPTCHA Enterprise. Jo "site key" milti hai woh public hai.
+3. **Mobile code (SMS).** Authentication > Sign-in method > Phone on karein. Authentication > Settings:
+   - **SMS region policy: sirf Pakistan allow karein.** Yeh zaroori hai, warna dhokebaaz doosre mulkon mein SMS bhej kar aap ka bill barha sakte hain.
+   - **Authorized domains** mein website ka domain dalein.
+   - **Kharcha:** Pakistan ka aik SMS **$0.20**, roz ke pehle 10 SMS free (cloud.google.com/identity-platform/pricing, 26 Dec 2026 ko dekha). Account wale customer ko SMS nahi jata.
+4. **Budget alert** Google Cloud > Billing mein lagayein.
+5. **Purane tracking records.** Firestore > Time-to-live > collection `trackingLimits`, field `expireAt`.
+6. **Vercel** par naya project: Root Directory `website`, aur "Include files outside the root directory" on. Environment variables:
+
+| Naam | Value |
+| --- | --- |
+| `SITE_URL` | `https://aap-ka-domain` |
+| `WEBSITE_APP_ID` | qadam 1 ki App ID |
+| `APP_CHECK_KEY` | qadam 2 ki site key |
+| `SHOW_IN_GOOGLE` | `yes`, lekin **sab se aakhir mein** |
+
+In mein se koi secret nahi. Vercel Pro $20 mahina hai; free plan ki hadein hain aur had guzarne par website ruk sakti hai (vercel.com, 26 Dec 2026). Shuru karne se pehle Vercel ki terms mein business website ki ijazat dekh lein.
+
+7. **Aik asli test order** apne phone se dein, admin panel mein 🌐 Website badge dekhein, phir cancel karein.
+8. **Policies parhein:** Refund, Terms, Privacy app ke text se banaye gaye hain. Yeh aap ke waade hain, is liye khud parh kar theek karein.
+
+## Google mein lana
+
+1. `SHOW_IN_GOOGLE` = `yes` kar ke dobara deploy karein. Is se pehle website Google se chhupi rehti hai.
+2. [Search Console](https://search.google.com/search-console): apna domain add karein, phir Sitemaps mein `sitemap.xml` likhein.
+3. [Google Business Profile](https://business.google.com): "Bakery" chunein. Naam, address, phone aur timings **bilkul wahi** likhein jo Settings mein hain, aur website ka link dein. Asli photos lagayein. Reviews sirf asli customers se; badle mein discount na dein.
+
+## Instagram aur Facebook ke link
+
+Link ke aakhir mein `?utm_source=instagram&utm_campaign=eid` lagayein. Order ke saath save ho jata hai ke customer kahan se aaya.
+
+## Check
+
+`npm run crawl website` (Java 25 chahiye) har page phone aur computer ke size mein kholta hai, har button dabata hai, guest, customer aur custom cake ka poora order karta hai, aur slow 4G par raftar naapta hai. Hadein: bara hissa 2.5 second, hilna 0.1, button 200 ms.
+
+## Abhi nahi hai
+
+- Coupon: Stage 7.
+- Account khud delete hona: Stage 4. Tab tak "Delete account" page customer ko WhatsApp/email karne ko kehta hai, aur delete aap ko karna hoga.
+- Link se app ka khulna: Stage 4, jab store ki IDs hon.
+- Online payment: Stage 6.

@@ -1,11 +1,15 @@
 // The website's menu comes from the same products and settings as the app and the admin panel.
+import { readFile } from 'node:fs/promises';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadShop, FRESH_FOR } from '../../website/src/lib/shop.js';
+import { FRESH_FOR, getFreshShop, inCategory, loadQuestions, loadShop, searchProducts, toMenu } from '../../website/src/lib/shop.js';
 import { loadPhoto } from '../../website/src/lib/photo.js';
 import { pickDatabase } from '../../website/src/lib/database.js';
 import { calculateCartTotals } from '../../customer-app/src/utils/pricing.js';
+import { priceCart } from '../../website/src/lib/client/cart.js';
 
-vi.mock('next/cache', () => ({ unstable_cache: (load) => load }));
+// Next.js gives an expired copy once more; `saved` is such a copy
+const saved = vi.hoisted(() => ({ value: null }));
+vi.mock('next/cache', () => ({ unstable_cache: (load) => async (...args) => saved.value ?? load(...args) }));
 
 const encode = (value) => {
   if (value === null) return { nullValue: null };
@@ -24,6 +28,7 @@ let asked;
 beforeEach(() => {
   process.env.SHOP_DATABASE = 'local';
   asked = [];
+  saved.value = null;
   vi.stubGlobal('fetch', async (address) => {
     const url = new URL(address);
     asked.push(url);
@@ -64,6 +69,30 @@ describe('menu', () => {
     expect(FRESH_FOR).toBeLessThan(60);
   });
 
+  it('is never older than a minute, also when nobody visited for hours', async () => {
+    saved.value = { ...await loadShop(), loadedAt: Date.now() - 3 * 3600000 };
+    docs['products/cake'].price = 2000;
+    expect((await getFreshShop()).products[0].fullPrice).toBe(2000);
+    // an old menu is better than none
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal('fetch', async () => new Response('', { status: 500 }));
+    expect((await getFreshShop()).products[0].fullPrice).toBe(999);
+  });
+
+  it('finds products by any of their words, and by category', async () => {
+    const { products, categories } = await loadShop();
+    expect(searchProducts(products, ' TRUFFLE birthday ').map((item) => item.id)).toEqual(['cake']);
+    expect(searchProducts(products, 'truffle cookie')).toEqual([]);
+    expect(inCategory(products, categories[0]).map((item) => item.id)).toEqual(['cake']);
+  });
+
+  it('asks the questions that the bakery saved for a custom cake, or the ones of the app', async () => {
+    docs['builderConfig/birthday cakes'] = { fields: [{ id: '1', name: 'Shape', type: 'select', options: 'Round, Heart' }] };
+    const [birthday, other] = await loadQuestions([{ name: 'Birthday Cakes' }, { name: 'Cookies' }]);
+    expect(birthday.fields).toEqual([{ name: 'Shape', type: 'select', options: 'Round, Heart' }]);
+    expect(other.fields.length).toBeGreaterThan(0);
+  });
+
   it('works before the settings are saved, and does not hide a broken database as an empty shop', async () => {
     delete docs['settings/global'];
     expect((await loadShop()).settings).toMatchObject({ storeName: 'Alizay Baking', tiers: [] });
@@ -72,14 +101,40 @@ describe('menu', () => {
   });
 });
 
+describe('cart', () => {
+  it('uses today\'s prices, and leaves out what cannot be bought', async () => {
+    const menu = toMenu((await loadShop()).products);
+    const cart = [
+      { lineId: '1', productId: 'cake', quantity: 2, customization: { size: '2lb' }, price: 1 },
+      { lineId: '2', productId: 'cookie', quantity: 5 },
+      { lineId: '3', productId: 'gone', quantity: 1 },
+    ];
+    const sum = calculateCartTotals([{ productPrice: 999, discount: 7, sizeMultiplier: 2, quantity: 2 }]);
+    expect(priceCart(cart, menu)).toMatchObject({ subtotal: sum.subtotal, deliveryFee: sum.deliveryFee, total: sum.subtotal + sum.deliveryFee });
+    expect(priceCart(cart, menu, 'pickup').deliveryFee).toBe(0);
+    expect(priceCart(cart, menu).soldOut.map((line) => line.lineId)).toEqual(['2', '3']);
+  });
+});
+
 describe('photos', () => {
   it('gives the saved picture', async () => {
     expect(await loadPhoto('products', 'cake')).toEqual({ type: 'image/png', body: Buffer.from('AAAA', 'base64') });
   });
 
-  it.each(['data:image/svg+xml;base64,AAAA', 'data:text/html;base64,AAAA', 'javascript:alert(1)', 'https://example.com/a.png', 5])('refuses %s', async (image) => {
+  it.each(['data:image/svg+xml;base64,AAAA', 'data:text/html;base64,AAAA', 'javascript:alert(1)', 'https://example.com/a.png', 'http://firebasestorage.googleapis.com/a', '../../../.env', 5, undefined])('shows the logo instead of %s', async (image) => {
+    const loads = [];
+    const answer = global.fetch;
+    vi.stubGlobal('fetch', (address, options) => { loads.push(String(address)); return answer(address, options); });
     docs['products/cake'].image = image;
-    expect(await loadPhoto('products', 'cake')).toBeNull();
+    const photo = await loadPhoto('products', 'cake');
+    expect(photo.type).toBe('image/png');
+    expect(photo.body.equals(await readFile(new URL('../../website/assets/no-photo.png', import.meta.url)))).toBe(true);
+    expect(loads.filter((address) => !address.includes('/documents/'))).toEqual([]); // nothing was fetched from there
+  });
+
+  it('gives a picture that is built into the app', async () => {
+    docs['products/cake'].image = 'chocolate_truffle';
+    expect((await loadPhoto('products', 'cake')).body.equals(await readFile(new URL('../../customer-app/assets/products/chocolate_truffle.png', import.meta.url)))).toBe(true);
   });
 
   it.each([['users', 'customer'], ['products', '../users/customer'], ['products', 'a/b'], ['products', '']])('does not read %s/%s', async (collection, id) => {

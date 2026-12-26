@@ -79,6 +79,34 @@ jobs:
       - run: npx expo export --platform android --platform ios
         working-directory: customer-app
 
+  # Every page of the website, and orders from beginning to end, with the real server functions
+  website:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            customer-app/package-lock.json
+            functions/package-lock.json
+            website/package-lock.json
+            tools/firebase/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: npm ci
+      - run: npm --prefix customer-app ci
+      - run: npm --prefix functions ci
+      - run: npm --prefix website ci
+      - run: npm run tools:install
+      - run: npx playwright install --with-deps chromium
+      - run: npm run crawl website
+
   # Opens every page in a browser, in parts at the same time
   crawl:
     runs-on: ubuntu-latest

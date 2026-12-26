@@ -1,0 +1,44 @@
+'use client';
+import Image from 'next/image';
+import Link from 'next/link';
+import { DELIVERY_CHARGES } from '../../../customer-app/src/constants/orderConstants.js';
+import { priceCart, removeLine, setQuantity, useCart } from '../lib/client/cart';
+import { productPath, rupees } from '../lib/format';
+import Bill from './Bill';
+import Quantity from './Quantity';
+
+export const describe = ({ customization = {} }) => [
+  customization.size, customization.message && `"${customization.message}"`, customization.specialInstructions, customization.designImageUrl && 'with your picture',
+].filter(Boolean).join(', ');
+
+const CartView = ({ menu }) => {
+  const cart = useCart();
+  if (!cart) return <p className="waiting">Opening your cart...</p>;
+  if (cart.length === 0) return <div className="empty"><p>Your cart is empty.</p><p><Link className="main" href="/menu">See the menu</Link></p></div>;
+  const bill = priceCart(cart, menu);
+  const missing = DELIVERY_CHARGES.freeAbove - bill.subtotal;
+  return (
+    <>
+      <ul className="lines">
+        {bill.lines.map((line) => (
+          <li key={line.lineId}>
+            {line.product && <Image src={line.product.photo} alt="" width={96} height={96} />}
+            <div>
+              <h2>{line.product ? <Link href={productPath(line.product)}>{line.product.name}</Link> : line.name}</h2>
+              <p className="help">{describe(line)}</p>
+              {line.available ? <Quantity label="Number" value={line.quantity} onChange={(value) => setQuantity(line.lineId, value)} /> : <p className="problem">{line.product ? 'Sold out at the moment.' : 'No longer on the menu.'}</p>}
+            </div>
+            <div className="end"><b>{line.available ? rupees(line.sum) : '-'}</b><button type="button" onClick={() => removeLine(line.lineId)} aria-label={`Remove ${line.product?.name || line.name}`}>Remove</button></div>
+          </li>
+        ))}
+      </ul>
+      <Bill bill={bill} />
+      {bill.deliveryFee > 0 && <p className="help">Order for {rupees(missing)} more and delivery is free. Collecting it yourself is always free.</p>}
+      {bill.soldOut.length > 0
+        ? <p className="problem" role="alert">Please remove what is sold out before you order.</p>
+        : <Link className="main wide" href="/checkout">Go to checkout</Link>}
+      <p><Link href="/menu">Add something else</Link></p>
+    </>
+  );
+};
+export default CartView;

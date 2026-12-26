@@ -10,6 +10,7 @@ Har qadam ke baad ruk kar check karein. **Qadam 1 se pehle aage na barhein**, wa
 6. **Functions deploy.** Is ke liye Firebase ka **Blaze plan** chahiye (paisay lag sakte hain: `ORDERS.md` dekhein). Is ke baghair "Add Order" aur naya app order nahi bana sakte. Pehli dafa se pehle `functions/` ki jagah (region) check karein: `ORDERS.md`. Firebase `onOrderStatusChanged` delete karne ko poochhe to haan karein: ab notification doosri function bhejti hai.
 7. **Naya app** functions ke BAAD hi customers ko dein.
 8. **Purani app check karein:** aik order, aik chat message aur aik custom request. Masla ho to Firestore > Rules > history se purane rules aik click mein wapas aa jate hain.
+9. **Website** sab se aakhir mein: `WEBSITE.md`.
 
 Rules deploy karne ka command:
 

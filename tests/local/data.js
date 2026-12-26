@@ -5,6 +5,20 @@ import { PORTS, PROJECTS } from '../../src/firebase/environments.js';
 import { DOCS } from '../e2e/seed.js';
 
 const projectId = PROJECTS.local.projectId;
+// Shop details and products with photos, so that the website looks like a real one
+const EXAMPLE_SHOP = {
+  'settings/global': {
+    ...DOCS['settings/global'], storeName: 'Alizay Baking', email: 'shop@example.test', phone: '03001234567', whatsapp: '03001234567',
+    instagram: 'https://instagram.com/example', facebook: 'https://facebook.com/example', address: 'Shop 1, Example Street', foodLicence: 'EXAMPLE-1',
+    openTime: '09:00', closeTime: '21:00', deliveryAreas: 'Area One\nArea Two',
+    customPricingTiers: [{ id: 'a', name: 'Standard sponge and cream', price: 1200 }, { id: 'b', name: 'Fondant art', price: 2000 }],
+  },
+  'categories/wedding': { name: 'Wedding Cakes', status: 'Active', image: 'pink_wedding_cake' },
+  'categories/donuts': { name: 'Donuts', status: 'Active' },
+  'products/chocolate': { name: 'Chocolate Truffle Cake', category: 'Birthday Cakes', price: 1800, discount: 10, stock: 50, featured: true, image: 'chocolate_truffle', description: 'Dark chocolate cake with buttercream roses.', occasion: 'Birthday' },
+  'products/royal': { name: 'Royal Wedding Cake', category: 'Wedding Cakes', price: 2500, stock: 50, featured: true, image: 'royal_wedding_cake', description: 'Tiered cake, made for your guest list.' },
+  'products/donut': { name: 'Pink Glazed Donut', category: 'Donuts', price: 180, stock: 0, image: 'pink_donut' },
+};
 // Test accounts of the emulator only
 export const ACCOUNTS = ['owner', 'staff', 'customer'].map((uid) => ({ uid, email: DOCS[`users/${uid}`].email, password: 'pass1234' }));
 
@@ -28,6 +42,6 @@ export const addDocs = async (docs) => {
 };
 
 export const fillEmulator = async () => {
-  await addDocs(DOCS);
+  await addDocs({ ...DOCS, ...EXAMPLE_SHOP });
   await Promise.all(ACCOUNTS.map(createAccount));
 };

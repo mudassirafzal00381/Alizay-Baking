@@ -2,33 +2,24 @@
 // browser, clicks every button and link, and fails on console errors and warnings,
 // crashes, dead links, broken pictures and texts like "undefined".
 // Uses the in-memory fake, never the real Firebase project.
-//   npm run crawl            both apps
-//   npm run crawl admin      one app (admin or mobile)
+//   npm run crawl            everything
+//   npm run crawl admin      one part (admin, mobile or website)
+//   npm run crawl website    needs Java 25; see tests/e2e/website.js
 //   npm run crawl mobile 1/3    the first third of the clicks
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import react from '@vitejs/plugin-react';
 import { build, preview } from 'vite';
 import { fakeFirebase, mobileAliases, mobileSource, root } from '../config/aliases.js';
+import { clickAt, listClickable, openTab, printProblems, problems, report, runJobs, settle, WORKERS } from './browser.js';
 
 process.env.NODE_ENV = 'development'; // React prints its warnings only in this mode
-// Every tab needs about 400 MB; without enough memory the browser crashes
-const WORKERS = Math.max(1, Math.min(6, os.cpus().length, Math.floor(os.freemem() / 4e8)));
 const [part, parts] = (process.argv[3] || '1/1').split('/').map(Number);
 // Always the same order, so that the parts together cover everything exactly once
 const inThisPart = (jobs) => [...jobs].sort((a, b) => (a.place < b.place ? -1 : a.place > b.place ? 1 : a.index - b.index)).filter((_, i) => i % parts === part - 1);
 const out = (name) => path.join(root, 'node_modules/.cache/crawl', name);
-const problems = new Map(); // text -> places
-const report = (place, text) => {
-  if (!problems.has(text)) {
-    problems.set(text, new Set());
-    console.log(`found: ${text.slice(0, 160)} (${place})`); // at once, so that a stopped run still tells something
-  }
-  problems.get(text).add(place);
-};
-
 const serve = async (name, config) => {
   const common = { configFile: false, mode: 'development', logLevel: 'error', ...config };
   await build({ ...common, build: { outDir: out(name), emptyOutDir: true, minify: false, reportCompressedSize: false, chunkSizeWarningLimit: 1e6, ...config.build } });
@@ -60,93 +51,6 @@ const serveMobile = () => serve('mobile', {
     },
   }, mobileSource()],
 });
-
-// Messages of the browser version only; phones have these features
-const BROWSER_ONLY = [/`useNativeDriver` is not supported/, /Share is not supported in this browser/];
-const BAD_TEXT = /\bundefined\b|\bNaN\b|\[object Object\]|Invalid Date|Something went wrong/;
-
-// One browser page that writes down everything that goes wrong
-const openTab = async (browser, base, user, viewport) => {
-  const context = await browser.newContext({ viewport, timezoneId: 'Asia/Karachi' });
-  const page = await context.newPage();
-  const tab = { page, place: '' };
-  await context.addInitScript((uid) => {
-    if (!sessionStorage.getItem('crawl:ready')) {
-      sessionStorage.setItem('crawl:ready', '1');
-      if (uid) sessionStorage.setItem('crawl:user', uid);
-    }
-    window.__opened = [];
-    window.open = (url) => { window.__opened.push(String(url)); return null; };
-  }, user);
-  // Pictures and fonts from other websites are replaced; nothing leaves this computer
-  await context.route((url) => url.origin !== base, (route) => (
-    ['http:', 'https:'].includes(new URL(route.request().url()).protocol)
-      ? route.fulfill({ status: 200, contentType: route.request().resourceType() === 'image' ? 'image/svg+xml' : 'text/css', body: route.request().resourceType() === 'image' ? '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>' : '' })
-      : route.continue()));
-  page.on('dialog', (dialog) => dialog.accept().catch(() => {}));
-  page.on('pageerror', (error) => report(tab.place, `CRASH ${error.message}`));
-  page.on('console', (message) => {
-    if (['error', 'warning'].includes(message.type()) && !BROWSER_ONLY.some((known) => known.test(message.text()))) report(tab.place, `CONSOLE ${message.type()}: ${message.text().slice(0, 400)}`);
-  });
-  page.on('response', (response) => { if (response.status() >= 400) report(tab.place, `HTTP ${response.status()} ${response.url()}`); });
-  tab.check = async () => {
-    const { text, broken } = await page.evaluate(() => ({
-      text: document.body.innerText,
-      broken: [...document.images].filter((img) => img.complete && !img.naturalWidth && img.getAttribute('src')).map((img) => img.src.slice(0, 80)),
-    }));
-    const bad = text.split('\n').find((line) => BAD_TEXT.test(line));
-    if (bad) report(tab.place, `TEXT "${bad.slice(0, 120)}"`);
-    if (!text.trim()) report(tab.place, 'EMPTY PAGE');
-    broken.forEach((src) => report(tab.place, `BROKEN PICTURE ${src}`));
-  };
-  return tab;
-};
-
-// Works through a list of jobs with several tabs at the same time
-const runJobs = async (tabs, jobs, run) => {
-  const queue = [...jobs];
-  await Promise.all(tabs.map(async (tab) => {
-    for (let job = queue.shift(); job; job = queue.shift()) {
-      tab.place = job.place;
-      try {
-        await run(tab, job);
-      } catch (error) {
-        report(job.place, `CRAWLER ${error.message.split('\n')[0]}`);
-      }
-    }
-  }));
-};
-
-const settle = (page) => page.waitForTimeout(150);
-const CLICKABLE = 'button:not([disabled]), a[href], [role="button"], [tabindex="0"]:not(svg)';
-
-const label = (element) => (element.innerText || element.title || element.getAttribute('aria-label') || element.tagName).trim().replace(/\s+/g, ' ').slice(0, 40);
-// The visible things to click; `labelSource` is the function above as text
-const listClickable = (page, scope = '') => page.evaluate(({ selector, scope: area, labelSource }) => {
-  const name = new Function(`return (${labelSource})`)();
-  const all = [...document.querySelectorAll(selector)];
-  return all.map((element, index) => ({ element, index }))
-    .filter(({ element }) => (!area || element.closest(area)) && element.checkVisibility() && element.getBoundingClientRect().width > 0)
-    .map(({ element, index }) => ({ index, label: name(element) }));
-}, { selector: CLICKABLE, scope, labelSource: label.toString() });
-
-const clickAt = async (page, { index, label: wanted }) => {
-  // Lists can take a moment to load, and longer on a busy computer
-  await page.waitForFunction(({ selector, text, labelSource }) => {
-    const name = new Function(`return (${labelSource})`)();
-    return [...document.querySelectorAll(selector)].some((element) => name(element) === text);
-  }, { selector: CLICKABLE, text: wanted, labelSource: label.toString() }, { timeout: 15000 });
-  await page.evaluate(({ selector, i, text, labelSource }) => {
-    const name = new Function(`return (${labelSource})`)();
-    const all = [...document.querySelectorAll(selector)];
-    // something above it may have loaded sooner or later than last time
-    const element = all[i] && name(all[i]) === text ? all[i] : all.find((other) => other.checkVisibility() && name(other) === text);
-    if (!element) throw new Error('This button is not always there');
-    element.scrollIntoView({ block: 'center' });
-    element.click();
-  }, { selector: CLICKABLE, i: index, text: wanted, labelSource: label.toString() });
-  await settle(page);
-};
 
 const crawlAdmin = async (browser, summary) => {
   const { url, close } = await serveAdmin();
@@ -266,7 +170,11 @@ const crawlMobile = async (browser, summary) => {
 };
 
 const which = process.argv[2];
-if (which && !['admin', 'mobile'].includes(which)) throw new Error('Use: npm run crawl [admin|mobile]');
+if (which && !['admin', 'mobile', 'website'].includes(which)) throw new Error('Use: npm run crawl [admin|mobile|website]');
+// The website runs with the real server functions, in the emulators
+const crawlWebsite = () => spawnSync(process.execPath, ['tools/firebase/run.js', 'emulators:exec', '--only', 'auth,firestore,functions', '--inspect-functions', '9229',
+  '--project', 'demo-alizay-baking', 'node tests/e2e/website.js'], { cwd: root, stdio: 'inherit' }).status ?? 1;
+if (which === 'website') process.exit(crawlWebsite());
 const started = Date.now();
 const summary = { pages: 0, links: 0, clicks: 0, inside: 0 };
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
@@ -276,6 +184,7 @@ try {
 } finally {
   await browser.close();
 }
-for (const [text, places] of problems) console.log(`\n✗ ${text}\n    ${[...places].slice(0, 5).join('\n    ')}${places.size > 5 ? `\n    … and ${places.size - 5} more` : ''}`);
+printProblems();
 console.log(`\nVisited ${summary.pages} pages, checked ${summary.links} links, clicked ${summary.clicks} buttons (${summary.inside} in pop-ups) in ${Math.round((Date.now() - started) / 1000)} s: ${problems.size} problem(s)`);
-process.exit(problems.size ? 1 : 0);
+const websiteFailed = !which && crawlWebsite() !== 0;
+process.exit(problems.size || websiteFailed ? 1 : 0);

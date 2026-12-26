@@ -106,6 +106,36 @@ describe('orders on the real server', () => {
 
 // The emulator answers one call after the other. Here the same code gets everything at the
 // same moment, with the real transactions of Firestore.
+describe('a guest on the website', () => {
+  const auth = `http://127.0.0.1:${PORTS.auth}`;
+  const account = async (action, body) => (await fetch(`${auth}/identitytoolkit.googleapis.com/v1/accounts:${action}?key=demo-key`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  })).json();
+  const phone = `0333${String(Date.now()).slice(-7)}`;
+
+  beforeAll(async () => {
+    const phoneNumber = `+92${phone.slice(1)}`;
+    const { sessionInfo } = await account('sendVerificationCode', { phoneNumber, recaptchaToken: 'x' });
+    const { verificationCodes } = await (await fetch(`${auth}/emulator/v1/projects/${projectId}/verificationCodes`)).json();
+    const { code } = verificationCodes.filter((item) => item.phoneNumber === phoneNumber).at(-1);
+    tokens.guest = (await account('signInWithPhoneNumber', { sessionInfo, code })).idToken;
+  });
+
+  it('orders with a checked mobile number, and finds the order with its number and phone', async () => {
+    const { result } = await call('placeOrder', order({ userName: 'Nida', userPhone: phone, client: { platform: 'website' } }), { person: 'guest', appId: '1:000000000000:web:demo-website' });
+    const saved = (await getDoc(doc(staffDb, 'orders', result.orderId))).data();
+    expect(saved).toMatchObject({ userName: 'Nida', userPhone: phone, source: 'website' });
+    const found = await call('trackOrder', { orderNumber: result.orderNumber, phone }, { person: null });
+    expect(found.result).toMatchObject({ orderNumber: result.orderNumber, status: 'placed', totalAmount: 2000 });
+    expect(JSON.stringify(found.result)).not.toContain('Nida');
+    expect((await call('trackOrder', { orderNumber: result.orderNumber, phone: '03000000000' }, { person: null })).error.status).toBe('NOT_FOUND');
+  });
+
+  it('cannot order without a checked number', async () => {
+    expect((await call('placeOrder', order(), { person: null })).error.status).toBe('UNAUTHENTICATED');
+  });
+});
+
 describe('orders at the same moment', () => {
   let api;
   beforeAll(() => {
