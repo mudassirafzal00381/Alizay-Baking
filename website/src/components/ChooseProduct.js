@@ -3,12 +3,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { addToCart, priceCart } from '../lib/client/cart';
+import { useReady } from '../lib/client/useReady';
 import { rupees } from '../lib/format';
 import PhotoField from './PhotoField';
 import Quantity from './Quantity';
 
 const ChooseProduct = ({ product }) => {
   const router = useRouter();
+  const ready = useReady();
   const isCake = product.unit === 'lb';
   const [weight, setWeight] = useState('1');
   const [quantity, setQuantity] = useState(1);
@@ -37,6 +39,7 @@ const ChooseProduct = ({ product }) => {
   if (!product.inStock) return <p className="message">This one is sold out at the moment. <Link href="/menu">See the menu</Link></p>;
   return (
     <form className="form" onSubmit={(event) => { event.preventDefault(); add(false); }} noValidate>
+      <fieldset disabled={!ready}>
       {isCake && (
         <>
           <label><span>Weight in pounds</span>
@@ -51,6 +54,7 @@ const ChooseProduct = ({ product }) => {
       <p className="sum">Total <b>{sum === null ? '-' : rupees(sum)}</b></p>
       <p role="alert" className="problem">{problem}</p>
       <div className="actions"><button className="main" type="submit">Add to cart</button><button className="second" type="button" onClick={() => add(true)}>Order now</button></div>
+      </fieldset>
       <p role="status" className="done">{added && <>Added to your cart. <Link href="/cart">Open the cart</Link></>}</p>
     </form>
   );

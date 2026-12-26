@@ -3,12 +3,14 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { normalizePhone, PHONE_ERROR } from '../../../customer-app/src/utils/validation.js';
 import { trackOrder } from '../lib/client/server';
+import { useReady } from '../lib/client/useReady';
 import { longDate } from '../lib/format';
 import Field from './Field';
 import Money from './Money';
 import Progress from './Progress';
 
 const TrackForm = ({ number, whatsapp }) => {
+  const ready = useReady();
   const [form, setForm] = useState({ number, phone: '' });
   const [problems, setProblems] = useState({});
   const [problem, setProblem] = useState('');
@@ -31,10 +33,12 @@ const TrackForm = ({ number, whatsapp }) => {
   return (
     <>
       <form className="form" onSubmit={submit} noValidate>
+        <fieldset disabled={!ready}>
         <Field label="Order number" placeholder="AB-1001" maxLength={20} autoComplete="off" autoCapitalize="characters" value={form.number} onChange={set('number')} problem={problems.number} />
         <Field label="Mobile number of the order" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} placeholder="0300-1234567" value={form.phone} onChange={set('phone')} problem={problems.phone} />
         <p className="problem" role="alert">{problem}{problem && whatsapp && <> <a href={whatsapp} target="_blank" rel="noopener">Ask on WhatsApp</a></>}</p>
         <button className="main" type="submit" disabled={busy}>{busy ? 'Looking...' : 'Show my order'}</button>
+        </fieldset>
       </form>
       <div aria-live="polite">
         {order && (

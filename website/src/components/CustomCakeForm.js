@@ -5,6 +5,7 @@ import { normalizePhone, PHONE_ERROR } from '../../../customer-app/src/utils/val
 import { submitOnce } from '../lib/client/server';
 import { useSession } from '../lib/client/session';
 import { usePhoneCheck } from '../lib/client/usePhoneCheck';
+import { useReady } from '../lib/client/useReady';
 import { dayChoices } from '../lib/slots';
 import CodeField from './CodeField';
 import Field from './Field';
@@ -12,6 +13,7 @@ import PhotoField from './PhotoField';
 
 const CustomCakeForm = ({ questions, whatsapp }) => {
   const session = useSession();
+  const canType = useReady();
   const check = usePhoneCheck('robot-check');
   const [category, setCategory] = useState(questions[0].name);
   const [answers, setAnswers] = useState({});
@@ -85,7 +87,7 @@ const CustomCakeForm = ({ questions, whatsapp }) => {
   }
   return (
     <form className="form checkout" ref={formRef} onSubmit={submit} noValidate>
-      <fieldset>
+      <fieldset disabled={!canType}>
         <legend>What would you like?</legend>
         <Field label="Kind" as="select" value={category} onChange={(e) => { setCategory(e.target.value); setAnswers({}); }}>{questions.map(({ name }) => <option key={name}>{name}</option>)}</Field>
         {fields.map(({ name, type, options }) => {
@@ -98,7 +100,7 @@ const CustomCakeForm = ({ questions, whatsapp }) => {
         <PhotoField label="Picture of a design you like" value={photo} onChange={setPhoto} />
         <Field label="Anything else (optional)" as="textarea" rows={3} maxLength={3000} value={form.notes} onChange={set('notes')} />
       </fieldset>
-      <fieldset>
+      <fieldset disabled={!canType}>
         <legend>For when and for whom?</legend>
         <Field label="Date" type="date" min={first.value} max={last.value} value={form.date} onChange={set('date')} problem={problems.date} />
         {!session.profile && (

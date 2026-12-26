@@ -1,7 +1,6 @@
 // The one place where orders are made, for the website, the app and the admin panel.
 // Everything that arrives here can have been changed on a phone or in a browser: the
 // server looks up prices, discount, stock and role itself and decides total, status and source.
-const { createHash } = require('node:crypto');
 const { CHANNELS, describeSource } = require('./source');
 const { deliveryFeeFor, getDiscount, isCake, lineTotal, toNumber } = require('./orderTotals');
 
@@ -378,6 +377,10 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
     useNumber(tx, number);
   });
 
+  // SHA-256 with the built-in web version, because the page crawler runs this file in a browser
+  const fingerprint = async (what) => [...new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(what)))]
+    .map((byte) => byte.toString(16).padStart(2, '0')).join('');
+
   // For guests: the order number together with the mobile number shows how far the order is.
   // Nobody may try out numbers until one fits, so wrong tries are counted for the order
   // number and for the mobile number. The answer never says which of the two was wrong.
@@ -390,8 +393,7 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
     if (!phone) refuse(PHONE_ERROR);
     const now = clock().getTime();
     // Phone numbers are not stored, only a fingerprint
-    const limits = [`order ${orderNumber}`, `phone ${phone}`]
-      .map((what) => db.collection('trackingLimits').doc(createHash('sha256').update(what).digest('hex')));
+    const limits = await Promise.all([`order ${orderNumber}`, `phone ${phone}`].map(async (what) => db.collection('trackingLimits').doc(await fingerprint(what))));
 
     const found = await inTransaction(async (tx) => {
       const tries = [];

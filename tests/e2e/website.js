@@ -47,7 +47,7 @@ const newTab = async (viewport, expected = []) => {
 };
 const open = async (tab, url) => {
   await tab.page.goto(base + url, { waitUntil: 'load' });
-  await tab.page.waitForFunction(() => !document.querySelector('.waiting'), null, { timeout: 15000 });
+  await tab.page.waitForFunction(() => !document.querySelector('.waiting, #main fieldset:disabled'), null, { timeout: 15000 });
   await settle(tab.page);
 };
 
@@ -102,6 +102,16 @@ if (!(await fetch(`${base}/product/gone--nothing`)).status.toString().startsWith
 const tabs = [phoneTab, ...await Promise.all(Array.from({ length: Math.min(3, WORKERS) - 1 }, () => newTab(DESKTOP)))];
 const desktop = tabs.length > 1 ? tabs.slice(1) : [await newTab(DESKTOP)];
 await runJobs(desktop, pages.map((url) => ({ place: `desktop ${url}`, url })), (tab, job) => visit(tab, job.url));
+
+// Before the page can react (a slow phone), nothing may be typed that would then be lost
+const slow = await browser.newContext({ javaScriptEnabled: false });
+const still = await slow.newPage();
+for (const url of ['/product/chocolate-truffle-cake--chocolate', '/custom-cake', '/track', '/checkout', '/account']) {
+  await still.goto(base + url);
+  const early = await still.locator('#main form:not([role=search]) :is(input, select, textarea, button):enabled').count();
+  if (early) report(url, `${early} FIELDS CAN BE USED before the page is ready`);
+}
+await slow.close();
 
 // 2. Every button and every question that opens. The cart has something in it.
 const CART = JSON.stringify([
