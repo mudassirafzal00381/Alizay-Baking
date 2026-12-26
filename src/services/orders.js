@@ -32,7 +32,7 @@ export const changeOrderStatus = async (order, status, person) => {
   batch.update(orderRef, { status, updatedAt: serverTimestamp(), lastChange });
   await batch.commit();
 
-  if (!order.userId || order.userId === 'guest') return;
+  if (!order.userId || ['guest', 'deleted'].includes(order.userId)) return;
   try {
     await addDoc(collection(db, 'notifications'), {
       ...getStatusMessage(order, status),

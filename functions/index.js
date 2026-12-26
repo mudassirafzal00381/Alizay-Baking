@@ -2,9 +2,11 @@ const functions = require('firebase-functions');
 const admin = require('firebase-admin');
 const { FieldValue } = require('firebase-admin/firestore');
 
+const { createAccountApi } = require('./account');
 const { createOrderApi } = require('./orders');
 const { checkTotal } = require('./orderTotals');
-const { buildPushMessages } = require('./push');
+const { createProblemApi } = require('./problems');
+const { buildPushMessages, goneTokens, wantsPush } = require('./push');
 
 admin.initializeApp();
 
@@ -22,11 +24,23 @@ exports.placeOrder = functions.https.onCall(orders.placeOrder);
 exports.requestCustomOrder = functions.https.onCall(orders.requestCustomOrder);
 exports.trackOrder = functions.https.onCall(orders.trackOrder);
 
+/** "Delete my account" in the app and on the website. See account.js. */
+const accounts = createAccountApi({ db: admin.firestore(), auth: admin.auth(), HttpsError: functions.https.HttpsError });
+exports.deleteAccount = functions.runWith({ timeoutSeconds: 300 }).https.onCall(accounts.deleteAccount);
+exports.finishDeletedOrder = functions.firestore
+  .document('orders/{orderId}')
+  .onUpdate((change) => accounts.finishOrder(change.after.ref, change.after.data()));
+
+/** Crashes and errors of the app, without personal data. See problems.js. */
+const problems = createProblemApi({ db: admin.firestore(), FieldValue, HttpsError: functions.https.HttpsError });
+exports.reportProblem = functions.https.onCall(problems.reportProblem);
+
 /**
  * Helper to send messages via Expo Push API
  */
 async function sendExpoPushMessages(messages) {
-  if (!messages || messages.length === 0) return;
+  if (!messages || messages.length === 0) return [];
+  const gone = [];
 
   // Expo API allows a maximum of 100 messages per request
   const chunks = [];
@@ -47,12 +61,20 @@ async function sendExpoPushMessages(messages) {
       });
       
       const data = await response.json();
-      console.log('Expo Push API response:', data);
+      const failed = (Array.isArray(data?.data) ? data.data : []).filter((ticket) => ticket.status === 'error');
+      if (!Array.isArray(data?.data) || failed.length > 0) console.warn('Expo push problems:', JSON.stringify(data?.errors || failed.map((ticket) => ticket.details?.error)));
+      gone.push(...goneTokens(chunk, data));
     } catch (error) {
       console.error('Error sending Expo push messages:', error);
     }
   }
+  return gone;
 }
+// The app was removed from these phones
+const forgetTokens = (tokens) => Promise.all(tokens.map(async (token) => {
+  const users = await admin.firestore().collection('users').where('pushToken', '==', token).get();
+  await Promise.all(users.docs.map((user) => user.ref.update({ pushToken: null })));
+}));
 
 /**
  * Sends the push message for every new document in the 'notifications' collection.
@@ -70,13 +92,14 @@ exports.broadcastNotification = functions.firestore
     }
 
     try {
-      const tokens = await getPushTokens(data.userId);
+      const tokens = await getPushTokens(data);
       const messages = buildPushMessages(data, tokens);
       if (messages.length === 0) {
         return snap.ref.update({ sent: true, error: 'No tokens found' });
       }
 
-      await sendExpoPushMessages(messages);
+      const gone = await sendExpoPushMessages(messages);
+      await forgetTokens(gone).catch((error) => console.error('Old push tokens were not removed:', error));
 
       // Update the document to mark it as sent
       return snap.ref.update({ sent: true, sentAt: FieldValue.serverTimestamp() });
@@ -87,15 +110,16 @@ exports.broadcastNotification = functions.firestore
   });
 
 // 'all' means every customer; 'admin' is only shown in the admin panel
-async function getPushTokens(userId) {
+async function getPushTokens(notification) {
+  const { userId } = notification;
   const users = admin.firestore().collection('users');
   if (userId === 'all') {
     const snapshot = await users.get();
-    return snapshot.docs.map((doc) => doc.data()).filter((user) => !user.isBlocked).map((user) => user.pushToken);
+    return snapshot.docs.map((doc) => doc.data()).filter((user) => wantsPush(user, notification)).map((user) => user.pushToken);
   }
-  if (!userId || userId === 'admin' || userId === 'guest') return [];
+  if (!userId || userId === 'admin' || ['guest', 'deleted'].includes(userId)) return [];
   const doc = await users.doc(userId).get();
-  return doc.exists ? [doc.data().pushToken] : [];
+  return doc.exists && wantsPush(doc.data(), notification) ? [doc.data().pushToken] : [];
 }
 
 /**

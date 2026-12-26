@@ -6,6 +6,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 const docs = {};
 const collection = (name) => ({
   get: async () => ({ docs: Object.entries(docs[name] || {}).map(([id, data]) => ({ id, data: () => data })) }),
+  where: (field, _equals, value) => ({ get: async () => ({ docs: Object.entries(docs[name] || {}).filter(([, data]) => data[field] === value).map(([id]) => ({ ref: { update: async (change) => Object.assign(docs[name][id], change) } })) }) }),
   doc: (id) => ({ get: async () => ({ exists: Boolean(docs[name]?.[id]), data: () => docs[name]?.[id] }) }),
 });
 const firestore = Object.assign(() => ({ collection }), { FieldValue: { serverTimestamp: () => 'now' } });
@@ -16,7 +17,7 @@ const functionsModule = { firestore: chain, https: { ...chain, HttpsError: Error
 const originalLoad = Module._load;
 Module._load = function load(name, ...rest) {
   if (name === 'firebase-functions' || name === 'firebase-functions/v1') return functionsModule;
-  if (name === 'firebase-admin') return { initializeApp() {}, firestore };
+  if (name === 'firebase-admin') return { initializeApp() {}, firestore, auth: () => ({}) };
   if (name === 'stripe') return () => ({});
   return originalLoad.call(this, name, ...rest);
 };
@@ -29,7 +30,7 @@ const created = (data) => ({ id: 'x', data: () => data, ref: { update: vi.fn(asy
 beforeEach(() => {
   Object.keys(docs).forEach((name) => delete docs[name]);
   docs.users = {
-    u1: { pushToken: 'ExponentPushToken[1]' }, u2: { pushToken: 'ExponentPushToken[2]' },
+    u1: { pushToken: 'ExponentPushToken[1]', offersEnabled: true }, u2: { pushToken: 'ExponentPushToken[2]', offersEnabled: true },
     blocked: { pushToken: 'ExponentPushToken[3]', isBlocked: true }, u4: {},
   };
   globalThis.fetch = vi.fn(async () => ({ ok: true, json: async () => ({ data: [] }), text: async () => '' }));
@@ -43,6 +44,26 @@ describe('push for a new notification', () => {
       expect(pushed()).toEqual(expected);
       expect(snap.ref.update.mock.calls[0][0].sent).toBe(true);
     });
+
+  const receivers = async (notification) => { await api.broadcastNotification(created(notification)); return pushed(); };
+  it('sends offers only to customers who asked for them', async () => {
+    docs.users.u1 = { pushToken: 'ExponentPushToken[1]' };
+    docs.users.u2.offersEnabled = false;
+    expect(await receivers({ userId: 'all', type: 'promo' })).toEqual([]);
+    expect(await receivers({ userId: 'u1' })).toEqual([]);
+    expect(await receivers({ userId: 'u1', type: 'order' })).toEqual(['ExponentPushToken[1]']);
+  });
+  it('sends nothing to a customer who switched everything off', async () => {
+    docs.users.u1 = { pushToken: 'ExponentPushToken[1]', notificationsEnabled: false };
+    expect(await receivers({ userId: 'u1', type: 'order' })).toEqual([]);
+  });
+  it('does not answer for a deleted account', async () => expect(await receivers({ userId: 'deleted', type: 'order' })).toEqual([]));
+  it('forgets phones where the app was removed', async () => {
+    fetch.mockResolvedValue({ json: async () => ({ data: [{ status: 'ok' }, { status: 'error', details: { error: 'DeviceNotRegistered' } }] }) });
+    await receivers({ userId: 'all', type: 'promo' });
+    expect(docs.users.u1.pushToken).toBe('ExponentPushToken[1]');
+    expect(docs.users.u2.pushToken).toBeNull();
+  });
 
   it('does not send twice', async () => {
     await api.broadcastNotification(created({ userId: 'all', sent: true }));

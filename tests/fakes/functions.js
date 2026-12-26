@@ -1,7 +1,9 @@
 // Stand-in for the Cloud Functions: runs the bakery's real functions/orders.js on the
 // in-memory Firestore, so the app and the admin panel are tested with the real server rules.
+import accountModule from '../../functions/account.js';
 import ordersModule from '../../functions/orders.js';
-import { state, write, clone, newId, FieldOp, FirebaseError } from './store.js';
+import problemsModule from '../../functions/problems.js';
+import { state, write, clone, newId, remove, FieldOp, FirebaseError } from './store.js';
 
 export class HttpsError extends Error {
   constructor(code, message, details) {
@@ -15,19 +17,30 @@ export const FieldValue = {
   increment: (n) => new FieldOp('increment', n),
 };
 
-// The part of firebase-admin that functions/orders.js uses
-const docRef = (path) => ({ id: path.split('/').pop(), path, collection: (name) => colRef(`${path}/${name}`) });
+// The part of firebase-admin that the functions use
+const snapshot = (path) => { const data = state().docs.get(path); return { exists: data !== undefined, id: path.split('/').pop(), ref: docRef(path), data: () => clone(data) }; };
+const docRef = (path) => ({
+  id: path.split('/').pop(), path, collection: (name) => colRef(`${path}/${name}`),
+  get: async () => snapshot(path),
+  set: async (data) => write('set', path, data),
+  update: async (data) => write('update', path, data, { merge: true, mustExist: true }),
+  delete: async () => remove(path),
+});
 const colRef = (path) => ({
   doc: (id) => docRef(`${path}/${id || newId()}`),
-  where: (field, _equals, value) => ({ limit: (max) => ({ query: { path, field, value, max } }) }),
+  where: (field, _equals, value) => ({
+    limit: (max) => ({ query: { path, field, value, max } }),
+    get: async () => runQuery({ path, field, value }),
+  }),
 });
 const runQuery = ({ path, field, value, max }) => ({
-  docs: [...state().docs].filter(([key, data]) => key.startsWith(`${path}/`) && key.split('/').length === 2 && data[field] === value)
-    .slice(0, max).map(([key, data]) => ({ id: key.split('/').pop(), data: () => clone(data) })),
+  docs: [...state().docs].filter(([key, data]) => key.startsWith(`${path}/`) && key.split('/').length === path.split('/').length + 1 && data[field] === value)
+    .slice(0, max).map(([key]) => snapshot(key)),
 });
 let queue = Promise.resolve(); // one transaction after the other
 export const adminDb = {
   collection: colRef,
+  recursiveDelete: async (ref) => { [...state().docs.keys()].filter((key) => key === ref.path || key.startsWith(`${ref.path}/`)).forEach(remove); },
   runTransaction: (work) => {
     const run = queue.then(async () => {
       const changes = [];
@@ -51,7 +64,16 @@ export const adminDb = {
   },
 };
 
-const api = ordersModule.createOrderApi({ db: adminDb, FieldValue, HttpsError });
+export const adminAuth = {
+  deleteUser: async (uid) => {
+    const found = [...state().accounts].find(([, account]) => account.uid === uid);
+    if (!found) throw new FirebaseError('auth/user-not-found');
+    state().accounts.delete(found[0]);
+  },
+};
+
+const tools = { db: adminDb, auth: adminAuth, FieldValue, HttpsError };
+const api = { ...ordersModule.createOrderApi(tools), ...accountModule.createAccountApi(tools), ...problemsModule.createProblemApi(tools) };
 
 export const getFunctions = () => ({ type: 'functions' });
 export const connectFunctionsEmulator = () => {};
@@ -69,7 +91,7 @@ export const httpsCallable = (_functions, name) => async (data) => {
   let result;
   try {
     result = await api[name](JSON.parse(JSON.stringify(data)), {
-      ...(user ? { auth: { uid: user.uid, token: { email: user.email, phone_number: user.phoneNumber } } } : {}),
+      ...(user ? { auth: { uid: user.uid, token: { email: user.email, phone_number: user.phoneNumber, auth_time: user.loginAt } } } : {}),
       ...(state().appId ? { app: { appId: state().appId } } : {}),
     });
   } catch (error) {

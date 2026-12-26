@@ -130,6 +130,10 @@ describe('everything else is closed', () => {
   // functions/orders.js counts wrong tries here; nobody may see or reset them
   onlyFor('read the limits against guessing', [], (db) => all(db, 'trackingLimits'));
   onlyFor('reset the limits against guessing', [], (db) => setDoc(doc(db, 'trackingLimits/x'), { wrong: 0 }));
+  // Errors of the app come from functions/problems.js only
+  onlyFor('read the errors of the app', OWNERS, (db) => all(db, 'appProblems'));
+  onlyFor('remove an error of the app', OWNERS, (db) => deleteDoc(doc(db, 'appProblems/x')));
+  onlyFor('write an error of the app', [], (db) => setDoc(doc(db, 'appProblems/x'), { count: 1 }));
   onlyFor('read an unknown collection', [], (db) => all(db, 'payments'));
   onlyFor('write to an unknown collection', [], (db) => addDoc(collection(db, 'payments'), { paid: true }));
 });

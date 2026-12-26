@@ -201,6 +201,9 @@ service cloud.firestore {
       allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
     }
 
+    // Errors of the app, saved by functions/problems.js without personal data
+    match /appProblems/{id} { allow read, delete: if isOwner(); allow create, update: if false; }
+
     // Everything else stays closed
   }
 }

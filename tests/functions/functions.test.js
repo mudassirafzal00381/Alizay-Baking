@@ -41,6 +41,11 @@ describe('push messages', () => {
     expect(messages[0]).toMatchObject({ to: 'ExponentPushToken[a]', data: { type: 'order', orderId: 'o1' } });
   });
 
+  it('keeps offers and orders in separate channels', () => {
+    const [offer] = push.buildPushMessages({ title: 'Sale' }, ['ExponentPushToken[a]']);
+    const [quote] = push.buildPushMessages({ title: 'Q', type: 'chat' }, ['ExponentPushToken[a]']);
+    expect([offer.channelId, quote.channelId]).toEqual(['offers', 'default']);
+  });
   it('has one trigger that sends pushes', () => {
     const source = read('functions/index.js');
     expect(source.match(/await sendExpoPushMessages\(/g)).toHaveLength(1);
