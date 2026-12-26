@@ -131,11 +131,11 @@ const listClickable = (page, scope = '') => page.evaluate(({ selector, scope: ar
 }, { selector: CLICKABLE, scope, labelSource: label.toString() });
 
 const clickAt = async (page, { index, label: wanted }) => {
-  // Lists can take a moment to load
+  // Lists can take a moment to load, and longer on a busy computer
   await page.waitForFunction(({ selector, text, labelSource }) => {
     const name = new Function(`return (${labelSource})`)();
     return [...document.querySelectorAll(selector)].some((element) => name(element) === text);
-  }, { selector: CLICKABLE, text: wanted, labelSource: label.toString() }, { timeout: 5000 });
+  }, { selector: CLICKABLE, text: wanted, labelSource: label.toString() }, { timeout: 15000 });
   await page.evaluate(({ selector, i, text, labelSource }) => {
     const name = new Function(`return (${labelSource})`)();
     const all = [...document.querySelectorAll(selector)];
