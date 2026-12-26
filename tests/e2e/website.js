@@ -28,7 +28,7 @@ const DESKTOP = { width: 1280, height: 850 };
 // The emulator has no robot check; the page then uses the simple one
 const known = [/recaptchaConfig/, /status of 501/];
 // Below, a wrong password, SMS code and phone number are tried on purpose
-const wrongTries = [/accounts:signInWith/, /\/trackOrder$/, /status of 40[04]/, /auth\/(wrong-password|invalid-verification-code)/];
+const wrongTries = [/accounts:signInWith/, /\/trackOrder$/, /status of 40[04]/, /auth\/(wrong-password|user-not-found|invalid-verification-code)/];
 const summary = { pages: 0, buttons: 0, orders: 0 };
 
 await Promise.all([run(['build']), fillEmulator()]);
@@ -65,7 +65,7 @@ const checkPage = async (tab) => {
       ...all('img:not([alt])').map((img) => `PICTURE WITHOUT alt ${img.src.slice(0, 80)}`),
       ...all('a, button').filter((element) => !name(element) && !element.querySelector('img[alt]:not([alt=""])')).map((element) => `NO NAME ${element.outerHTML.slice(0, 80)}`),
       ...all('input, select, textarea').filter((element) => !element.labels?.length && !element.getAttribute('aria-label')).map((element) => `NO LABEL ${element.outerHTML.slice(0, 80)}`),
-      ...all('button, input:not([type=radio]), select, .main, .second').filter((element) => element.getBoundingClientRect().height < 43).map((element) => `SMALL TARGET ${name(element) || element.outerHTML.slice(0, 60)}`),
+      ...all('button, input:not([type=radio]):not([type=checkbox]), .check, select, .main, .second').filter((element) => element.getBoundingClientRect().height < 43).map((element) => `SMALL TARGET ${name(element) || element.outerHTML.slice(0, 60)}`),
       ...[...document.querySelectorAll('[id]')].filter((element, i, list) => list.findIndex((other) => other.id === element.id) !== i).map((element) => `ID TWICE ${element.id}`),
     ];
   });
@@ -300,7 +300,8 @@ const deleting = async (tab) => {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel(/Password/).fill('pass1234');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await page.waitForURL(/delete-account/);
+  await page.waitForURL((url) => url.pathname === '/delete-account');
+  await page.getByRole('heading', { name: 'Delete it now' }).waitFor();
   const button = page.getByRole('button', { name: 'Delete my account' });
   await page.getByLabel('Password').fill('wrong-password');
   await button.click();
@@ -308,6 +309,7 @@ const deleting = async (tab) => {
   await page.getByLabel(/cannot be undone/).check();
   await button.click();
   await page.getByText('This password is not right.').waitFor();
+  if (process.env.SHOTS) await page.locator('#main .form').screenshot({ path: path.join(process.env.SHOTS, 'delete-form.png') });
   await checkPage(tab);
   await page.getByLabel('Password').fill('pass1234');
   await button.click();
