@@ -23,7 +23,11 @@ export const PROJECTS = {
   },
 };
 
-export const PORTS = { auth: 9099, firestore: 8085 };
+export const PORTS = { auth: 9099, firestore: 8085, functions: 5001 };
+
+// Where the Cloud Functions run. Choose it before the first deploy (see docs/GO_LIVE.md);
+// functions/index.js must use the same place.
+export const FUNCTIONS_REGION = 'us-central1';
 
 // Stops with a clear message instead of quietly using another database
 export const chooseProject = (name) => {

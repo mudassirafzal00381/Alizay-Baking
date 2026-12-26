@@ -8,6 +8,9 @@ import { getChatId, initializeChat, sendMessage } from '../../customer-app/src/f
 import { addToFavorites, removeFromFavorites } from '../../customer-app/src/firebase/favoritesService';
 import { createNotification } from '../../customer-app/src/firebase/notificationService';
 import { cancelOrder, getOrderById, getUserOrders, placeOrder } from '../../customer-app/src/firebase/orderService';
+import { addAddress, deleteAddress, subscribeToAddresses, updateAddress } from '../../customer-app/src/firebase/addressService';
+import { toLocalDateString } from '../../customer-app/src/utils/date';
+import { PORTS, PROJECTS } from '../../customer-app/src/firebase/environments';
 import { addReview, getAllProducts, getReviews } from '../../customer-app/src/firebase/productService';
 
 const email = `new${Date.now()}@example.test`;
@@ -16,6 +19,12 @@ let uid;
 
 beforeAll(async () => {
   expect(database).toBe('local'); // never the real bakery
+  // The menu, saved with the emulator's own admin word
+  await fetch(`http://127.0.0.1:${PORTS.firestore}/v1/projects/${PROJECTS.local.projectId}/databases/(default)/documents/products/local-cake`, {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: { name: { stringValue: 'Cake' }, category: { stringValue: 'Cakes' }, price: { integerValue: 1000 }, discount: { integerValue: 10 } } }),
+  });
   uid = (await registerUser(email, password, 'Hina', '03001234567')).uid;
   await loginUser(email, password);
 });
@@ -33,16 +42,26 @@ it('reads the menu', async () => {
   expect(Array.isArray(await getReviews())).toBe(true);
 });
 
-it('places, finds and cancels an order', async () => {
-  const placed = await placeOrder({
-    userId: uid, userName: 'Hina', userPhone: '03001234567', totalAmount: 1500, paymentMethod: 'Cash on Delivery',
-    products: [{ productId: 'cake', name: 'Cake', price: 1500, quantity: 1 }],
+it('places, finds and cancels an order through the server function', async () => {
+  const [product] = (await getAllProducts()).filter((item) => item.id === 'local-cake');
+  const { orderId, orderNumber } = await placeOrder({
+    userId: uid, userName: 'Hina', userPhone: '03001234567', paymentMethod: 'cod', fulfillmentType: 'pickup',
+    deliveryDate: toLocalDateString(new Date(Date.now() + 86400000)), deliveryTime: '5 PM', totalAmount: 900,
+    products: [{ productId: product.id, quantity: 1, customization: { size: '1lb' } }],
   });
-  const id = placed?.id || placed?.orderId || placed;
-  expect((await getOrderById(id)).status).toBe('placed');
-  expect((await getUserOrders(uid)).map((order) => order.id)).toContain(id);
-  await cancelOrder(id);
-  expect((await getOrderById(id)).status).toBe('cancelled');
+  expect(orderNumber).toMatch(/^AB-\d+$/);
+  expect((await getOrderById(orderId)).status).toBe('placed');
+  expect((await getUserOrders(uid)).map((order) => order.id)).toContain(orderId);
+  await cancelOrder(orderId);
+  expect((await getOrderById(orderId)).status).toBe('cancelled');
+});
+
+it('keeps addresses in the account', async () => {
+  const id = await addAddress(uid, { fullName: 'Hina', phone: '03001234567', address: 'House 1', city: 'Lahore' });
+  await updateAddress(uid, { id, fullName: 'Hina', phone: '03001234567', address: 'House 2', city: 'Lahore' });
+  const list = await new Promise((resolve, reject) => { const stop = subscribeToAddresses(uid, (all) => { stop?.(); resolve(all); }, reject); });
+  expect(list).toMatchObject([{ id, address: 'House 2' }]);
+  await deleteAddress(uid, id);
 });
 
 it('opens a chat with the welcome message and writes to the bakery', async () => {

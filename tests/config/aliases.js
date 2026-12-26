@@ -8,7 +8,7 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const at = (...p) => path.join(root, ...p);
 const exact = (name, file) => ({ find: new RegExp(`^${name.replace(/[/\-.]/g, '\\$&')}$`), replacement: file });
 
-export const fakeFirebase = ['app', 'auth', 'firestore', 'storage']
+export const fakeFirebase = ['app', 'auth', 'firestore', 'functions', 'storage']
   .map((name) => exact(`firebase/${name}`, at('tests/fakes', `${name}.js`)));
 
 const appModule = (name) => at('customer-app/node_modules', name);

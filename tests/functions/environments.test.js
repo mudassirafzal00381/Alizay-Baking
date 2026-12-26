@@ -12,8 +12,8 @@ describe('which database is used', () => {
   it('the admin panel and the app know the same projects', () => {
     expect(app.PROJECTS).toEqual(panel.PROJECTS);
     expect(app.PORTS).toEqual(panel.PORTS);
-    const { auth, firestore } = json('firebase.json').emulators;
-    expect({ auth: auth.port, firestore: firestore.port }).toEqual(panel.PORTS);
+    const { auth, firestore, functions } = json('firebase.json').emulators;
+    expect({ auth: auth.port, firestore: firestore.port, functions: functions.port }).toEqual(panel.PORTS);
   });
 
   it('only "production" is the real bakery', () => {

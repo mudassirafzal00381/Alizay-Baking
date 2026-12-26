@@ -27,6 +27,7 @@ import { ACTIVE_STATUSES, formatStatus } from '../../constants/orderConstants';
 import { prepareImage } from '../../utils/image';
 import { showAlert } from '../../utils/dialog';
 import { toNumber } from '../../utils/pricing';
+import { orderLabel } from '../../utils/orderNumber';
 
 
 export default function MessageScreen() {
@@ -309,7 +310,7 @@ export default function MessageScreen() {
               <View style={styles.orderBubble}>
                 <Text style={styles.orderBubbleHeader}>📦 Order Details</Text>
                 <Text style={[styles.messageText, isMe ? styles.messageTextMe : styles.messageTextOther, { fontWeight: 'bold', marginBottom: 2 }]}>
-                  Order #{String(item.orderInfo.orderId || '').slice(0, 8).toUpperCase()}
+                  Order {orderLabel(item.orderInfo)}
                 </Text>
                 {item.orderInfo.status && (
                   <Text style={[styles.messageText, isMe ? styles.messageTextMe : styles.messageTextOther, { fontSize: 12 }]}>
@@ -585,7 +586,7 @@ export default function MessageScreen() {
                     <View style={{ width: '100%' }}>
                       {/* Order ID and status badge */}
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                        <Text style={styles.orderListId}>#{item.id.slice(0, 8).toUpperCase()}</Text>
+                        <Text style={styles.orderListId}>{orderLabel(item)}</Text>
                         <View style={[styles.miniStatusBadge, { backgroundColor: getStatusColor(item.status) }]}>
                           <Text style={styles.miniStatusText}>{formatStatus(item.status)}</Text>
                         </View>

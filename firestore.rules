@@ -19,6 +19,16 @@ service cloud.firestore {
     function isMe(uid) { return signedIn() && request.auth.uid == uid; }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
+    // App versions from before Stage 2 save their orders and custom requests themselves.
+    // Change to false when customers have the new version: then only the server function
+    // placeOrder can make orders. See docs/ORDERS.md.
+    function oldAppMayOrder() { return true; }
+    // Only the server or the bakery fills these in
+    function bakeryFields() {
+      return ['orderNumber', 'source', 'channel', 'claimedPlatform', 'appVersion', 'campaign', 'openedAt', 'openedBy',
+        'lastChange', 'totalMismatch', 'expectedTotal', 'bakeryNotes', 'customOrderId', 'convertedOrderId'];
+    }
+
     match /users/{uid} {
       allow get: if isMe(uid) || isStaff();
       allow list: if isStaff();
@@ -28,6 +38,17 @@ service cloud.firestore {
         && request.resource.data.get('isBlocked', false) == false;
       allow update: if (isMe(uid) && !changed().hasAny(['role', 'isBlocked', 'uid'])) || isOwner();
       allow delete: if isOwner();
+
+      // Shared by the app and the website; nobody else needs them
+      match /addresses/{id} {
+        allow read, delete: if isMe(uid);
+        allow create, update: if isMe(uid)
+          && request.resource.data.keys().hasOnly(['fullName', 'phone', 'address', 'city', 'createdAt'])
+          && request.resource.data.fullName is string && request.resource.data.fullName.size() <= 100
+          && request.resource.data.phone is string && request.resource.data.phone.size() <= 20
+          && request.resource.data.address is string && request.resource.data.address.size() <= 500
+          && request.resource.data.city is string && request.resource.data.city.size() <= 100;
+      }
     }
 
     // The menu: everyone can look, only the owner can change it
@@ -45,34 +66,86 @@ service cloud.firestore {
     }
 
     match /orders/{id} {
+      // Every change of the status is saved together with a line in the history below
+      function historyAfter() { return getAfter(/databases/$(database)/documents/orders/$(id)/history/$(request.resource.data.lastChange)).data; }
+      function changeIsWritten() {
+        return request.resource.data.get('lastChange', '') is string
+          && request.resource.data.get('lastChange', '') != ''
+          && request.resource.data.lastChange != resource.data.get('lastChange', '')
+          && historyAfter().by == request.auth.uid
+          && historyAfter().at == request.time;
+      }
+      // The bakery makes orders with placeOrder too. Only turning a custom request into an
+      // order is saved from the admin panel; number and source come from that request.
+      function convertsRequest() {
+        let requestId = request.resource.data.get('customOrderId', '');
+        let before = get(/databases/$(database)/documents/customOrders/$(requestId)).data;
+        return before.get('convertedOrderId', '') == ''
+          && getAfter(/databases/$(database)/documents/customOrders/$(requestId)).data.convertedOrderId == id
+          && request.resource.data.status == 'confirmed'
+          && request.resource.data.get('source', '') == before.get('source', '')
+          && request.resource.data.get('claimedPlatform', '') == before.get('claimedPlatform', '')
+          && request.resource.data.get('orderNumber', '') == before.get('orderNumber', '')
+          && request.resource.data.get('advancePaid', 0) == 0
+          && !('channel' in request.resource.data);
+      }
+
       allow read: if isStaff() || (signedIn() && (resource == null || resource.data.userId == request.auth.uid));
-      allow create: if isStaff() || (active()
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.status in ['placed', 'waiting_for_approval']
-        && request.resource.data.get('advancePaid', 0) == 0
-        && request.resource.data.products is list
-        && request.resource.data.products.size() > 0
-        && request.resource.data.products.size() <= 100
-        && request.resource.data.totalAmount is number
-        && request.resource.data.totalAmount >= 0
-        && !request.resource.data.keys().hasAny(['totalMismatch', 'expectedTotal', 'bakeryNotes', 'customOrderId']));
-      // Customers may only cancel, and only before the bakery has accepted the order
-      allow update: if isStaff() || (active()
-        && resource.data.userId == request.auth.uid
-        && resource.data.status in ['placed', 'pending', 'waiting_for_approval']
-        && request.resource.data.status == 'cancelled'
-        && changed().hasOnly(['status', 'updatedAt']));
+      allow create: if (oldAppMayOrder() && active()
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.status in ['placed', 'waiting_for_approval']
+          && request.resource.data.get('advancePaid', 0) == 0
+          && request.resource.data.products is list
+          && request.resource.data.products.size() > 0
+          && request.resource.data.products.size() <= 100
+          && request.resource.data.totalAmount is number
+          && request.resource.data.totalAmount >= 0
+          && !request.resource.data.keys().hasAny(bakeryFields()))
+        || (isStaff() && convertsRequest());
+      // The bakery changes the status or marks an order as seen; products, price, number and
+      // source stay as they are
+      allow update: if (isStaff()
+          && changed().hasOnly(['status', 'updatedAt', 'lastChange', 'openedAt', 'openedBy'])
+          && (!changed().hasAny(['status', 'lastChange'])
+            || (changeIsWritten() && request.resource.data.status in ['placed', 'waiting_for_approval', 'pending', 'confirmed',
+              'baking', 'decorating', 'out_for_delivery', 'delivered', 'rejected', 'cancelled']))
+          && (!changed().hasAny(['openedAt', 'openedBy'])
+            || (request.resource.data.openedBy == request.auth.uid && request.resource.data.openedAt == request.time)))
+        // Customers may only cancel, and only before the bakery has accepted the order
+        || (active()
+          && resource.data.userId == request.auth.uid
+          && resource.data.status in ['placed', 'pending', 'waiting_for_approval']
+          && request.resource.data.status == 'cancelled'
+          && changed().hasOnly(['status', 'updatedAt', 'lastChange'])
+          && (!changed().hasAny(['lastChange']) || changeIsWritten()));
       allow delete: if isOwner();
+
+      // Who changed what and when. Written together with the change itself, with the real
+      // account and the server's time, and never changed or deleted by anybody.
+      match /history/{changeId} {
+        function order() { return /databases/$(database)/documents/orders/$(id); }
+        allow read: if isStaff();
+        allow create: if active()
+          && request.resource.data.keys().hasOnly(['action', 'from', 'to', 'by', 'byName', 'at'])
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.byName == profile().get('name', 'No name')
+          && request.resource.data.at == request.time
+          && request.resource.data.action == (exists(order()) ? 'status' : 'created')
+          && request.resource.data.from == (exists(order()) ? get(order()).data.get('status', 'placed') : '')
+          && getAfter(order()).data.lastChange == changeId
+          && getAfter(order()).data.status == request.resource.data.to;
+        allow update, delete: if false;
+      }
     }
 
     match /customOrders/{id} {
       allow read: if isStaff() || (signedIn() && (resource == null || resource.data.userId == request.auth.uid));
-      allow create: if active()
+      allow create: if oldAppMayOrder() && active()
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.status == 'pending_review'
         && request.resource.data.get('quotePrice', 0) == 0
-        && !('convertedOrderId' in request.resource.data);
-      allow update: if isStaff();
+        && !request.resource.data.keys().hasAny(bakeryFields());
+      allow update: if isStaff() && !changed().hasAny(['userId', 'source', 'claimedPlatform', 'orderNumber', 'appVersion', 'campaign']);
       allow delete: if isOwner();
     }
 

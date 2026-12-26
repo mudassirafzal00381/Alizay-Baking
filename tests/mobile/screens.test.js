@@ -297,8 +297,10 @@ describe('account', () => {
 describe('saved addresses and recently viewed', () => {
   const ADDRESS = { id: 'a1', fullName: 'Test', phone: '03001234567', address: 'House 1', city: 'Lahore' };
   it('rejects a wrong phone number and deletes in the browser build', async () => {
-    storage.set('@saved_addresses:u1', JSON.stringify([ADDRESS]));
+    storage.set('@saved_addresses:u1', JSON.stringify([ADDRESS])); // saved by an older app version
     await open(SavedAddressesScreen);
+    await settle();
+    expect(listData('users/u1/addresses')).toMatchObject([{ fullName: 'Test', city: 'Lahore' }]);
     await press(screen.getByTestId('icon-pencil-outline').parentElement);
     type(screen.getByPlaceholderText('03001234567'), 'abcdefghijk');
     await press('Save');
@@ -307,6 +309,14 @@ describe('saved addresses and recently viewed', () => {
     await press(screen.getByTestId('icon-trash-outline').parentElement);
     await settle();
     expect(storage.get('@saved_addresses:u1')).toBe('[]');
+    expect(listData('users/u1/addresses')).toHaveLength(0);
+  });
+  it('shows an address that was added on the website at once', async () => {
+    await open(SavedAddressesScreen);
+    const { id: _id, ...address } = ADDRESS;
+    await act(async () => { seed({ 'users/u1/addresses/web1': { ...address, address: 'From the website', createdAt: new Date() } }); });
+    await settle();
+    expect(screen.getByText('From the website')).toBeInTheDocument();
   });
   it('does not store photo text with recently viewed products', async () => {
     await open(ProductDetailScreen, { product: { id: 'p1', ...COOKIE, image: 'data:image/png;base64,AAAA' } });

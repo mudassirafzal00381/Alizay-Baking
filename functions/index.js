@@ -1,10 +1,25 @@
 const functions = require('firebase-functions');
 const admin = require('firebase-admin');
+const { FieldValue } = require('firebase-admin/firestore');
 
+const { createOrderApi } = require('./orders');
 const { checkTotal } = require('./orderTotals');
 const { buildPushMessages } = require('./push');
 
 admin.initializeApp();
+
+const orders = createOrderApi({
+  db: admin.firestore(),
+  FieldValue,
+  HttpsError: functions.https.HttpsError,
+});
+
+/**
+ * Orders and custom cake requests from the website, the app and the admin panel.
+ * See orders.js. Direct saving from old app versions is still allowed in firestore.rules.
+ */
+exports.placeOrder = functions.https.onCall(orders.placeOrder);
+exports.requestCustomOrder = functions.https.onCall(orders.requestCustomOrder);
 
 /**
  * Helper to send messages via Expo Push API
@@ -63,7 +78,7 @@ exports.broadcastNotification = functions.firestore
       await sendExpoPushMessages(messages);
 
       // Update the document to mark it as sent
-      return snap.ref.update({ sent: true, sentAt: admin.firestore.FieldValue.serverTimestamp() });
+      return snap.ref.update({ sent: true, sentAt: FieldValue.serverTimestamp() });
     } catch (error) {
       console.error('Error sending notification:', error);
       return snap.ref.update({ sent: false, error: error.message });
@@ -83,13 +98,16 @@ async function getPushTokens(userId) {
 }
 
 /**
- * The app calculates the total on the customer's phone, where it can be changed.
- * Compare it with the menu and mark the order when it does not match.
+ * Older app versions save the order themselves, with a total calculated on the phone, where
+ * it can be changed. Give such an order a number, compare the total with the menu and mark
+ * the order when it does not match. Orders from placeOrder already have both.
  */
 exports.checkOrderTotal = functions.firestore
   .document('orders/{orderId}')
   .onCreate(async (snap) => {
     const order = snap.data();
+    if (!order.orderNumber) await orders.numberOrder(snap.ref);
+    if (order.source) return null; // priced by placeOrder
     // Orders made from a custom request have a price agreed with the bakery
     if (order.customOrderId) return null;
 

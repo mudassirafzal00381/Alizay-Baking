@@ -2,17 +2,17 @@
 // name, phone ,adress 
 // edit ,del
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl, Modal, TextInput, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import COLORS from '../../../constants/colors';
 import { SIZES, SHADOWS } from '../../../constants/theme';
 import GlassCard from '../../../components/GlassCard';
 import Toast from 'react-native-toast-message';
 import { useAuth } from '../../../context/AuthContext';
-import { STORAGE_KEYS, loadUserList, saveUserList } from '../../../utils/userStorage';
+import { deleteAddress, subscribeToAddresses, updateAddress } from '../../../firebase/addressService';
 import { normalizePhone, PHONE_ERROR } from '../../../utils/validation';
 import { confirmAction } from '../../../utils/dialog';
 
@@ -25,34 +25,32 @@ export default function SavedAddressesScreen() {
   const [addresses, setAddresses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [reload, setReload] = useState(0);
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
   const [editingAddress, setEditingAddress] = useState(null);
 
-  // Load or display  saved addresses 
-  // handle error ,stop reload 
-  const loadAddresses = async () => {
-    try {
-      setAddresses(await loadUserList(STORAGE_KEYS.addresses, uid));
-    } catch (e) {
-      console.error('Failed to load addresses', e);
-      Toast.show({ type: 'error', text1: 'Error loading addresses' });
-    } finally {
+  // Show the saved addresses of this account, live. Pulling down connects again.
+  useEffect(() => {
+    if (!uid) {
+      setAddresses([]);
+      setLoading(false);
+      return undefined;
+    }
+    return subscribeToAddresses(uid, (list) => {
+      setAddresses(list);
       setLoading(false);
       setRefreshing(false);
-    }
-  };
+    }, (e) => {
+      console.error('Failed to load addresses', e);
+      Toast.show({ type: 'error', text1: 'Error loading addresses' });
+      setLoading(false);
+      setRefreshing(false);
+    });
+  }, [uid, reload]);
 
-  // Reload addresses when screen opens
-  useFocusEffect(
-    useCallback(() => {
-      loadAddresses();
-    }, [uid])
-  );
-
-  // Pull to refresh addresses list
   const onRefresh = () => {
     setRefreshing(true);
-    loadAddresses();
+    setReload(count => count + 1);
   };
 
   //ask for Confirm and delete ,saved address ,screen update
@@ -62,10 +60,8 @@ export default function SavedAddressesScreen() {
       message: 'Are you sure you want to remove this saved address?',
       confirmLabel: 'Delete',
       onConfirm: async () => {
-        const updated = addresses.filter(addr => addr.id !== id);
         try {
-          await saveUserList(STORAGE_KEYS.addresses, uid, updated);
-          setAddresses(updated);
+          await deleteAddress(uid, id);
           Toast.show({ type: 'success', text1: 'Address removed' });
         } catch (e) {
           console.error('Failed to save addresses', e);
@@ -100,9 +96,7 @@ export default function SavedAddressesScreen() {
     }
 
     try {
-      const updated = addresses.map(addr => addr.id === clean.id ? clean : addr);
-      setAddresses(updated);
-      await saveUserList(STORAGE_KEYS.addresses, uid, updated);
+      await updateAddress(uid, clean);
       setIsEditModalVisible(false);
       setEditingAddress(null);
       Toast.show({ type: 'success', text1: 'Address updated' });

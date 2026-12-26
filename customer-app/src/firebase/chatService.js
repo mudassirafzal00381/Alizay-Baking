@@ -59,6 +59,7 @@ const withoutUndefined = (value) => (value === null ? null : JSON.parse(JSON.str
 // Details of an order for its card in the chat. Photos are left out to keep the message small.
 export const buildOrderInfo = (order) => ({
   orderId: order.id,
+  orderNumber: order.orderNumber || '',
   status: order.status || 'placed',
   totalAmount: order.totalAmount || 0,
   deliveryDate: order.deliveryDate || '',

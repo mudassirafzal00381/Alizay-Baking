@@ -1,5 +1,5 @@
 // Works out what an order should cost, using the prices on the menu.
-// Keep the rules in step with customer-app/src/utils/pricing.js.
+// Keep the rules in step with customer-app/src/utils/pricing.js and src/utils/pricing.js.
 const DELIVERY = { base: 150, freeAbove: 3000 };
 
 const toNumber = (value) => {
@@ -12,21 +12,31 @@ const isCake = (category) => {
   return name.includes('cake') && !name.includes('cup');
 };
 
+const getDiscount = (value) => {
+  const discount = toNumber(value);
+  return discount > 0 && discount <= 100 ? discount : 0;
+};
+
+// Whole rupees for one line. The weight on the order is what will be baked, so it decides the price.
+const lineTotal = (product, size, quantity) => {
+  const pounds = isCake(product.category) ? parseFloat(size) || 1 : 1;
+  return Math.round(toNumber(product.price) * pounds * (1 - getDiscount(product.discount) / 100) * quantity);
+};
+
+const deliveryFeeFor = (subtotal, fulfillmentType) =>
+  (fulfillmentType === 'pickup' || subtotal >= DELIVERY.freeAbove ? 0 : DELIVERY.base);
+
 // `products` maps product IDs to menu products
-exports.checkTotal = (order, products) => {
+const checkTotal = (order, products) => {
   let subtotal = 0;
   for (const item of order.products || []) {
     const product = products[item.productId];
     const quantity = toNumber(item.quantity);
     if (!product || quantity < 1) return { matches: false, expectedTotal: 0 };
-    // The weight on the order is what will be baked, so it decides the price
-    const pounds = isCake(product.category) ? parseFloat(item.customization?.size) || 1 : 1;
-    const discount = toNumber(product.discount);
-    const factor = discount > 0 && discount <= 100 ? 1 - discount / 100 : 1;
-    subtotal += Math.round(toNumber(product.price) * pounds * factor * quantity);
+    subtotal += lineTotal(product, item.customization?.size, quantity);
   }
-  const deliveryFee = order.fulfillmentType === 'pickup' || subtotal >= DELIVERY.freeAbove ? 0 : DELIVERY.base;
-  const expectedTotal = subtotal + deliveryFee;
+  const expectedTotal = subtotal + deliveryFeeFor(subtotal, order.fulfillmentType);
   return { matches: Math.abs(toNumber(order.totalAmount) - expectedTotal) <= 1, expectedTotal };
 };
-exports.DELIVERY = DELIVERY;
+
+module.exports = { DELIVERY, toNumber, isCake, getDiscount, lineTotal, deliveryFeeFor, checkTotal };

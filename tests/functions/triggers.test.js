@@ -51,16 +51,18 @@ describe('push for a new notification', () => {
 });
 
 describe('total of a new order', () => {
-  const order = (totalAmount, extra) => created({ products: [{ productId: 'p', quantity: 2 }], totalAmount, ...extra });
+  const order = (totalAmount, extra) => created({ orderNumber: 'AB-1', products: [{ productId: 'p', quantity: 2 }], totalAmount, ...extra });
   beforeEach(() => { docs.products = { p: { price: 100, category: 'Cookies' } }; });
 
   it('marks only orders with a wrong total', async () => {
     const good = order(350);
     const bad = order(1);
     const agreed = order(1, { customOrderId: 'r1' });
-    for (const snap of [good, bad, agreed]) await api.checkOrderTotal(snap);
+    const server = order(1, { source: 'android' }); // priced by placeOrder
+    for (const snap of [good, bad, agreed, server]) await api.checkOrderTotal(snap);
     expect(good.ref.update).not.toHaveBeenCalled();
     expect(agreed.ref.update).not.toHaveBeenCalled();
+    expect(server.ref.update).not.toHaveBeenCalled();
     expect(bad.ref.update).toHaveBeenCalledWith({ totalMismatch: true, expectedTotal: 350 });
   });
 });

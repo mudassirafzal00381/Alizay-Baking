@@ -17,6 +17,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { collection, addDoc, serverTimestamp, doc, updateDoc, increment, getDoc } from 'firebase/firestore';
 import { db } from '../../firebase/config';
 import { initializeChat } from '../../firebase/chatService';
+import { submitOnce } from '../../firebase/serverService';
 import { getAllCategories } from '../../firebase/productService';
 import { useAuth } from '../../context/AuthContext';
 import { COLORS } from '../../constants/colors';
@@ -302,28 +303,21 @@ const CustomCakeBuilderScreen = () => {
       const userName = userData?.name || 'Customer';
       const imageUrl = (designImage || pendingImage)?.uri || '';
 
-      const docRef = await addDoc(collection(db, 'customOrders'), {
-        userId,
-        userName,
-        userPhone: userData?.phone || currentUser.phoneNumber || '',
+      const { requestId } = await submitOnce('requestCustomOrder', userId, {
         category: orderCategory?.name || 'Custom Cake',
         dynamicOptions: dynamicValues,
         specialInstructions: specialInstructions.trim(),
         designImageUrl: imageUrl,
-        orderDate: toLocalDateString(orderDate),
         deliveryDate: toLocalDateString(deliveryDate),
-        status: 'pending_review',
-        quotePrice: 0,
-        createdAt: serverTimestamp(),
       });
 
       setProgressText('Starting conversation with admin...');
-      await announceRequest(docRef.id, userId, userName, imageUrl);
+      await announceRequest(requestId, userId, userName, imageUrl);
       setShowSuccess(true); // stays guarded: the same request must not be sent again
     } catch (error) {
       console.error('Custom order submission failed:', error);
       isSubmittingRef.current = false;
-      showAlert('Order Error', 'Failed to submit your request. Please check your connection and try again.');
+      showAlert('Order Error', error.message);
     } finally {
       setUploading(false);
     }

@@ -4,28 +4,12 @@
 // tracks orders live ,allows customers cancel  order until placed status
 
 
-import { collection, doc, addDoc, getDoc, getDocs, updateDoc, query, where, orderBy, onSnapshot, serverTimestamp, increment } from 'firebase/firestore';
-import { db } from './config';
+import { collection, doc, getDoc, getDocs, query, where, onSnapshot, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { auth, db } from './config';
+import { submitOnce } from './serverService';
 import { CANCELLABLE_STATUSES } from '../constants/orderConstants';
 import { isInStock } from '../utils/stock';
 import { toNumber, getDiscount } from '../utils/pricing';
-
-// Firestore refuses documents over 1 MB; leave room for field names and extra letters
-const MAX_ORDER_CHARS = 900000;
-
-// Product photos saved inside the order can make it too big, so drop them when needed.
-// The customer's own design photos are never dropped silently.
-export const fitOrderSize = (orderData) => {
-  if (JSON.stringify(orderData).length <= MAX_ORDER_CHARS) return orderData;
-  const smaller = {
-    ...orderData,
-    products: (orderData.products || []).map(p => (String(p.image || '').startsWith('data:') ? { ...p, image: null } : p)),
-  };
-  if (JSON.stringify(smaller).length > MAX_ORDER_CHARS) {
-    throw new Error('The design photos in this order are too large. Please remove one or use smaller photos.');
-  }
-  return smaller;
-};
 
 // Compare the cart with the live menu just before ordering
 export const checkCartAgainstMenu = async (cartItems) => {
@@ -57,38 +41,23 @@ export const checkCartAgainstMenu = async (cartItems) => {
   return { unavailable, priceChanges };
 };
 
-// Save a new order to Firestore and add 1 to user's order count
-export const placeOrder = async (orderData) => {
-  // Prepare order with timestamps and default status
-  const newOrderData = {
-    ...fitOrderSize(orderData),
-    status: orderData.status || 'placed',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-    isCustom: orderData.isCustom || false
-  };
+// What the server needs to know about one cart item. It takes name, price and discount from the menu.
+const toOrderItem = ({ productId, quantity, customization = {} }) => ({
+  productId,
+  quantity,
+  customization: Object.fromEntries(['size', 'flavor', 'message', 'themeColor', 'specialInstructions', 'designImageUrl']
+    .filter(key => customization[key])
+    .map(key => [key, customization[key]])),
+});
 
-  let orderId;
-  try {
-    const docRef = await addDoc(collection(db, 'orders'), newOrderData);
-    orderId = docRef.id;
-  } catch (error) {
-    console.error('Error placing order:', error);
-    throw new Error('Failed to place order. Please try again.');
-  }
-
-  // The order is saved from here on. A problem with the counter must not be
-  // reported as a failed order, or the customer would order twice.
-  if (orderData.userId && orderData.userId !== 'guest') {
-    try {
-      await updateDoc(doc(db, 'users', orderData.userId), { orderCount: increment(1) });
-    } catch (error) {
-      console.warn('Order saved, but the order count was not updated:', error?.message);
-    }
-  }
-
-  return orderId;
-};
+// Send the order to the bakery's server, which checks and saves it.
+// Returns { orderId, orderNumber, status, subtotal, deliveryFee, totalAmount }.
+export const placeOrder = ({ userId, products, totalAmount, ...details }) =>
+  submitOnce('placeOrder', userId, {
+    ...details,
+    items: products.map(toOrderItem),
+    expectedTotal: totalAmount, // the total on the screen: the server refuses the order if it is different
+  });
 
 // searches  order using its ID , gets its details from Firebase.
 export const getOrderById = async (orderId) => {
@@ -136,21 +105,6 @@ export const getUserOrders = async (userId) => {
   }
 };
 
-// Change an order's status in Firestore
-export const updateOrderStatus = async (orderId, newStatus) => {
-  try {
-    const docRef = doc(db, 'orders', orderId);
-    await updateDoc(docRef, {
-      status: newStatus,
-      updatedAt: serverTimestamp()
-    });
-    return true;
-  } catch (error) {
-    console.error('Error updating order status:', error);
-    throw new Error('Failed to update status.');
-  }
-};
-
 // Listen live to status changes for one order
 export const subscribeToOrder = (orderId, callback, onProblem = () => { }) => {
   try {
@@ -188,10 +142,20 @@ export const cancelOrder = async (orderId) => {
       throw new Error('Order cannot be cancelled at this stage.');
     }
 
-    await updateDoc(docRef, {
-      status: 'cancelled',
-      updatedAt: serverTimestamp()
+    // The change and its line in the order's history are saved together
+    const profile = await getDoc(doc(db, 'users', auth.currentUser.uid));
+    const change = doc(collection(docRef, 'history'));
+    const batch = writeBatch(db);
+    batch.update(docRef, { status: 'cancelled', updatedAt: serverTimestamp(), lastChange: change.id });
+    batch.set(change, {
+      action: 'status',
+      from: orderData.status || 'placed',
+      to: 'cancelled',
+      by: auth.currentUser.uid,
+      byName: profile.data()?.name ?? 'No name',
+      at: serverTimestamp()
     });
+    await batch.commit();
 
     return true;
   } catch (error) {

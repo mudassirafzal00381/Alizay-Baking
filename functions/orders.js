@@ -1,0 +1,369 @@
+// The one place where orders are made, for the website, the app and the admin panel.
+// Everything that arrives here can have been changed on a phone or in a browser: the
+// server looks up prices, discount, stock and role itself and decides total, status and source.
+const { CHANNELS, describeSource } = require('./source');
+const { deliveryFeeFor, getDiscount, isCake, lineTotal, toNumber } = require('./orderTotals');
+
+const FIRST_NUMBER = 1001;
+const PAYMENT_METHODS = ['cod'];
+const CUSTOMER_DAYS = 7; // the app offers today and the next 6 days; one more for phones abroad
+const FAR_DAYS = 365;
+const MAX_LINES = 50;
+const MAX_QUANTITY = 100;
+const MAX_POUNDS = 100;
+const MAX_CHARS = 900000; // Firestore refuses documents over 1 MB
+const PHONE_ERROR = 'Enter a valid mobile number, e.g. 0300-1234567';
+const PHOTOS_TOO_LARGE = 'The design photos in this order are too large. Please remove one or use smaller photos.';
+
+// The bakery's calendar day. Pakistan is always 5 hours ahead of UTC.
+const bakeryDay = (now, offset = 0) => new Date(now.getTime() + (5 + offset * 24) * 3600000).toISOString().slice(0, 10);
+
+const isInStock = (product) => {
+  if (!product || product.isAvailable === false) return false;
+  if (product.stock === undefined || product.stock === null || product.stock === '') return true;
+  return Number(product.stock) > 0;
+};
+
+// 03XXXXXXXXX, also typed as 03XX-XXXXXXX or +92 3XX XXXXXXX
+const normalizePhone = (input) => {
+  const text = String(input || '').trim();
+  if (!/^\+?[\d\s()-]+$/.test(text)) return null;
+  let digits = text.replace(/\D/g, '');
+  if (digits.startsWith('0092')) digits = `0${digits.slice(4)}`;
+  else if (digits.startsWith('92') && digits.length === 12) digits = `0${digits.slice(2)}`;
+  return /^03\d{9}$/.test(digits) ? digits : null;
+};
+
+// The same rule as src/context/access.js and firestore.rules
+const getRole = (profile) => {
+  if (!profile || profile.isBlocked) return null;
+  const role = typeof profile.role === 'string' ? profile.role.trim().toLowerCase() : '';
+  if (role === 'owner' || role === 'admin') return 'owner';
+  return role === 'staff' ? 'staff' : null;
+};
+
+// `db` and `FieldValue` come from firebase-admin; `HttpsError` from firebase-functions
+const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }) => {
+  const refuse = (message, code = 'invalid-argument', details) => { throw new HttpsError(code, message, details); };
+
+  const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  // Unknown fields are refused, so that nobody can send a price, status or source of their own
+  const onlyFields = (value, allowed, what = 'order') => {
+    if (!isObject(value)) refuse(`The ${what} could not be read.`);
+    const extra = Object.keys(value).find((key) => !allowed.includes(key));
+    if (extra) refuse(`"${extra}" may not be sent with this ${what}.`);
+  };
+  const text = (value, label, max, { required = false } = {}) => {
+    if (value !== undefined && value !== null && typeof value !== 'string') refuse(`${label} must be text.`);
+    const clean = (value || '').trim();
+    if (required && !clean) refuse(`${label} is required.`);
+    if (clean.length > max) refuse(`${label} is too long (at most ${max} letters).`);
+    return clean;
+  };
+  const photo = (value) => {
+    if (value === undefined || value === null || value === '') return null;
+    if (typeof value !== 'string' || !/^(data:image\/|https:\/\/)/.test(value)) refuse('The design photo could not be read. Please attach it again.');
+    return value;
+  };
+  const day = (value, now, days) => {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) refuse('Please choose a date.');
+    if (value < bakeryDay(now)) refuse('The selected date has passed. Please go back and choose another date.');
+    if (value > bakeryDay(now, days)) refuse('This date is too far away. Please choose an earlier date.');
+    return value;
+  };
+  const checkKey = (key) => {
+    if (typeof key !== 'string' || !/^[A-Za-z0-9_-]{16,64}$/.test(key)) refuse('Please update the app and try again.');
+    return key;
+  };
+  // What the app says about itself: only for the bakery's information
+  const readClient = (client) => {
+    if (client === undefined || client === null) return { platform: '', fields: {} };
+    onlyFields(client, ['platform', 'version', 'campaign']);
+    const version = text(client.version, 'Version', 40);
+    const campaign = {};
+    if (client.campaign !== undefined && client.campaign !== null) {
+      onlyFields(client.campaign, ['source', 'medium', 'campaign', 'term', 'content']);
+      for (const [key, value] of Object.entries(client.campaign)) {
+        const tag = text(value, 'Campaign', 200);
+        if (tag) campaign[key] = tag;
+      }
+    }
+    return {
+      platform: client.platform,
+      fields: { ...(version ? { appVersion: version } : {}), ...(Object.keys(campaign).length ? { campaign } : {}) },
+    };
+  };
+
+  // Who is calling, read inside the transaction so that a block works at once
+  const readCaller = async (tx, context) => {
+    if (!context.auth) refuse('Please log in to place an order.', 'unauthenticated');
+    const { uid, token = {} } = context.auth;
+    const ref = db.collection('users').doc(uid);
+    const snap = await tx.get(ref);
+    const profile = snap.exists ? snap.data() : null;
+    if (profile?.isBlocked) refuse('Your account cannot place orders. Please contact the bakery.', 'permission-denied');
+    // A guest has no profile. Their number has been checked with a code by Firebase phone sign-in.
+    const guestPhone = profile ? null : normalizePhone(token.phone_number);
+    if (!profile && !guestPhone) refuse('Please log in or confirm your mobile number to place an order.', 'permission-denied');
+    return { uid, ref, profile, role: getRole(profile), guestPhone, email: token.email || '' };
+  };
+
+  const counterRef = db.collection('counters').doc('orders');
+  // Orders at the same moment wait for each other's number: try more often than the usual 5 times
+  const inTransaction = (work) => db.runTransaction(work, { maxAttempts: 15 });
+  // One series of numbers for all sources. Read before the first write of the transaction.
+  const readNumber = async (tx) => {
+    const snap = await tx.get(counterRef);
+    const next = snap.exists ? snap.data().next : FIRST_NUMBER;
+    return { orderNumber: `AB-${next}`, next };
+  };
+  const useNumber = (tx, { next }) => tx.set(counterRef, { next: next + 1 });
+
+  const readLines = (items) => {
+    if (!Array.isArray(items) || items.length === 0) refuse('Your cart is empty.');
+    if (items.length > MAX_LINES) refuse('There are too many different items in this order.');
+    return items.map((item) => {
+      onlyFields(item, ['productId', 'quantity', 'customization', 'name', 'price'], 'item');
+      if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > MAX_QUANTITY) refuse(`The quantity must be between 1 and ${MAX_QUANTITY}.`);
+      const choice = item.customization || {};
+      onlyFields(choice, ['size', 'flavor', 'message', 'themeColor', 'specialInstructions', 'designImageUrl'], 'item');
+      return {
+        ...item,
+        customization: {
+          size: text(choice.size, 'Size', 40),
+          flavor: text(choice.flavor, 'Flavor', 100),
+          message: text(choice.message, 'Message on cake', 300),
+          themeColor: text(choice.themeColor, 'Theme color', 100),
+          specialInstructions: text(choice.specialInstructions, 'Special instructions', 1000),
+          designImageUrl: photo(choice.designImageUrl),
+        },
+      };
+    });
+  };
+
+  // Turns the customer's choice into an order line with the price of the menu
+  const priceLine = (item, product) => {
+    const cake = isCake(product.category);
+    const pounds = cake ? parseFloat(item.customization.size || '1') : 1;
+    if (!(pounds > 0 && pounds <= MAX_POUNDS)) refuse(`The weight of ${product.name} is not valid.`);
+    const price = toNumber(product.price);
+    const size = cake ? `${pounds}lb` : (item.customization.size || '1pc');
+    return {
+      total: lineTotal(product, size, item.quantity),
+      line: {
+        productId: item.productId,
+        productName: product.name || 'Item',
+        productCategory: product.category || '',
+        productPrice: price,
+        originalPrice: price,
+        unitPrice: price,
+        discount: getDiscount(product.discount),
+        image: product.image || product.images?.[0] || null,
+        quantity: item.quantity,
+        isCake: cake,
+        weight: cake ? size : null,
+        sizeMultiplier: pounds,
+        customization: { ...item.customization, size, flavor: item.customization.flavor || 'Standard' },
+      },
+    };
+  };
+  // Something that is not on the menu, with a price agreed by the bakery (admin panel only)
+  const staffLine = (item) => {
+    const name = text(item.name, 'Item name', 100, { required: true });
+    if (!Number.isInteger(item.price) || item.price < 1 || item.price > 1000000) refuse(`Please enter a price in whole rupees for "${name}".`);
+    return {
+      total: item.price * item.quantity,
+      line: {
+        productId: 'custom_item', productName: name, productCategory: '', productPrice: item.price, originalPrice: item.price,
+        unitPrice: item.price, discount: 0, image: null, quantity: item.quantity, isCake: false, weight: null,
+        sizeMultiplier: 1, customization: item.customization, priceByStaff: true,
+      },
+    };
+  };
+
+  // Menu photos are dropped when the order becomes too big, the customer's own photos never
+  const fit = (order) => {
+    if (JSON.stringify(order).length <= MAX_CHARS) return order;
+    const smaller = { ...order, products: order.products.map((line) => (String(line.image || '').startsWith('data:') ? { ...line, image: null } : line)) };
+    if (JSON.stringify(smaller).length > MAX_CHARS) refuse(PHOTOS_TOO_LARGE);
+    return smaller;
+  };
+
+  const orderAnswer = (id, order) => ({
+    orderId: id,
+    orderNumber: order.orderNumber,
+    status: order.status,
+    subtotal: order.subtotal,
+    deliveryFee: order.deliveryFee,
+    discount: order.discount,
+    totalAmount: order.totalAmount,
+  });
+
+  const placeOrder = async (data, context) => {
+    onlyFields(data, ['key', 'channel', 'client', 'userName', 'userPhone', 'fulfillmentType', 'deliveryAddress', 'deliveryCity',
+      'deliveryDate', 'deliveryTime', 'specialInstructions', 'bakeryNotes', 'paymentMethod', 'items', 'expectedTotal']);
+    if (!context.auth) refuse('Please log in to place an order.', 'unauthenticated');
+    // The same key from the same person is always the same order: a double-click or a
+    // retry after a lost answer finds the order that already exists.
+    const orderRef = db.collection('orders').doc(`${context.auth.uid}_${checkKey(data.key)}`);
+    const byStaff = data.channel !== undefined;
+    if (byStaff && !CHANNELS.includes(data.channel)) refuse('Please choose WhatsApp, Phone or Walk-in.');
+    const client = readClient(data.client);
+    const items = readLines(data.items);
+    if (!byStaff && data.bakeryNotes !== undefined) refuse('"bakeryNotes" may not be sent with this order.');
+    if (!['delivery', 'pickup'].includes(data.fulfillmentType)) refuse('Please choose delivery or pickup.');
+    if (!PAYMENT_METHODS.includes(data.paymentMethod)) refuse('Please select a payment method.');
+    const isPickup = data.fulfillmentType === 'pickup';
+    const now = clock();
+    const details = {
+      userName: text(data.userName, 'Name', 100, { required: true }),
+      deliveryAddress: isPickup ? 'Bakery Pickup' : text(data.deliveryAddress, 'Address', 500, { required: true }),
+      deliveryCity: isPickup ? 'Bakery Pickup' : text(data.deliveryCity, 'City', 100, { required: true }),
+      deliveryDate: day(data.deliveryDate, now, byStaff ? FAR_DAYS : CUSTOMER_DAYS),
+      deliveryTime: text(data.deliveryTime, 'Time', 60, { required: true }),
+      specialInstructions: text(data.specialInstructions, 'Note', 2000),
+      ...(byStaff ? { bakeryNotes: text(data.bakeryNotes, 'Notes for the baking team', 2000) } : {}),
+    };
+    if (!/\d/.test(details.deliveryTime)) refuse('Please enter a time, e.g. 05:30 PM.');
+
+    return inTransaction(async (tx) => {
+      const caller = await readCaller(tx, context);
+      if (byStaff && !caller.role) refuse('Only the bakery can add orders by hand.', 'permission-denied');
+
+      const existing = await tx.get(orderRef);
+      if (existing.exists) return orderAnswer(orderRef.id, existing.data());
+
+      const phone = caller.guestPhone || normalizePhone(data.userPhone);
+      // Someone standing in the shop does not have to give a number
+      if (!phone && !(data.channel === 'walk_in' && !data.userPhone)) refuse(PHONE_ERROR);
+
+      const products = {};
+      for (const item of items) {
+        if (item.productId === undefined && byStaff) continue;
+        if (typeof item.productId !== 'string' || !item.productId || item.productId.includes('/')) refuse('An item in this order is not on the menu.');
+        if (item.name !== undefined || item.price !== undefined) refuse('A price may not be sent with this order.');
+        if (!products[item.productId]) {
+          const snap = await tx.get(db.collection('products').doc(item.productId));
+          products[item.productId] = snap.exists ? snap.data() : { missing: true };
+        }
+      }
+      const number = await readNumber(tx);
+
+      const soldOut = Object.values(products).filter((product) => product.missing || !isInStock(product) || toNumber(product.price) <= 0);
+      if (soldOut.length > 0) {
+        const names = [...new Set(soldOut.map((product) => product.name || 'an item'))].join(', ');
+        refuse(`Out of stock: ${names}. Please remove it from your cart.`, 'failed-precondition', { reason: 'out-of-stock' });
+      }
+
+      const lines = items.map((item) => (item.productId === undefined ? staffLine(item) : priceLine(item, products[item.productId])));
+      const subtotal = lines.reduce((sum, line) => sum + line.total, 0);
+      const deliveryFee = deliveryFeeFor(subtotal, data.fulfillmentType);
+      const totalAmount = subtotal + deliveryFee;
+      // The customer agreed to the total on the screen; never charge something else silently
+      if (data.expectedTotal !== totalAmount) {
+        refuse('Some prices have changed. Please check the new total, then place your order again.', 'failed-precondition', { reason: 'price-changed', totalAmount });
+      }
+
+      const sameDay = details.deliveryDate <= bakeryDay(now);
+      const status = byStaff ? 'confirmed' : sameDay ? 'waiting_for_approval' : 'placed';
+      const order = fit({
+        ...details,
+        orderNumber: number.orderNumber,
+        ...(byStaff ? { source: 'admin', channel: data.channel } : { ...describeSource(context.app?.appId, client), ...client.fields }),
+        userId: byStaff ? 'guest' : caller.uid,
+        userPhone: phone || '',
+        userEmail: byStaff ? '' : caller.email,
+        products: lines.map(({ line }) => line),
+        fulfillmentType: data.fulfillmentType,
+        paymentMethod: data.paymentMethod,
+        subtotal,
+        deliveryFee,
+        discount: 0,
+        totalAmount,
+        advancePaid: 0,
+        isCustom: lines.some(({ line }) => Boolean(line.customization.designImageUrl)),
+        status,
+        lastChange: 'created',
+      });
+
+      const stamp = FieldValue.serverTimestamp();
+      tx.create(orderRef, { ...order, createdAt: stamp, updatedAt: stamp });
+      useNumber(tx, number);
+      tx.create(orderRef.collection('history').doc('created'), {
+        action: 'created', from: '', to: status, by: caller.uid, byName: caller.profile?.name || details.userName, at: stamp,
+      });
+      if (!byStaff) {
+        if (caller.profile) tx.update(caller.ref, { orderCount: FieldValue.increment(1) });
+        tx.create(db.collection('notifications').doc(), {
+          userId: caller.uid,
+          title: 'Order Placed! 🎂',
+          body: `Your order #${number.orderNumber} has been placed successfully and is pending confirmation.`,
+          type: 'order',
+          orderId: orderRef.id,
+          isRead: false,
+          createdAt: stamp,
+        });
+      }
+      return orderAnswer(orderRef.id, order);
+    });
+  };
+
+  // A custom cake request has no price yet, but the same key, number and source as an order.
+  // The order made from it later keeps this number.
+  const requestCustomOrder = async (data, context) => {
+    onlyFields(data, ['key', 'client', 'category', 'dynamicOptions', 'specialInstructions', 'designImageUrl', 'deliveryDate'], 'request');
+    if (!context.auth) refuse('Please log in to send a custom order request.', 'unauthenticated');
+    const requestRef = db.collection('customOrders').doc(`${context.auth.uid}_${checkKey(data.key)}`);
+    const client = readClient(data.client);
+    const now = clock();
+    const options = data.dynamicOptions || {};
+    if (!isObject(options) || Object.keys(options).length > 60) refuse('The choices in this request could not be read.');
+    const dynamicOptions = Object.fromEntries(Object.entries(options).map(([question, answer]) => [
+      text(question, 'Question', 100, { required: true }),
+      text(typeof answer === 'number' ? String(answer) : answer, question, 1000),
+    ]));
+    const request = {
+      category: text(data.category, 'Category', 100) || 'Custom Cake',
+      dynamicOptions,
+      specialInstructions: text(data.specialInstructions, 'Special instructions', 3000),
+      designImageUrl: photo(data.designImageUrl) || '',
+      orderDate: bakeryDay(now),
+      deliveryDate: day(data.deliveryDate, now, FAR_DAYS),
+      status: 'pending_review',
+      quotePrice: 0,
+      ...describeSource(context.app?.appId, client),
+      ...client.fields,
+    };
+    if (JSON.stringify(request).length > MAX_CHARS) refuse(PHOTOS_TOO_LARGE);
+
+    return inTransaction(async (tx) => {
+      const caller = await readCaller(tx, context);
+      const existing = await tx.get(requestRef);
+      if (existing.exists) return { requestId: requestRef.id, orderNumber: existing.data().orderNumber };
+      const number = await readNumber(tx);
+      tx.create(requestRef, {
+        ...request,
+        orderNumber: number.orderNumber,
+        userId: caller.uid,
+        userName: caller.profile?.name || 'Customer',
+        userPhone: caller.guestPhone || caller.profile?.phone || '',
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      useNumber(tx, number);
+      return { requestId: requestRef.id, orderNumber: number.orderNumber };
+    });
+  };
+
+  // Orders saved directly by an older app version have no number yet
+  const numberOrder = (orderRef) => inTransaction(async (tx) => {
+    const snap = await tx.get(orderRef);
+    if (!snap.exists || snap.data().orderNumber) return;
+    const number = await readNumber(tx);
+    tx.update(orderRef, { orderNumber: number.orderNumber });
+    useNumber(tx, number);
+  });
+
+  return { placeOrder, requestCustomOrder, numberOrder };
+};
+
+module.exports = { createOrderApi, bakeryDay, normalizePhone, isInStock };

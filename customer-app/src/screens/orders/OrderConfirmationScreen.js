@@ -14,6 +14,7 @@ import COLORS from '../../constants/colors';
 import { SIZES, SHADOWS } from '../../constants/theme';
 import GlassCard from '../../components/GlassCard';
 import { getItemTotal, isCake } from '../../utils/pricing';
+import { orderLabel } from '../../utils/orderNumber';
 
 
 export default function OrderConfirmationScreen() {
@@ -110,7 +111,7 @@ export default function OrderConfirmationScreen() {
           {/* Short Order ID number */}
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Order ID</Text>
-            <Text style={styles.orderIdText}>#{orderId ? orderId.slice(0, 8).toUpperCase() : 'N/A'}</Text>
+            <Text style={styles.orderIdText}>{orderLabel({ ...orderData, id: orderId })}</Text>
           </View>
 
           {/* Date order was placed */}

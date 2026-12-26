@@ -18,6 +18,7 @@ import { OrderCardSkeleton } from '../../../components/SkeletonLoader';
 import { Ionicons } from '@expo/vector-icons';
 import { ACTIVE_STATUSES, formatStatus } from '../../../constants/orderConstants';
 import { getItemTotal } from '../../../utils/pricing';
+import { orderLabel } from '../../../utils/orderNumber';
 import { getRequestChoices, summarizeRequest } from '../../../utils/customRequest';
 
 // Filter tabs and active statuses
@@ -148,7 +149,7 @@ export default function OrderHistoryScreen() {
       return (
         <GlassCard style={styles.card}>
           <View style={styles.topRow}>
-            <Text style={styles.orderId}>Request #{item.id.slice(0, 8).toUpperCase()}</Text>
+            <Text style={styles.orderId}>Request {orderLabel(item)}</Text>
             <Text style={styles.date}>{requestDate}</Text>
           </View>
           <Text style={styles.itemsSummary}>{summarizeRequest(item)}</Text>
@@ -196,7 +197,7 @@ export default function OrderHistoryScreen() {
     return (
       <GlassCard style={styles.card}>
         <View style={styles.topRow}>
-          <Text style={styles.orderId}>#{item.id.slice(0, 8).toUpperCase()}</Text>
+          <Text style={styles.orderId}>{orderLabel(item)}</Text>
           <Text style={styles.date}>{item.deliveryDate}</Text>
         </View>
         <Text style={styles.itemsSummary} numberOfLines={1}>{itemsSummary}</Text>
@@ -320,7 +321,7 @@ export default function OrderHistoryScreen() {
 
             {detailsOrder && (
               <ScrollView showsVerticalScrollIndicator={false}>
-                <Text style={{ fontWeight: 'bold', fontSize: 16, marginBottom: 8 }}>Order ID: #{detailsOrder.id.slice(0, 8).toUpperCase()}</Text>
+                <Text style={{ fontWeight: 'bold', fontSize: 16, marginBottom: 8 }}>Order ID: {orderLabel(detailsOrder)}</Text>
                 <Text style={{ color: COLORS.gray, marginBottom: 16 }}>Status: {formatStatus(detailsOrder.status)}</Text>
 
                 <Text style={{ fontWeight: 'bold', fontSize: 16, marginBottom: 8 }}>Items:</Text>

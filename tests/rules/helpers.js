@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, setDoc, setLogLevel } from 'firebase/firestore';
+import { doc, setLogLevel, writeBatch } from 'firebase/firestore';
 
 setLogLevel('silent'); // refused requests are expected here
 
 // A "demo-" project can never reach a real Firebase project
-export const createEnvironment = () => initializeTestEnvironment({
-  projectId: 'demo-alizay-rules',
-  firestore: { rules: readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8') },
+export const createEnvironment = ({ project = 'demo-alizay-rules', change = (rules) => rules } = {}) => initializeTestEnvironment({
+  projectId: project,
+  firestore: { rules: change(readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8')) },
 });
 
 export const PEOPLE = ['visitor', 'noProfile', 'customer', 'other', 'blocked', 'staff', 'blockedStaff', 'owner', 'admin'];
@@ -37,6 +37,7 @@ const DOCS = {
   'orders/baking': orderFor('customer', { status: 'baking', createdAt: new Date() }),
   'orders/blockedOrder': orderFor('blocked', { createdAt: new Date() }),
   'customOrders/request': requestFor('customer', { createdAt: new Date() }),
+  'customOrders/numbered': requestFor('customer', { source: 'ios', orderNumber: 'AB-1005', createdAt: new Date() }),
   'chats/chat_customer': { userId: 'customer', userName: 'Sara', lastMessage: 'Hi', lastMessageTime: new Date() },
   'chats/chat_customer/messages/m1': { senderId: 'customer', text: 'Hi', timestamp: new Date() },
   'notifications/mine': { userId: 'customer', title: 'Confirmed', isRead: false },
@@ -53,6 +54,8 @@ export const resetData = async (env) => {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
-    await Promise.all(Object.entries(DOCS).map(([path, data]) => setDoc(doc(db, path), data)));
+    const batch = writeBatch(db); // one trip instead of one for every document
+    Object.entries(DOCS).forEach(([path, data]) => batch.set(doc(db, path), data));
+    await batch.commit();
   });
 };

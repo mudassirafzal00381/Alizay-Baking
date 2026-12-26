@@ -11,7 +11,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext'; // Assuming AuthContext exists
 import { placeOrder, checkCartAgainstMenu } from '../../firebase/orderService';
-import { createNotification } from '../../firebase/notificationService';
+import { addAddress, subscribeToAddresses } from '../../firebase/addressService';
 import { PAYMENT_METHODS } from '../../constants/orderConstants';
 import COLORS from '../../constants/colors';
 import { SIZES, SHADOWS } from '../../constants/theme';
@@ -20,7 +20,6 @@ import Toast from 'react-native-toast-message';
 import { getItemTotal, isCake } from '../../utils/pricing';
 import { normalizePhone, PHONE_ERROR } from '../../utils/validation';
 import { buildDateOptions, toLocalDateString } from '../../utils/date';
-import { STORAGE_KEYS, loadUserList, saveUserList } from '../../utils/userStorage';
 
 
 export default function CheckoutScreen() {
@@ -116,20 +115,18 @@ export default function CheckoutScreen() {
   const [paymentMethod, setPaymentMethod] = useState(PAYMENT_METHODS[0]);
   const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
 
-  // On screen open: load saved addresses from phone storage
+  // Saved addresses of this account, live; fill in the newest one the first time
   const uid = currentUser?.uid || null;
+  const addressFilledRef = useRef(false);
   useEffect(() => {
-  // Load saved addresses from device storage and fill the first one
-    const loadAddresses = async () => {
-      try {
-        const stored = await loadUserList(STORAGE_KEYS.addresses, uid);
-        setSavedAddresses(stored);
-        if (stored.length > 0) handleSelectSavedAddress(stored[0]);
-      } catch (e) {
-        console.error('Failed to load addresses', e);
-      }
-    };
-    loadAddresses();
+    addressFilledRef.current = false;
+    setSavedAddresses([]);
+    if (!uid) return undefined;
+    return subscribeToAddresses(uid, (stored) => {
+      setSavedAddresses(stored.slice(0, 5));
+      if (stored.length > 0 && !addressFilledRef.current) handleSelectSavedAddress(stored[0]);
+      addressFilledRef.current = true; // later changes must not overwrite what the customer types
+    }, (e) => console.error('Failed to load addresses', e));
   }, [uid]);
 
   // Check Step 1 fields (name, mobile number, address, city), save new address, and go to Step 2
@@ -156,16 +153,16 @@ export default function CheckoutScreen() {
 
     // Save this address if it's new
     if (fulfillmentType === 'delivery' && !selectedAddressId) {
-      const newAddr = {
-        id: Date.now().toString(),
-        fullName: fullName.trim(), phone: cleanPhone, address: address.trim(), city: city.trim()
-      };
-      const updated = [newAddr, ...savedAddresses].slice(0, 5); // Keep last 5
-      setSavedAddresses(updated);
-      setSelectedAddressId(newAddr.id);
-      try {
-        await saveUserList(STORAGE_KEYS.addresses, uid, updated);
-      } catch (e) { console.error('Failed to save address', e); }
+      const same = savedAddresses.find(item => item.fullName === fullName.trim() && item.phone === cleanPhone
+        && item.address === address.trim() && item.city === city.trim());
+      if (same) {
+        setSelectedAddressId(same.id);
+      } else if (uid) {
+        // Not waited for: without internet the order steps must still go on
+        addAddress(uid, { fullName, phone: cleanPhone, address, city })
+          .then(setSelectedAddressId)
+          .catch(e => console.error('Failed to save address', e));
+      }
     }
 
     setStep(2);
@@ -193,7 +190,7 @@ export default function CheckoutScreen() {
     setStep(3);
   };
 
-  // Save final order to Firebase, send order notification, and open Order Confirmation screen
+  // Send the order to the server, and open Order Confirmation screen
   const handlePlaceOrder = async () => {
     if (!paymentMethod) {
       Toast.show({ type: 'error', text1: 'Payment Required', text2: 'Please select a payment method.' });
@@ -221,14 +218,12 @@ export default function CheckoutScreen() {
       if (selectedDate.fullDate < todayStr) {
         throw new Error('The selected date has passed. Please go back and choose another date.');
       }
-      const isSameDay = selectedDate.fullDate === todayStr;
 
-      // Build complete order object to save in database
+      // What the customer has chosen. The server adds prices, status, number and source.
       const orderData = {
-        userId: currentUser?.uid || 'guest',
+        userId: uid,
         userName: fullName.trim(),
         userPhone: normalizePhone(phone) || phone,
-        userEmail: currentUser?.email || '',
         deliveryAddress: fulfillmentType === 'delivery' ? address.trim() : 'Bakery Pickup',
         deliveryCity: fulfillmentType === 'delivery' ? city.trim() : 'Bakery Pickup',
         deliveryDate: selectedDate.fullDate,
@@ -236,35 +231,16 @@ export default function CheckoutScreen() {
         specialInstructions: note,
         products: cartItems,
         paymentMethod: paymentMethod.key,
-        subtotal,
-        deliveryFee,
-        discount,
         totalAmount: total,
-        fulfillmentType,
-        isCustom: cartItems.some(item => item.customization?.designImageUrl),
-        status: isSameDay ? 'waiting_for_approval' : 'placed',
-        advancePaid: 0
+        fulfillmentType
       };
 
-      // Save order into Firestore orders collection
-      const orderId = await placeOrder(orderData);
-
-      // Send order placed alert to customer notification bell
-      if (currentUser && currentUser.uid !== 'guest') {
-        const shortId = orderId ? `#${orderId.slice(0, 8).toUpperCase()}` : '';
-        await createNotification(
-          currentUser.uid,
-          'Order Placed! 🎂',
-          `Your order ${shortId} has been placed successfully and is pending confirmation.`,
-          'order',
-          orderId
-        );
-      }
+      const { orderId, ...saved } = await placeOrder(orderData);
 
       // Open Order Confirmation screen and clear back history
       navigation.reset({
         index: 0,
-        routes: [{ name: 'OrderConfirmationScreen', params: { orderId, orderData } }],
+        routes: [{ name: 'OrderConfirmationScreen', params: { orderId, orderData: { ...orderData, ...saved } } }],
       });
 
     } catch (error) {

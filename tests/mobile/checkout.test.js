@@ -6,6 +6,7 @@ import OrderConfirmationScreen from '../../customer-app/src/screens/orders/Order
 import { useCart } from '../../customer-app/src/context/CartContext';
 import { placeOrder } from '../../customer-app/src/firebase/orderService';
 import { toLocalDateString } from '../../customer-app/src/utils/date';
+import { setApp } from '../fakes/functions.js';
 import { failNext, getData, listData, seed, state } from '../fakes/store.js';
 import { toasts } from '../stubs/toast.js';
 import { storage } from '../stubs/async-storage.js';
@@ -122,9 +123,51 @@ describe('checkout', () => {
     await goToPayment();
     failNext('add', 'orders');
     await press(/Place Order/);
-    await waitFor(() => expect(lastToast().text2).toMatch(/Failed to place order/));
+    await waitFor(() => expect(lastToast().text2).toMatch(/No answer from the bakery/));
+    expect(listData('orders')).toHaveLength(0);
     await press(/Place Order/);
     await waitFor(() => expect(listData('orders')).toHaveLength(1));
+  });
+
+  it('makes one order when the answer got lost and the customer presses again', async () => {
+    await openCheckout();
+    await goToPayment();
+    failNext('answer', 'placeOrder');
+    await press(/Place Order/);
+    await waitFor(() => expect(lastToast().text2).toMatch(/No answer from the bakery/));
+    expect(listData('orders')).toHaveLength(1);
+    await press(/Place Order/);
+    await waitFor(() => expect(navigation.reset).toHaveBeenCalled());
+    expect(listData('orders')).toHaveLength(1);
+    expect(getData('users/u1').orderCount).toBe(1);
+  });
+
+  it('shows the number of the order and saves where it came from', async () => {
+    await openCheckout();
+    setApp('1:1:android:demo');
+    await goToPayment();
+    await press(/Place Order/);
+    await waitFor(() => expect(navigation.reset).toHaveBeenCalled());
+    const { orderId, orderData } = navigation.reset.mock.calls[0][0].routes[0].params;
+    expect(orderData).toMatchObject({ orderNumber: 'AB-1001', status: 'placed', totalAmount: 550 });
+    expect(getData(`orders/${orderId}`)).toMatchObject({ source: 'android', appVersion: '1.0.0' });
+    expect(listData('notifications')[0].body).toContain('#AB-1001');
+  });
+
+  it('tells the customer what the server says', async () => {
+    await openCheckout([cartItem('p1', COOKIE, { quantity: 101 })]);
+    await goToPayment();
+    await press(/Place Order/);
+    await waitFor(() => expect(lastToast().text2).toMatch(/quantity must be between 1 and 100/));
+    expect(listData('orders')).toHaveLength(0);
+  });
+
+  it('saves a new address in the account, once', async () => {
+    await openCheckout();
+    fillAddress();
+    await press('Continue');
+    await waitFor(() => expect(listData('users/u1/addresses')).toHaveLength(1));
+    expect(listData('users/u1/addresses')[0]).toMatchObject({ phone: '03001234567', city: 'Lahore' });
   });
 
   it('sends same-day orders for approval, using the local day', async () => {
@@ -137,22 +180,27 @@ describe('checkout', () => {
 });
 
 describe('placeOrder', () => {
-  it('does not report failure when only the order counter failed', async () => {
-    seed({ 'users/u1': {} });
-    failNext('update', 'users/u1');
-    await expect(placeOrder({ userId: 'u1', products: [] })).resolves.toBeTruthy();
-    expect(listData('orders')).toHaveLength(1);
+  const details = {
+    userId: 'u1', userName: 'Sara', userPhone: '03001234567', fulfillmentType: 'pickup', deliveryDate: toLocalDateString(new Date()),
+    deliveryTime: '5 PM', paymentMethod: 'cod', specialInstructions: '',
+  };
+  it('sends only the choice of the customer, never prices or names', async () => {
+    signedIn();
+    seed({ 'products/p2': CAKE });
+    const item = cartItem('p2', { ...CAKE, name: 'Fake', price: 1 }, { sizeMultiplier: 0.1, customization: { size: '2lb', designImageUrl: null } });
+    await expect(placeOrder({ ...details, products: [item], totalAmount: 1 })).rejects.toThrow('prices have changed');
+    await placeOrder({ ...details, products: [item], totalAmount: 2000 });
+    expect(listData('orders')[0]).toMatchObject({ totalAmount: 2000, userId: 'u1' });
+    expect(listData('orders')[0].products[0]).toMatchObject({ productName: 'Truffle Cake', productPrice: 1000, sizeMultiplier: 2 });
   });
-  it('drops large menu photos so that the order fits, but never the design photo', async () => {
-    const photo = `data:image/jpeg;base64,${'A'.repeat(500000)}`;
-    await placeOrder({ products: [{ image: photo }, { image: photo, customization: { designImageUrl: 'data:mine' } }] });
-    const [order] = listData('orders');
-    expect(order.products[0].image).toBeNull();
-    expect(order.products[1].customization.designImageUrl).toBe('data:mine');
-  });
-  it('explains when design photos are too large', async () => {
-    const products = [{ customization: { designImageUrl: 'A'.repeat(950000) } }];
-    await expect(placeOrder({ products })).rejects.toThrow('design photos');
+  it('makes a second order when the customer really orders the same again', async () => {
+    signedIn();
+    seed({ 'products/p1': COOKIE });
+    const again = { ...details, products: [cartItem('p1', COOKIE)], totalAmount: 200 };
+    const first = await placeOrder(again);
+    const second = await placeOrder(again);
+    expect(second.orderNumber).not.toBe(first.orderNumber);
+    expect(listData('orders')).toHaveLength(2);
   });
 });
 

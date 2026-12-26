@@ -8,7 +8,7 @@ const projectId = PROJECTS.local.projectId;
 // Test accounts of the emulator only
 export const ACCOUNTS = ['owner', 'staff', 'customer'].map((uid) => ({ uid, email: DOCS[`users/${uid}`].email, password: 'pass1234' }));
 
-const createAccount = async ({ uid, email, password }) => {
+export const createAccount = async ({ uid, email, password }) => {
   const response = await fetch(`http://127.0.0.1:${PORTS.auth}/identitytoolkit.googleapis.com/v1/projects/${projectId}/accounts`, {
     method: 'POST',
     headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, // the emulator's own admin word
@@ -17,13 +17,17 @@ const createAccount = async ({ uid, email, password }) => {
   if (!response.ok) throw new Error(`Could not create ${email}: ${await response.text()}`);
 };
 
-export const fillEmulator = async () => {
+export const addDocs = async (docs) => {
   if (!projectId.startsWith('demo-')) throw new Error('Example data may only go into a demo project.');
-  await Promise.all(ACCOUNTS.map(createAccount));
   const env = await initializeTestEnvironment({ projectId, firestore: { host: '127.0.0.1', port: PORTS.firestore } });
   await env.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
-    await Promise.all(Object.entries(DOCS).map(([path, data]) => setDoc(doc(db, path), data)));
+    await Promise.all(Object.entries(docs).map(([path, data]) => setDoc(doc(db, path), data)));
   });
   await env.cleanup();
+};
+
+export const fillEmulator = async () => {
+  await addDocs(DOCS);
+  await Promise.all(ACCOUNTS.map(createAccount));
 };

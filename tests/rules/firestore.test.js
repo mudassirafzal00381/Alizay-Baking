@@ -1,32 +1,13 @@
 // Who may do what in the database, checked by the real Firestore rules engine.
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import {
-  addDoc, collection, deleteDoc, doc, getDoc, getDocs, increment, orderBy, query,
-  arrayUnion, serverTimestamp, setDoc, updateDoc, where, writeBatch,
+  addDoc, collection, deleteDoc, doc, getDoc, getDocs, increment, orderBy, query, arrayUnion, serverTimestamp, setDoc, updateDoc, where,
 } from 'firebase/firestore';
-import { createEnvironment, databasesFor, orderFor, PEOPLE, requestFor, resetData } from './helpers.js';
+import { PEOPLE } from './helpers.js';
+import { OWNERS, TEAM, setUp } from './people.js';
 
-let env;
-let as;
-beforeAll(async () => { env = await createEnvironment(); as = databasesFor(env); });
-beforeEach(() => resetData(env));
-afterAll(() => env.cleanup());
-
-const TEAM = ['staff', 'owner', 'admin'];
-const OWNERS = ['owner', 'admin'];
-
-// Tries the same action as every kind of person; only `allowed` may succeed
-const onlyFor = (what, allowed, action) => {
-  it.each(PEOPLE)(`${what}: %s`, async (person) => {
-    const attempt = action(as[person], person);
-    await (allowed.includes(person) ? assertSucceeds(attempt) : assertFails(attempt));
-  });
-};
-const allowed = (name, action) => it(name, () => assertSucceeds(action()));
-const refused = (name, action) => it(`refused: ${name}`, () => assertFails(action()));
-const at = (person, path) => doc(as[person], path);
-const all = (db, name) => getDocs(collection(db, name));
+const { all, allowed, as, at, onlyFor, refused, shared } = setUp('demo-alizay-rules');
 
 describe('menu and settings', () => {
   describe.each(['products', 'categories', 'quick_actions', 'homeSliders', 'banners', 'settings', 'builderConfig'])('%s', (name) => {
@@ -67,73 +48,13 @@ describe('accounts and roles', () => {
 
   // the admin panel ignores capitals and spaces in a role, so the rules must too
   it.each(['Owner', ' owner ', 'ADMIN'])('the role "%s" works as Owner', async (role) => {
-    await env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), 'users/other'), { role }));
+    await shared.env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), 'users/other'), { role }));
     await assertSucceeds(updateDoc(at('other', 'settings/one'), { name: 'Shop' }));
   });
   it('a role that is not text gives no access', async () => {
-    await env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), 'users/other'), { role: true }));
+    await shared.env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), 'users/other'), { role: true }));
     await assertFails(getDoc(at('other', 'inventory/flour')));
   });
-});
-
-describe('orders', () => {
-  onlyFor('read one order', ['customer', ...TEAM], (db) => getDoc(doc(db, 'orders/mine')));
-  onlyFor('list all orders', TEAM, (db) => getDocs(query(collection(db, 'orders'), orderBy('createdAt', 'desc'))));
-  onlyFor('change the status', TEAM, (db) => updateDoc(doc(db, 'orders/mine'), { status: 'baking', updatedAt: serverTimestamp() }));
-  onlyFor('delete', OWNERS, (db) => deleteDoc(doc(db, 'orders/mine')));
-  onlyFor('place an order for yourself', ['customer', 'other', ...TEAM], (db, person) =>
-    addDoc(collection(db, 'orders'), orderFor(person, { createdAt: serverTimestamp(), updatedAt: serverTimestamp() })));
-
-  const ordersOf = (person, userId) => getDocs(query(collection(as[person], 'orders'), where('userId', '==', userId)));
-  it('a customer lists own orders', async () => expect((await ordersOf('customer', 'customer')).size).toBe(2));
-  refused('list the orders of another customer', () => ordersOf('other', 'customer'));
-  allowed('open an order that no longer exists', () => getDoc(at('customer', 'orders/gone')));
-  allowed('a cash order that waits for approval', () => addDoc(collection(as.customer, 'orders'), orderFor('customer', { status: 'waiting_for_approval' })));
-
-  const place = (extra) => addDoc(collection(as.customer, 'orders'), orderFor('customer', extra));
-  refused('an order in the name of another customer', () => place({ userId: 'other' }));
-  refused('an order that is already confirmed', () => place({ status: 'confirmed' }));
-  refused('an order that is already paid', () => place({ advancePaid: 1150 }));
-  refused('an empty order', () => place({ products: [] }));
-  refused('products that are not a list', () => place({ products: 'cake' }));
-  refused('a list of products without end', () => place({ products: Array(101).fill({ productId: 'cake', quantity: 1 }) }));
-  refused('a negative total', () => place({ totalAmount: -1 }));
-  refused('a total that is text', () => place({ totalAmount: '10' }));
-  refused('an order that avoids the price check', () => place({ customOrderId: 'request' }));
-  refused('an order with fields of the bakery', () => place({ bakeryNotes: 'free', totalMismatch: false }));
-
-  const cancel = { status: 'cancelled', updatedAt: serverTimestamp() };
-  allowed('cancel own new order', () => updateDoc(at('customer', 'orders/mine'), cancel));
-  refused('cancel an order that is being baked', () => updateDoc(at('customer', 'orders/baking'), cancel));
-  refused('cancel the order of another customer', () => updateDoc(at('other', 'orders/mine'), cancel));
-  refused('a blocked customer changes an order', () => updateDoc(at('blocked', 'orders/blockedOrder'), cancel));
-  refused('lower the total while cancelling', () => updateDoc(at('customer', 'orders/mine'), { ...cancel, totalAmount: 1 }));
-  refused('confirm your own order', () => updateDoc(at('customer', 'orders/mine'), { status: 'delivered' }));
-});
-
-describe('custom cake requests', () => {
-  onlyFor('read one request', ['customer', ...TEAM], (db) => getDoc(doc(db, 'customOrders/request')));
-  onlyFor('list all requests', TEAM, (db) => getDocs(query(collection(db, 'customOrders'), orderBy('createdAt', 'desc'))));
-  onlyFor('send a price', TEAM, (db) => updateDoc(doc(db, 'customOrders/request'), { quotePrice: 4000, status: 'quote_sent' }));
-  onlyFor('delete', OWNERS, (db) => deleteDoc(doc(db, 'customOrders/request')));
-  onlyFor('send a request for yourself', ['customer', 'other', ...TEAM], (db, person) =>
-    addDoc(collection(db, 'customOrders'), requestFor(person, { createdAt: serverTimestamp() })));
-
-  allowed('list own requests', () => getDocs(query(collection(as.customer, 'customOrders'), where('userId', '==', 'customer'))));
-  const send = (extra) => addDoc(collection(as.customer, 'customOrders'), requestFor('customer', extra));
-  refused('a request in the name of another customer', () => send({ userId: 'other' }));
-  refused('a request with your own price', () => send({ quotePrice: 1 }));
-  refused('a request that is already confirmed', () => send({ status: 'confirmed' }));
-  refused('a request that already has an order', () => send({ convertedOrderId: 'mine' }));
-
-  const convert = (person) => {
-    const batch = writeBatch(as[person]);
-    batch.set(at(person, 'orders/converted'), orderFor('customer', { status: 'confirmed', isCustom: true, customOrderId: 'request', advancePaid: 0, bakeryNotes: '' }));
-    batch.update(at(person, 'customOrders/request'), { status: 'confirmed', convertedOrderId: 'converted' });
-    return batch.commit();
-  };
-  allowed('Staff turns a request into an order', () => convert('staff'));
-  refused('a customer turns a request into an order', () => convert('customer'));
 });
 
 describe('chat', () => {

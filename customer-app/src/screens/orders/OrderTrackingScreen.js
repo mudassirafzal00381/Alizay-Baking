@@ -16,6 +16,7 @@ import Toast from 'react-native-toast-message';
 import { getRequestChoices } from '../../utils/customRequest';
 import { toLocalDateString } from '../../utils/date';
 import { confirmAction } from '../../utils/dialog';
+import { orderLabel } from '../../utils/orderNumber';
 import EmptyState from '../../components/EmptyState';
 
 // Tracking steps specifically for Custom Cake Requests (from Submitted to Confirmed)
@@ -208,7 +209,7 @@ export default function OrderTrackingScreen() {
         </TouchableOpacity>
         <View style={styles.headerTitleContainer}>
           <Text style={styles.headerTitle}>Track Order</Text>
-          <Text style={styles.headerSubtitle}>#{orderId.slice(0, 8).toUpperCase()}</Text>
+          <Text style={styles.headerSubtitle}>{orderLabel({ ...order, id: orderId })}</Text>
         </View>
         {/* Empty spacer to keep header title centered */}
         <View style={{ width: 40 }} />
@@ -311,7 +312,7 @@ export default function OrderTrackingScreen() {
               <View style={styles.summaryDetails}>
                 <View style={styles.summaryRow}>
                   <Text style={styles.summaryText}>Request ID</Text>
-                  <Text style={styles.summaryValue}>#{orderId.slice(0, 8).toUpperCase()}</Text>
+                  <Text style={styles.summaryValue}>{orderLabel({ ...order, id: orderId })}</Text>
                 </View>
                 <View style={styles.summaryRow}>
                   <Text style={styles.summaryText}>Category</Text>
@@ -334,7 +335,7 @@ export default function OrderTrackingScreen() {
               <View style={styles.summaryDetails}>
                 <View style={styles.summaryRow}>
                   <Text style={styles.summaryText}>Order ID</Text>
-                  <Text style={styles.summaryValue}>#{orderId.slice(0, 8).toUpperCase()}</Text>
+                  <Text style={styles.summaryValue}>{orderLabel({ ...order, id: orderId })}</Text>
                 </View>
                 <View style={styles.summaryRow}>
                   <Text style={styles.summaryText}>Items Count</Text>

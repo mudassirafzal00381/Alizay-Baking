@@ -11,8 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "crawl": "node tests/e2e/crawl.js",
-    "test:rules": "node tools/firebase/run.js emulators:exec --only auth,firestore --project demo-alizay-baking \"vitest run --config vitest.rules.config.js\"",
-    "db": "node tools/firebase/run.js emulators:exec --only auth,firestore --project demo-alizay-baking \"node tests/local/start.js\"",
+    "test:rules": "node tools/firebase/run.js emulators:exec --only auth,firestore,functions --project demo-alizay-baking \"vitest run --config vitest.rules.config.js\"",
+    "db": "node tools/firebase/run.js emulators:exec --only auth,firestore,functions --project demo-alizay-baking \"node tests/local/start.js\"",
     "tools:install": "npm --prefix tools/firebase ci",
     "firebase": "node tools/firebase/run.js"
   },
