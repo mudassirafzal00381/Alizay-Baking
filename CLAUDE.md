@@ -36,6 +36,7 @@ Work on one stage at a time, only when the owner asks for it.
 - Admin panel: `src/` (React 19, Vite, React Query). Hosted on Vercel.
 - Customer app: `customer-app/` (Expo SDK 58, React Native).
 - Cloud Functions: `functions/`. Database rules: `firestore.rules`.
+- Orders: made only in `functions/orders.js` (`placeOrder`, `requestCustomOrder`). Number, source, history and roll-out: `docs/ORDERS.md`.
 - Roles: Owner and Staff in `users/{uid}.role`. Keep `src/context/access.js` and `firestore.rules` in step.
 - Which database is used: `environments.js` next to each `firebase/config.js`. See `docs/DATABASES.md`.
 
@@ -44,7 +45,7 @@ Work on one stage at a time, only when the owner asks for it.
 ```
 npm run lint
 npm test              # unit tests with an in-memory Firebase
-npm run test:rules    # security rules in the real Firestore emulator (needs Java 25)
+npm run test:rules    # security rules and placeOrder in the real emulators (needs Java 25)
 npm run build
 npm run crawl         # opens every page; heavy, run "admin" and "mobile" separately on a small computer
 ```

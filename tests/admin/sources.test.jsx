@@ -101,7 +101,7 @@ describe('new orders', () => {
       const user = userEvent.setup();
       await openPage('/reviews', { docs: { 'orders/first': order() } });
       expect(screen.queryByText(/New order/)).toBeNull(); // not for orders that were there already
-      await user.click(screen.getByLabelText(/Turn on sound/));
+      await user.click(screen.getByLabelText(/Sound and notifications/));
       tones = 0;
       await act(async () => { seed({ 'orders/fresh': order({ source: 'ios', orderNumber: 'AB-1012', createdAt: new Date() }) }); });
       expect(await screen.findByText(/#AB-1012/)).toBeVisible();

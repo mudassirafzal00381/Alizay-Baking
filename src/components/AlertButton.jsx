@@ -12,9 +12,8 @@ const AlertButton = () => {
       alert('The sound is on. This browser blocks notifications: allow them for this website in the browser settings.');
     }
   };
-  const label = on ? 'Turn off sound and notifications for new orders' : 'Turn on sound and notifications for new orders';
   return (
-    <button type="button" className="notification-btn" aria-label={label} title={label} aria-pressed={on} onClick={toggle}>
+    <button type="button" className="notification-btn" aria-label="Sound and notifications for new orders" title={`Sound and notifications for new orders: ${on ? 'on' : 'off'}`} aria-pressed={on} onClick={toggle}>
       {on ? <Volume2 size={20} color="#15803d" /> : <VolumeX size={20} />}
     </button>
   );

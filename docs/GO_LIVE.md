@@ -6,9 +6,10 @@ Har qadam ke baad ruk kar check karein. **Qadam 1 se pehle aage na barhein**, wa
 2. **Rules sab se pehle.** 26 Dec 2026 ko live rules sab ke liye khule thay (`allow read, write: if true`). `firestore.rules` ka text Firebase Console > Firestore > Rules mein paste kar ke Publish karein. Purani app aur purana admin panel in ke saath chalne chahiye; sirf purani app ka card wala (nakli) payment aur kuch reviews ruk jayenge.
 3. **GitHub par backup.** Branch push karein. GitHub par "Checks" hari (green) hone ka intezar karein.
 4. **Database backup** lagayein: `BACKUP.md`.
-5. **Merge** karein. Vercel naya admin panel khud laga deta hai. Login kar ke check karein.
-6. **Functions deploy.** `firestore.rules` qadam 2 ke baad badli ho to rules bhi dobara deploy karein. Firebase `onOrderStatusChanged` delete karne ko poochhe to haan karein: ab notification doosri function bhejti hai.
-7. **Purani app check karein:** aik order, aik chat message aur aik custom request. Masla ho to Firestore > Rules > history se purane rules aik click mein wapas aa jate hain.
+5. **Merge aur rules saath saath.** Stage 2 ka admin panel aur Stage 2 ke rules aik doosre ke baghair nahi chalte: purana panel naye rules mein order ka status nahi badal sakta. Is liye thore rush wale waqt mein merge karein, Vercel khatam hote hi rules publish karein, page refresh karein, aur aik order ka status badal kar check karein.
+6. **Functions deploy.** Is ke liye Firebase ka **Blaze plan** chahiye (paisay lag sakte hain: `ORDERS.md` dekhein). Is ke baghair "Add Order" aur naya app order nahi bana sakte. Pehli dafa se pehle `functions/` ki jagah (region) check karein: `ORDERS.md`. Firebase `onOrderStatusChanged` delete karne ko poochhe to haan karein: ab notification doosri function bhejti hai.
+7. **Naya app** functions ke BAAD hi customers ko dein.
+8. **Purani app check karein:** aik order, aik chat message aur aik custom request. Masla ho to Firestore > Rules > history se purane rules aik click mein wapas aa jate hain.
 
 Rules deploy karne ka command:
 

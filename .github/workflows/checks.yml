@@ -33,7 +33,7 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # Security rules in the real Firestore emulator
+  # Security rules, and an order from every source, in the real emulators
   rules:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -46,6 +46,7 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             customer-app/package-lock.json
+            functions/package-lock.json
             tools/firebase/package-lock.json
       - uses: actions/setup-java@v6
         with:
@@ -53,6 +54,7 @@ jobs:
           java-version: 25
       - run: npm ci
       - run: npm --prefix customer-app ci
+      - run: npm --prefix functions ci
       - run: npm run tools:install
       - run: npm run test:rules
 
