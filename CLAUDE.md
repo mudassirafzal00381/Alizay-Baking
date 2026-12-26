@@ -35,6 +35,7 @@ Work on one stage at a time, only when the owner asks for it.
 
 - Admin panel: `src/` (React 19, Vite, React Query). Hosted on Vercel.
 - Customer app: `customer-app/` (Expo SDK 58, React Native).
+- Customer website: `website/` (Next.js, server-rendered). Prices, stock and database settings are imported from `customer-app/src`; menu data in `website/src/lib/shop.js`. `npm --prefix website run dev` opens it on port 3200.
 - Cloud Functions: `functions/`. Database rules: `firestore.rules`.
 - Orders: made only in `functions/orders.js` (`placeOrder`, `requestCustomOrder`). Number, source, history and roll-out: `docs/ORDERS.md`.
 - Roles: Owner and Staff in `users/{uid}.role`. Keep `src/context/access.js` and `firestore.rules` in step.

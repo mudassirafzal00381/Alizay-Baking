@@ -26,12 +26,17 @@ jobs:
             package-lock.json
             customer-app/package-lock.json
             functions/package-lock.json
+            website/package-lock.json
       - run: npm ci
       - run: npm --prefix customer-app ci
       - run: npm --prefix functions ci
+      - run: npm --prefix website ci
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - run: npm --prefix website run build
+        env:
+          DATABASE: local
 
   # Security rules, and an order from every source, in the real emulators
   rules:

@@ -1,0 +1,54 @@
+.page { font-family: var(--text), system-ui, sans-serif; padding-bottom: 76px; }
+.page h1, .page h2, .page h3, .brand { font-family: var(--title), system-ui, sans-serif; line-height: 1.12; }
+.page h2 { font-size: 28px; font-weight: 700; }
+.top { background: var(--peach); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px max(4vw, 16px); }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 23px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.brand img { border-radius: 12px; }
+.track { min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; white-space: nowrap; }
+.hero { background: var(--peach); display: grid; grid-template-columns: 1fr minmax(0, 460px); gap: 32px; align-items: end; padding: 12px max(4vw, 16px) 0; }
+.hero > div { display: grid; gap: 18px; align-self: center; padding: 20px 0 36px; }
+.hero h1 { font-size: clamp(36px, 5.4vw, 68px); font-weight: 800; max-width: 11ch; }
+.hero img { width: 100%; height: 360px; object-fit: cover; object-position: 50% 40%; border-radius: 24px 24px 0 0; }
+.search { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; max-width: 520px; }
+.search label { grid-column: 1 / -1; font-weight: 600; }
+.search input { min-height: 54px; padding: 0 16px; border: 2px solid var(--ink); border-radius: 12px; font: inherit; background: #fff; }
+.search button { min-height: 54px; padding: 0 22px; border: 0; border-radius: 12px; background: var(--ink); color: #fff; font-weight: 600; }
+.kinds { display: flex; gap: 10px; overflow-x: auto; padding: 16px max(4vw, 16px); background: var(--sky-pale); }
+.kinds li { flex: none; }
+.kinds a { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 4px 18px 4px 8px; background: #fff; border-radius: 12px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.kinds img { width: 48px; height: 48px; object-fit: contain; }
+.work { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 48px; padding: 36px max(4vw, 16px) 56px; }
+.list li { display: grid; grid-template-columns: 128px 1fr auto; gap: 18px; align-items: center; padding: 16px 0; border-bottom: 1px solid #ece6e4; }
+.list img { width: 128px; height: 128px; object-fit: cover; border-radius: 14px; }
+.list h3 { font-size: 20px; }
+.list p { color: var(--soft); }
+.list .price { margin-top: 4px; }
+.price b { color: var(--ink); font-size: 18px; }
+.list button { min-height: 48px; min-width: 96px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--rose-deep); color: #fff; font-weight: 600; }
+.list button:disabled { background: #ece6e4; color: var(--soft); cursor: default; }
+.work aside { display: grid; gap: 28px; align-content: start; }
+.custom { background: var(--sky-deep); color: #fff; border-radius: 20px; padding: 24px; display: grid; gap: 12px; }
+.custom li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; }
+.custom b { white-space: nowrap; }
+.custom a { display: grid; place-items: center; min-height: 52px; border-radius: 12px; background: var(--peach); color: var(--ink); font-weight: 600; text-decoration: none; }
+.steps ul { display: grid; gap: 10px; margin-top: 10px; }
+.foot { background: var(--cream); padding: 32px max(4vw, 16px); }
+.bar { position: fixed; inset: auto 0 0; display: flex; justify-content: flex-end; gap: 10px; padding: 10px max(4vw, 16px); background: #fff; box-shadow: 0 -2px 14px #0002; }
+.bar a, .bar button { display: grid; place-items: center; min-height: 52px; padding: 0 24px; border-radius: 12px; font-weight: 600; text-decoration: none; }
+.bar a { border: 2px solid var(--ink); }
+.bar button { border: 0; background: var(--rose-deep); color: #fff; }
+@media (min-width: 801px) {
+  .page { padding-bottom: 0; }
+  .bar { inset: auto 24px 20px auto; border-radius: 16px; padding: 10px; }
+}
+@media (max-width: 800px) {
+  .hero { grid-template-columns: 1fr; gap: 0; }
+  .hero > div { padding: 12px 0 20px; gap: 14px; }
+  .hero img { height: 190px; }
+  .work { grid-template-columns: 1fr; gap: 36px; padding-top: 24px; }
+  .list li { grid-template-columns: 92px 1fr auto; gap: 12px; }
+  .list img { width: 92px; height: 92px; }
+  .list h3 { font-size: 18px; }
+  .list button { min-width: 64px; padding: 0 12px; }
+  .bar button { flex: 1; }
+}
