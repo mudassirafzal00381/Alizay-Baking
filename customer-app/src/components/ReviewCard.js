@@ -1,33 +1,39 @@
+// displays a customer review card 
+// with the customer's initials, name, date, and review comment
+
 import React from 'react';
 import { StyleSheet, View, Text } from 'react-native';
 import { COLORS } from '../constants/colors';
+import { formatTimeAgo } from '../utils/date';
 
+// Review card component
 const ReviewCard = ({ review }) => {
   return (
     <View style={styles.cardContainer}>
       <View style={styles.card}>
-        
-        {/* Header: Avatar, Name */}
+
+        {/* Top row: initials circle, customer name, and date */}
         <View style={styles.header}>
           <View style={styles.avatar}>
             <Text style={styles.initials}>{review.userInitials || 'U'}</Text>
           </View>
           <View style={styles.nameContainer}>
             <Text style={styles.userName} numberOfLines={1}>{review.userName || 'Anonymous'}</Text>
-            <Text style={styles.dateText}>{review.date || 'Recent'}</Text>
+            <Text style={styles.dateText}>{formatTimeAgo(review.createdAt) || 'Recent'}</Text>
           </View>
         </View>
 
-        {/* Comment */}
+        {/* Customer review message */}
         <Text style={styles.comment} numberOfLines={4}>
           {review.comment}
         </Text>
-        
+
       </View>
     </View>
   );
 };
 
+// Review card styles
 const styles = StyleSheet.create({
   cardContainer: {
     width: 310,
@@ -93,4 +99,5 @@ const styles = StyleSheet.create({
   },
 });
 
+// Export review card
 export default ReviewCard;

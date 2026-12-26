@@ -1,3 +1,5 @@
+// Recent :latest  6  products
+
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,11 +15,13 @@ import EmptyState from '../../../components/EmptyState';
 import SkeletonLoader from '../../../components/SkeletonLoader';
 
 export default function RecentlyViewedScreen() {
+
   const navigation = useNavigation();
   const { recentlyViewed } = useRecentlyViewed();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // Fetch all products on load
   useEffect(() => {
     const fetchAllProducts = async () => {
       try {
@@ -40,21 +44,27 @@ export default function RecentlyViewedScreen() {
     .filter(p => p !== undefined)
     .slice(0, 6);
 
+  // Open product details when tapped
   const handleProductPress = (product) => {
-    if (product.category === 'Custom Cakes') {
+    if (product.category?.toLowerCase() === 'custom cakes') {
       navigation.navigate('CustomCakeBuilder');
     } else {
       navigation.navigate('ProductDetail', { product });
     }
   };
 
+  // Open product screen for cart
   const handleAddToCart = (product) => {
-    if (product.category === 'Custom Cakes') {
+    if (product.category?.toLowerCase() === 'custom cakes') {
       navigation.navigate('CustomCakeBuilder');
     } else {
       navigation.navigate('ProductDetail', { product });
     }
   };
+
+  // UI
+  // TEXT
+  // back
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -66,6 +76,7 @@ export default function RecentlyViewedScreen() {
         <View style={{ width: 40 }} />
       </View>
 
+      {/* Show skeleton loader or recent items */}
       {loading ? (
         <View style={styles.loaderContainer}>
           <View style={styles.skeletonRow}>
@@ -88,8 +99,10 @@ export default function RecentlyViewedScreen() {
               onAddToCart={() => handleAddToCart(item)}
             />
           )}
+          // 2 col
           numColumns={2}
           contentContainerStyle={styles.listContent}
+          // no data message
           ListEmptyComponent={
             <EmptyState
               icon="time-outline"
@@ -105,6 +118,7 @@ export default function RecentlyViewedScreen() {
   );
 }
 
+// css
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.white },
   header: {

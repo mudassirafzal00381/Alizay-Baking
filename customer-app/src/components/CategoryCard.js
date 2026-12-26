@@ -1,13 +1,20 @@
-// src/components/CategoryCard.js
-// Square category tile with emoji icon and label
+// creates a Category Card in the Alizay Baking app. 
+// displays bakery categories such as cakes, brownies and cookies
+//  in small cards with their images or emojis and category names. 
+// It automatically loads the correct local image or an online image,
+//  adjusts the card width for a 3-column layout
+//  allows customers to click a category to open it.title
 
+// Imports
 import { StyleSheet, Text, TouchableOpacity, Dimensions, Image, View } from 'react-native';
 import { COLORS } from '../constants/colors';
 import { SHADOWS } from '../constants/theme';
 
+// Calculate 3-column card width
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_WIDTH = (SCREEN_WIDTH / 3) - 16;
 
+// Built-in local category photos
 const localImages = {
   'pink_wedding_cake': require('../../assets/categories/pink_wedding_cake.png'),
   'tasty_brownie': require('../../assets/categories/tasty_brownie.png'),
@@ -20,6 +27,7 @@ const localImages = {
   'custom_cake': require('../../assets/categories/custom_cake.png'),
 };
 
+// Match image name to local file or web URL
 const getLocalImage = (imageStr) => {
   if (typeof imageStr !== 'string') return imageStr;
   for (const key of Object.keys(localImages)) {
@@ -28,6 +36,7 @@ const getLocalImage = (imageStr) => {
   return { uri: imageStr };
 };
 
+// Category card component
 const CategoryCard = ({ category, onPress }) => {
   return (
     <TouchableOpacity
@@ -35,19 +44,22 @@ const CategoryCard = ({ category, onPress }) => {
       onPress={onPress}
       activeOpacity={0.8}
     >
+      {/* Category photo or emoji fallback */}
       {category.image ? (
-        <Image 
-          source={getLocalImage(category.image)} 
-          style={styles.image} 
+        <Image
+          source={getLocalImage(category.image)}
+          style={styles.image}
         />
       ) : (
         <Text style={styles.emoji}>{category.emoji || '🎂'}</Text>
       )}
+      {/* Category title */}
       <Text style={styles.name}>{category.name}</Text>
     </TouchableOpacity>
   );
 };
 
+// Card styles
 const styles = StyleSheet.create({
   card: {
     width: CARD_WIDTH,
@@ -77,4 +89,5 @@ const styles = StyleSheet.create({
   },
 });
 
+// Export category card
 export default CategoryCard;

@@ -12,12 +12,19 @@ import {
   Zap,
   Archive,
   Bell,
-  Wrench
+  Wrench,
+  LogOut
 } from 'lucide-react';
+import { signOut } from 'firebase/auth';
+import { auth } from '../firebase/config';
+import { OWNER_PATHS, useAccess } from '../context/access';
 import logo from '../assets/logo.png';
 import './Sidebar.css';
 
-const Sidebar = () => {
+const Sidebar = ({ open = false, onNavigate }) => {
+  const { user, profile, isOwner } = useAccess();
+  const name = profile?.name || user?.email || 'Admin';
+
   const menuItems = [
     { name: 'Dashboard', icon: <LayoutDashboard size={20} />, path: '/' },
     { name: 'Products', icon: <CakeSlice size={20} />, path: '/products' },
@@ -32,10 +39,10 @@ const Sidebar = () => {
     { name: 'Notifications', icon: <Bell size={20} />, path: '/notifications' },
     { name: 'Builder Options', icon: <Wrench size={20} />, path: '/builder-options' },
     { name: 'Settings', icon: <Settings size={20} />, path: '/settings' },
-  ];
+  ].filter(item => isOwner || !OWNER_PATHS.includes(item.path));
 
   return (
-    <aside className="sidebar glass-panel">
+    <aside className={`sidebar glass-panel ${open ? 'open' : ''}`}>
       <div className="sidebar-header">
         <div className="logo-container">
           <img src={logo} alt="Alizay Baking Logo" className="logo-image" style={{ width: '40px', height: '40px', objectFit: 'cover', borderRadius: '50%', overflow: 'hidden', marginRight: '10px' }} />
@@ -48,7 +55,8 @@ const Sidebar = () => {
           {menuItems.map((item) => (
             <li key={item.name} className="nav-item">
               <NavLink 
-                to={item.path} 
+                to={item.path}
+                onClick={onNavigate}
                 className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
               >
                 {item.icon}
@@ -61,11 +69,14 @@ const Sidebar = () => {
       
       <div className="sidebar-footer">
         <div className="admin-info">
-          <div className="admin-avatar">A</div>
+          <div className="admin-avatar">{name.charAt(0).toUpperCase()}</div>
           <div className="admin-details">
-            <span className="admin-name">Admin User</span>
-            <span className="admin-role">Super Admin</span>
+            <span className="admin-name">{name}</span>
+            <span className="admin-role">{isOwner ? 'Owner' : 'Staff'}</span>
           </div>
+          <button className="sidebar-logout" title="Sign out" aria-label="Sign out" onClick={() => signOut(auth)}>
+            <LogOut size={18} />
+          </button>
         </div>
       </div>
     </aside>

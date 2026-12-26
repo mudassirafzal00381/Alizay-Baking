@@ -1,6 +1,11 @@
-// src/screens/products/ProductDetailScreen.js
+// taps  cake or product card 
+// back , share , feature
+//  big photo , DETAILS , quantity , total 
+// you might also like 
+// CHAT ,Add to Cart, and Buy Now buttons)
+
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, Text, ScrollView, TouchableOpacity, TextInput, Alert, Dimensions, Share, Image, ActivityIndicator } from 'react-native';
+import { StyleSheet, View, Text, ScrollView, TouchableOpacity, TextInput, Dimensions, Share, Image, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,51 +20,18 @@ import { db } from '../../firebase/config';
 import ReviewCard from '../../components/ReviewCard';
 import ProductCard from '../../components/ProductCard';
 import { getAllProducts } from '../../firebase/productService';
-import Toast from 'react-native-toast-message';
 import { useFavorites } from '../../context/FavoritesContext';
+import { isCake, toNumber, getDiscount } from '../../utils/pricing';
+import { isInStock } from '../../utils/stock';
+import { prepareImage } from '../../utils/image';
+import { showAlert } from '../../utils/dialog';
+import EmptyState from '../../components/EmptyState';
+
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-const isCake = (category) => {
-  return (
-    category &&
-    category.toLowerCase().includes('cake') &&
-    !category.toLowerCase().includes('cupcake') &&
-    !category.toLowerCase().includes('cup')
-  );
-};
-
-const getMultiplier = (size) => {
-  if (!size) return 1;
-  const parsed = parseFloat(size.replace(/[^0-9.]/g, ''));
-  return isNaN(parsed) ? 1 : parsed;
-};
-
-const uriToBase64 = async (uri) => {
-  try {
-    const response = await fetch(uri);
-    const blob = await response.blob();
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        resolve(reader.result);
-      };
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
-  } catch (error) {
-    console.error('Error converting URI to base64:', error);
-    throw error;
-  }
-};
-
-
-const THEME_COLORS = [
-  { name: 'Pink', hex: '#F9A8D4' }, { name: 'Sky Blue', hex: '#87CEEB' }, { name: 'White', hex: '#FFFFFF' },
-  { name: 'Gold', hex: '#FBBF24' }, { name: 'Red', hex: '#EF4444' }, { name: 'Purple', hex: '#A78BFA' }
-];
-
 export default function ProductDetailScreen() {
+  // w Get navigation tools, passed product/edit data, cart actions, recent history, and favorites
   const route = useRoute();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
@@ -68,6 +40,7 @@ export default function ProductDetailScreen() {
   const { addToRecentlyViewed } = useRecentlyViewed();
   const { isFavorited, toggleFavorite } = useFavorites();
 
+  // w tates for product details, loading, cake weight/message/notes/photo, description toggle, and quantity
   const [product, setProduct] = useState(initialProduct);
   const [loadingProduct, setLoadingProduct] = useState(!initialProduct);
   const [enteredWeight, setEnteredWeight] = useState('1');
@@ -76,13 +49,17 @@ export default function ProductDetailScreen() {
   const [designImage, setDesignImage] = useState(null);
   const [showFullDesc, setShowFullDesc] = useState(false);
   const [quantity, setQuantity] = useState(1);
-  
+
+  //w  States for approved customer reviews and related items in the same category
   const [productReviews, setProductReviews] = useState([]);
   const [relatedProducts, setRelatedProducts] = useState([]);
 
+  //  o Fetches product details from Firebase when editing a cart item.
   useEffect(() => {
     const fetchProduct = async () => {
-      if (!product && editCartItem?.productId) {
+      if (!product && !editCartItem?.productId) {
+        setLoadingProduct(false);
+      } else if (!product) {
         try {
           const docRef = doc(db, 'products', editCartItem.productId);
           const docSnap = await getDoc(docRef);
@@ -99,12 +76,14 @@ export default function ProductDetailScreen() {
     fetchProduct();
   }, [editCartItem]);
 
+  // o Loads the existing cart item's details into the fields
+  //  so the customer can edit them.
   useEffect(() => {
     if (editCartItem) {
       const isItemCake = editCartItem.isCake;
       if (isItemCake) {
         const rawWeight = editCartItem.customization?.size || '1';
-        setEnteredWeight(rawWeight.replace('lb', ''));
+        setEnteredWeight(String(rawWeight).replace(/[^0-9.]/g, ''));
         setCakeMessage(editCartItem.customization?.message || '');
         setSpecialInstructions(editCartItem.customization?.specialInstructions || '');
         setDesignImage(editCartItem.customization?.designImageUrl || null);
@@ -114,6 +93,8 @@ export default function ProductDetailScreen() {
     }
   }, [editCartItem]);
 
+  // When product loads: save it to Recently Viewed and 
+  // load its reviews and related items
   useEffect(() => {
     if (product) {
       addToRecentlyViewed(product);
@@ -122,6 +103,7 @@ export default function ProductDetailScreen() {
     }
   }, [product?.id]);
 
+  // w Gets approved product reviews from Firebase and shows up to 3 reviews.
   const fetchReviews = async () => {
     if (!product) return;
     try {
@@ -132,6 +114,7 @@ export default function ProductDetailScreen() {
     } catch (e) { console.error('Failed to load reviews', e); }
   };
 
+  // w Load up to 5 other products from the same category for "You Might Also Like"
   const fetchRelatedProducts = async () => {
     if (!product) return;
     try {
@@ -141,7 +124,8 @@ export default function ProductDetailScreen() {
     } catch (e) { console.error(e); }
   };
 
-  if (loadingProduct || !product) {
+  // w  Show loading spinner while product data is being fetched
+  if (loadingProduct) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.white }}>
         <ActivityIndicator size="large" color={COLORS.primary} />
@@ -149,64 +133,80 @@ export default function ProductDetailScreen() {
     );
   }
 
-  const isAvailable = product.stock > 0;
+  // The product was removed from the menu (or could not be loaded)
+  if (!product) {
+    return (
+      <View style={{ flex: 1, backgroundColor: COLORS.white }}>
+        <EmptyState
+          title="Product not available"
+          subtitle="This product is no longer on our menu, or could not be loaded."
+          buttonLabel="Go Back"
+          onButtonPress={() => navigation.goBack()}
+        />
+      </View>
+    );
+  }
+
+  //  j Calculate stock status, cake weight multiplier,
+  //  discount amount, and final total price
+  // A product without a price is "on request": it has to be agreed in chat first
+  const basePrice = toNumber(product.price);
+  const isAvailable = isInStock(product) && basePrice > 0;
+  const discount = getDiscount(product.discount);
   const isItemCake = isCake(product.category);
   const multiplier = isItemCake ? (parseFloat(enteredWeight) || 0) : 1;
-  const basePrice = product.price;
   const subtotal = basePrice * multiplier;
-  const discountAmount = product.discount > 0 ? Math.round(subtotal * product.discount / 100) : 0;
-  const unitTotalPrice = subtotal - discountAmount;
-  const totalPrice = unitTotalPrice * (isItemCake ? 1 : quantity);
+  const lineQuantity = isItemCake ? 1 : quantity;
+  const totalPrice = Math.round(subtotal * lineQuantity * (1 - discount / 100));
+  const discountAmount = subtotal * lineQuantity - totalPrice;
 
+  // Format a price in PKR (or "Price on Request" if price is 0)
   const formatPrice = (amount) => amount === 0 ? 'Price on Request' : `PKR ${amount.toLocaleString()}`;
 
+  // Open phone gallery to pick an optional cake design reference photo
   const pickDesignImage = async () => {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, quality: 0.4 });
       if (!result.canceled) {
-        const localUri = result.assets[0].uri;
-        const base64 = await uriToBase64(localUri);
-        setDesignImage(base64);
+        setDesignImage(await prepareImage(result.assets[0].uri));
       }
-    } catch (error) { Alert.alert('Error', 'Could not open image picker or process image'); }
+    } catch (error) { showAlert('Photo not added', error.message); }
   };
 
+  // w  Validate cake weight, build customization details,
+  //  and update cart, add to cart, or open Checkout
   const handlePreAdd = (action) => {
     const isItemCake = isCake(product.category);
+    // Make sure customer entered a valid positive cake weight
     if (isItemCake) {
       const weightVal = parseFloat(enteredWeight);
-      if (!enteredWeight || isNaN(weightVal) || weightVal <= 0) {
-        Alert.alert('Required', 'Please enter a valid cake weight in pounds.');
+      if (isNaN(weightVal) || weightVal < 0.5 || weightVal > 100) {
+        showAlert('Weight required', 'Please enter a cake weight between 0.5 and 100 pounds.');
         return;
       }
     }
     const qty = isItemCake ? 1 : quantity;
-    const customization = { 
-      size: isItemCake ? `${enteredWeight}lb` : '1pc', 
-      message: isItemCake ? cakeMessage : '', 
-      specialInstructions: isItemCake ? specialInstructions : '', 
-      designImageUrl: isItemCake ? designImage : null 
+    // w Collect selected weight, cake message, special notes
+    // , and design photo
+    const customization = {
+      size: isItemCake ? `${parseFloat(enteredWeight)}lb` : '1pc',
+      message: isItemCake ? cakeMessage : '',
+      specialInstructions: isItemCake ? specialInstructions : '',
+      designImageUrl: isItemCake ? designImage : null
     };
 
+    // w Adds or updates a product in the cart and
+    //  opens checkout or shows a success message.
     if (action === 'update') {
       updateCartItem(editCartItem.cartItemId, customization, qty);
       navigation.goBack();
     } else {
       addToCart(product, customization, qty);
-      if (action === 'buy') {
-        navigation.navigate('CheckoutScreen');
-      } else {
-        Toast.show({
-          type: 'success',
-          text1: 'Added to Cart!',
-          text2: `${product.name} is waiting for you.`,
-          position: 'top',
-          topOffset: 60
-        });
-      }
+      if (action === 'buy') navigation.navigate('CheckoutScreen');
     }
   };
 
+  // w  Allows the customer to share product details and price with others.
   const handleShare = async () => {
     try {
       await Share.share({
@@ -215,6 +215,7 @@ export default function ProductDetailScreen() {
     } catch (error) { console.error('Share error', error); }
   };
 
+  // u Build 5 star icons (full, half, or empty) based on product rating
   const renderStars = (rating) => {
     const stars = [];
     for (let i = 1; i <= 5; i++) {
@@ -223,15 +224,19 @@ export default function ProductDetailScreen() {
     return stars;
   };
 
+  // u Main Product Detail screen layout
   return (
     <View style={styles.container}>
+      {/* Scrollable product details page */}
       <ScrollView showsVerticalScrollIndicator={false}>
+        {/* Top big product photo with Back, Share, Favorite heart, and Discount badge */}
         <View style={styles.imageSection}>
+          {/* Product photo (online URL or built-in local image) or placeholder icon */}
           {product.image ? (
-            <Image 
+            <Image
               source={
-                product.image.startsWith('http') 
-                  ? { uri: product.image } 
+                product.image.startsWith('http')
+                  ? { uri: product.image }
                   : product.image.includes('chocolate_truffle')
                     ? require('../../../assets/products/chocolate_truffle.png')
                     : product.image.includes('rose_velvet_cupcake')
@@ -241,61 +246,70 @@ export default function ProductDetailScreen() {
                         : product.image.includes('royal_wedding_cake')
                           ? require('../../../assets/products/royal_wedding_cake.png')
                           : { uri: product.image }
-              } 
+              }
               style={styles.image}
               resizeMode="cover"
             />
           ) : (
             <Ionicons name="gift-outline" size={80} color={COLORS.gray} />
           )}
+          {/*  u Floating Back button in top-left corner */}
           <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
             <Ionicons name="arrow-back" size={22} color={COLORS.black} />
           </TouchableOpacity>
+          {/*u  Floating Share and Favorite (heart) buttons in top-right corner */}
           <View style={styles.topRightBtns}>
             <TouchableOpacity style={styles.glassCircle} onPress={handleShare}>
               <Ionicons name="share-outline" size={20} color={COLORS.black} />
             </TouchableOpacity>
             <TouchableOpacity style={styles.glassCircle} onPress={() => toggleFavorite(product.id)}>
-              <Ionicons 
-                name={isFavorited(product.id) ? "heart" : "heart-outline"} 
-                size={20} 
-                color={COLORS.error} 
+              <Ionicons
+                name={isFavorited(product.id) ? "heart" : "heart-outline"}
+                size={20}
+                color={COLORS.error}
               />
             </TouchableOpacity>
           </View>
-          {product.discount > 0 && (
+          {/* o Red discount percentage tag in bottom-right corner of photo */}
+          {discount > 0 && (
             <View style={styles.discountTag}>
-              <Text style={styles.discountTagText}>{product.discount}% OFF</Text>
+              <Text style={styles.discountTagText}>{discount}% OFF</Text>
             </View>
           )}
         </View>
 
+        {/* u Main product info card:
+         name, per-pound price, stars, total price, stock status, and description */}
         <GlassCard style={styles.infoCard}>
           <Text style={styles.productName}>{product.name}</Text>
           {isCake(product.category) && (
             <Text style={{ fontSize: 15, color: COLORS.primary, fontWeight: '700', marginBottom: 8 }}>
-              PKR {product.price?.toLocaleString()} / lb
+              {formatPrice(basePrice)}{basePrice > 0 ? ' / lb' : ''}
             </Text>
           )}
+          {/* Star rating and total review count */}
           <View style={styles.ratingRow}>
-            <View style={styles.starsRow}>{renderStars(product.rating)}</View>
-            <Text style={styles.ratingText}>{product.rating} ({product.reviewCount} reviews)</Text>
+            <View style={styles.starsRow}>{renderStars(toNumber(product.rating))}</View>
+            <Text style={styles.ratingText}>{product.reviewCount > 0 ? `${product.rating || 0} (${product.reviewCount} reviews)` : product.rating || 'No reviews yet'}</Text>
           </View>
+          {/* Original price (crossed out if discounted), current price, and discount badge */}
           <View style={styles.priceRow}>
-            {product.discount > 0 && <Text style={styles.originalPrice}>{formatPrice(subtotal)}</Text>}
+            {discount > 0 && <Text style={styles.originalPrice}>{formatPrice(subtotal * (isItemCake ? 1 : quantity))}</Text>}
             <Text style={styles.currentPrice}>{formatPrice(totalPrice)}</Text>
-            {product.discount > 0 && (
+            {discount > 0 && (
               <View style={styles.discountBadge}>
-                <Text style={styles.discountBadgeText}>{product.discount}% OFF</Text>
+                <Text style={styles.discountBadgeText}>{discount}% OFF</Text>
               </View>
             )}
           </View>
+          {/* Green In Stock or red Out of Stock status row */}
           <View style={styles.availRow}>
             <Ionicons name={isAvailable ? 'checkmark-circle' : 'close-circle'} size={16} color={isAvailable ? COLORS.success : COLORS.error} />
             <Text style={[styles.availText, { color: isAvailable ? COLORS.success : COLORS.error }]}>
-              {isAvailable ? 'In Stock' : 'Out of Stock'}
+              {isAvailable ? 'In Stock' : isInStock(product) ? 'Price on request - please chat with us' : 'Out of Stock'}
             </Text>
           </View>
+          {/* Expandable product description with Read more / Show less toggle */}
           {product.description && product.description.trim() !== '' && (
             <>
               <Text style={styles.description} numberOfLines={showFullDesc ? undefined : 3}>{product.description}</Text>
@@ -306,17 +320,19 @@ export default function ProductDetailScreen() {
           )}
         </GlassCard>
 
+        {/* u customize your cake  */}
         {isAvailable && isCake(product.category) && !product.name?.toLowerCase().includes('graduation') && (
           <GlassCard style={styles.customCard}>
             <Text style={styles.sectionTitle}>Customize Your Cake</Text>
 
+            {/* u Required cake weight input (numbers and decimals only) */}
             <Text style={styles.label}>Select Weight (pounds) *</Text>
-            <TextInput 
-              style={styles.weightInput} 
-              keyboardType="decimal-pad" 
-              placeholder="e.g. 1.5, 2, 3.5" 
-              placeholderTextColor={COLORS.gray} 
-              value={enteredWeight} 
+            <TextInput
+              style={styles.weightInput}
+              keyboardType="decimal-pad"
+              placeholder="e.g. 1.5, 2, 3.5"
+              placeholderTextColor={COLORS.gray}
+              value={enteredWeight}
               onChangeText={text => {
                 let cleaned = text.replace(/[^0-9.]/g, '');
                 const parts = cleaned.split('.');
@@ -324,18 +340,21 @@ export default function ProductDetailScreen() {
                   cleaned = parts[0] + '.' + parts.slice(1).join('');
                 }
                 setEnteredWeight(cleaned);
-              }} 
+              }}
             />
 
+            {/* u Optional cake message input (max 50 characters) */}
             <Text style={styles.label}>Message on Cake (optional)</Text>
             <View style={styles.messageInputWrapper}>
               <TextInput style={styles.messageInput} placeholder="e.g. Happy Birthday Sarah!" placeholderTextColor={COLORS.gray} value={cakeMessage} onChangeText={text => setCakeMessage(text.slice(0, 50))} maxLength={50} />
               <Text style={styles.charCount}>{cakeMessage.length}/50</Text>
             </View>
 
+            {/* u Optional special notes for the baker */}
             <Text style={styles.label}>Special Instructions (optional)</Text>
             <TextInput style={styles.textArea} placeholder="Any special requests for our baker..." placeholderTextColor={COLORS.gray} multiline numberOfLines={3} textAlignVertical="top" value={specialInstructions} onChangeText={setSpecialInstructions} />
 
+            {/* u Optional cake design reference photo uploader */}
             <Text style={styles.label}>Upload Design Reference</Text>
             {designImage ? (
               <View style={styles.uploadedImageBox}>
@@ -354,19 +373,20 @@ export default function ProductDetailScreen() {
           </GlassCard>
         )}
 
+        {/* u Quantity plus/minus picker (shown for non-cake items like cupcakes, cookies, donuts) */}
         {isAvailable && !isCake(product.category) && (
           <GlassCard style={styles.quantityCard}>
             <Text style={styles.sectionTitle}>Select Quantity</Text>
             <View style={styles.quantityStepperRow}>
-              <TouchableOpacity 
-                style={styles.stepperBtn} 
+              <TouchableOpacity
+                style={styles.stepperBtn}
                 onPress={() => setQuantity(prev => Math.max(1, prev - 1))}
               >
                 <Ionicons name="remove" size={20} color={COLORS.primary} />
               </TouchableOpacity>
               <Text style={styles.quantityText}>{quantity}</Text>
-              <TouchableOpacity 
-                style={styles.stepperBtn} 
+              <TouchableOpacity
+                style={styles.stepperBtn}
                 onPress={() => setQuantity(prev => prev + 1)}
               >
                 <Ionicons name="add" size={20} color={COLORS.primary} />
@@ -375,6 +395,7 @@ export default function ProductDetailScreen() {
           </GlassCard>
         )}
 
+        {/* u Price breakdown card showing base price, weight, quantity, subtotal, discount, and final total */}
         <GlassCard style={styles.summaryCard}>
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>
@@ -400,8 +421,8 @@ export default function ProductDetailScreen() {
           </View>
           {discountAmount > 0 && (
             <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Discount ({product.discount}%)</Text>
-              <Text style={[styles.summaryValue, { color: COLORS.error }]}>-{formatPrice(discountAmount * (isCake(product.category) ? 1 : quantity))}</Text>
+              <Text style={styles.summaryLabel}>Discount ({discount}%)</Text>
+              <Text style={[styles.summaryValue, { color: COLORS.error }]}>-{formatPrice(discountAmount)}</Text>
             </View>
           )}
           <View style={styles.divider} />
@@ -411,16 +432,18 @@ export default function ProductDetailScreen() {
           </View>
         </GlassCard>
 
+        {/* u Customer Reviews section
+         (shown only if this product has approved reviews) */}
         {productReviews.length > 0 && (
           <View style={styles.sectionSpacing}>
             <Text style={[styles.sectionTitle, { marginLeft: 16 }]}>Customer Reviews</Text>
             {productReviews.map(review => (
               <View key={review.id} style={{ marginHorizontal: 16 }}><ReviewCard review={review} /></View>
             ))}
-            <TouchableOpacity><Text style={styles.seeAllReviews}>See all reviews</Text></TouchableOpacity>
           </View>
         )}
 
+        {/*u  "You Might Also Like" horizontal slider of similar products */}
         {relatedProducts.length > 0 && (
           <View style={styles.sectionSpacing}>
             <Text style={[styles.sectionTitle, { marginLeft: 16 }]}>You Might Also Like</Text>
@@ -435,10 +458,13 @@ export default function ProductDetailScreen() {
         <View style={{ height: 100 }} />
       </ScrollView>
 
+      {/* u chat ad buy  */}
       <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+        {/* Open live Chat screen asking about this specific product */}
         <TouchableOpacity style={styles.chatIconBtn} onPress={() => navigation.navigate('MessageScreen', { productInfo: { id: product.id, name: product.name, price: totalPrice } })}>
           <Ionicons name="chatbubble-ellipses-outline" size={24} color={COLORS.primary} />
         </TouchableOpacity>
+        {/* Show UPDATE CART when editing an item, or ADD and BUY NOW for a new order */}
         {editCartItem ? (
           <TouchableOpacity style={[styles.buyBtn, !isAvailable && { backgroundColor: COLORS.gray }]} onPress={() => handlePreAdd('update')} disabled={!isAvailable}>
             <Ionicons name="refresh" size={20} color={COLORS.white} style={{ marginRight: 8 }} />
@@ -461,7 +487,9 @@ export default function ProductDetailScreen() {
   );
 }
 
+// Product Detail screen styles
 const styles = StyleSheet.create({
+  // Screen layout, top product photo, and floating corner button styles
   container: { flex: 1, backgroundColor: COLORS.white },
   imageSection: { height: 280, backgroundColor: '#E8F4FD', alignItems: 'center', justifyContent: 'center', position: 'relative' },
   image: { width: '100%', height: '100%' },
@@ -470,6 +498,7 @@ const styles = StyleSheet.create({
   glassCircle: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.cardBg, alignItems: 'center', justifyContent: 'center', marginBottom: 8, ...SHADOWS.light },
   discountTag: { position: 'absolute', bottom: 16, right: 16, backgroundColor: COLORS.error, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
   discountTagText: { color: COLORS.white, fontWeight: 'bold', fontSize: 14 },
+  // Product title, rating, price, stock status, and description styles
   infoCard: { margin: 16, padding: 20 },
   productName: { fontSize: 22, fontWeight: 'bold', color: COLORS.black, marginBottom: 8 },
   ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
@@ -484,6 +513,7 @@ const styles = StyleSheet.create({
   availText: { fontSize: 13, fontWeight: '600' },
   description: { fontSize: 14, color: COLORS.gray, lineHeight: 21 },
   readMore: { color: COLORS.primary, fontWeight: '600', fontSize: 13, marginTop: 4 },
+  // Cake customization form inputs and photo upload box styles
   customCard: { marginHorizontal: 16, marginBottom: 16, padding: 20 },
   sectionTitle: { fontSize: 18, fontWeight: 'bold', color: COLORS.black, marginBottom: 16 },
   label: { fontSize: 14, fontWeight: '700', color: COLORS.black, marginBottom: 8, marginTop: 14 },
@@ -497,6 +527,7 @@ const styles = StyleSheet.create({
   uploadedImageBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: COLORS.lightGray, borderRadius: 12, padding: 14 },
   uploadedPreview: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   uploadedText: { color: COLORS.success, fontWeight: '600' },
+  // Price breakdown summary card and reviews spacing styles
   summaryCard: { marginHorizontal: 16, marginBottom: 16, padding: 20 },
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 },
   summaryLabel: { fontSize: 14, color: COLORS.gray },
@@ -506,12 +537,14 @@ const styles = StyleSheet.create({
   totalValue: { fontSize: 20, fontWeight: 'bold', color: COLORS.primary },
   sectionSpacing: { marginTop: 8, marginBottom: 24 },
   seeAllReviews: { color: COLORS.gray, textAlign: 'center', marginTop: 8, fontWeight: '500' },
+  // Sticky bottom action bar (Chat, Add to Cart, Buy Now) styles
   bottomBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 16, backgroundColor: COLORS.white, borderTopWidth: 1, borderTopColor: '#f1f5f9', gap: 12 },
   chatIconBtn: { width: 54, height: 54, borderRadius: 16, backgroundColor: 'rgba(135, 206, 235, 0.1)', borderWidth: 1, borderColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
   cartBtnSecondary: { flex: 0.8, height: 54, flexDirection: 'row', borderRadius: 16, backgroundColor: 'rgba(135, 206, 235, 0.1)', borderWidth: 1, borderColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
   cartBtnTextSecondary: { color: COLORS.primaryDark, fontWeight: '900', fontSize: 16, letterSpacing: 0.5 },
   buyBtn: { flex: 1.2, height: 54, flexDirection: 'row', borderRadius: 16, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center', ...SHADOWS.medium },
   buyBtnText: { color: COLORS.white, fontWeight: '900', fontSize: 16, letterSpacing: 0.5 },
+  // Quantity plus/minus stepper card styles
   quantityCard: { marginHorizontal: 16, marginBottom: 16, padding: 20 },
   quantityStepperRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 20, marginTop: 10 },
   stepperBtn: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: COLORS.primary, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.white },

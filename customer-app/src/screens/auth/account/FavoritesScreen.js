@@ -1,3 +1,5 @@
+//   Wishlist ,back , products , add , no data message 
+//   css
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,12 +14,15 @@ import ProductCard from '../../../components/ProductCard';
 import EmptyState from '../../../components/EmptyState';
 import SkeletonLoader from '../../../components/SkeletonLoader';
 
+
 export default function FavoritesScreen() {
+  // Navigation, favorites list, and states
   const navigation = useNavigation();
   const { favorites } = useFavorites();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // Fetch all products on load
   useEffect(() => {
     const fetchAllProducts = async () => {
       try {
@@ -34,26 +39,34 @@ export default function FavoritesScreen() {
     fetchAllProducts();
   }, []);
 
+  // Match products with saved favorites
   const favoriteProducts = products.filter(p => favorites.some(fav => fav.productId === p.id));
 
+  // Open product details when tapped
   const handleProductPress = (product) => {
-    if (product.category === 'Custom Cakes') {
+    if (product.category?.toLowerCase() === 'custom cakes') {
       navigation.navigate('CustomCakeBuilder');
     } else {
       navigation.navigate('ProductDetail', { product });
     }
   };
 
+  // if product ,cake ,custom ,opendetails 
+  // .navigate () jao
   const handleAddToCart = (product) => {
-    if (product.category === 'Custom Cakes') {
+    if (product.category?.toLowerCase() === 'custom cakes') {
       navigation.navigate('CustomCakeBuilder');
     } else {
       navigation.navigate('ProductDetail', { product });
     }
   };
 
+  // UI
+  // TEXT
+  // back
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      {/* Top header with back button */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={COLORS.primaryDark} />
@@ -62,6 +75,7 @@ export default function FavoritesScreen() {
         <View style={{ width: 40 }} />
       </View>
 
+      {/* tempaoray loading box */}
       {loading ? (
         <View style={styles.loaderContainer}>
           <View style={styles.skeletonRow}>
@@ -74,6 +88,7 @@ export default function FavoritesScreen() {
           </View>
         </View>
       ) : (
+        // diplay product as cart ,open ,add 
         <FlatList
           data={favoriteProducts}
           keyExtractor={(item) => item.id}
@@ -84,7 +99,9 @@ export default function FavoritesScreen() {
               onAddToCart={() => handleAddToCart(item)}
             />
           )}
+          // 2 col show 
           numColumns={2}
+          // wishlistempty, display icon, message ,Browse 
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={
             <EmptyState
@@ -92,6 +109,7 @@ export default function FavoritesScreen() {
               title="Your Wishlist is Empty"
               subtitle="Explore our cakes and save your favorites here!"
               buttonLabel="Browse Menu"
+              // button takes the user to all products.
               onButtonPress={() => navigation.navigate('ProductList', { title: 'All Products' })}
             />
           }
@@ -101,6 +119,7 @@ export default function FavoritesScreen() {
   );
 }
 
+// css
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.white },
   header: {

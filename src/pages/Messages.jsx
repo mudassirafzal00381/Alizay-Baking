@@ -1,50 +1,55 @@
 import { useState, useEffect, useRef } from 'react';
-import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, increment, getDoc } from 'firebase/firestore';
+import { useLocation } from 'react-router-dom';
+import { collection, query, orderBy, onSnapshot, doc, updateDoc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
-import { Send, Loader2, MessageSquare, ShoppingBag, Eye, X, CheckCircle2, ArrowRight, DollarSign, Calendar, MapPin, User } from 'lucide-react';
-
-const PAYMENT_METHODS_MAP = {
-  cod: 'Cash on Delivery 💵',
-  easypaisa: 'Easypaisa 📱',
-  jazzcash: 'JazzCash 📲',
-  nayapay: 'NayaPay 💳',
-  bank: 'Bank Transfer 🏦',
-  card: 'Credit/Debit Card 💳'
-};
+import ConvertOrderForm from '../components/ConvertOrderForm';
+import { notifyCustomer, sendBakeryMessage } from '../services/chat';
+import { sendQuote } from '../services/customOrders';
+import { getRequestDisplayData } from '../utils/customOrder';
+import { toDate } from '../utils/format';
+import { openImage } from '../utils/image';
+import { statusLabel } from '../utils/orderStatus';
+import { Send, Loader2, MessageSquare, ShoppingBag, X, ArrowRight } from 'lucide-react';
 
 const Messages = () => {
   const [chats, setChats] = useState([]);
-  const [selectedChat, setSelectedChat] = useState(null);
-  const [messages, setMessages] = useState([]);
+  const { search } = useLocation();
+  // Opened from a custom order: /messages?chatId=chat_<user>
+  const [selectedId, setSelectedId] = useState(() => new URLSearchParams(search).get('chatId'));
+  // Messages are kept with their chat ID, so one chat never shows another chat's messages
+  const [loaded, setLoaded] = useState({ chatId: null, messages: [] });
   const [input, setInput] = useState('');
   const [chatsLoading, setChatsLoading] = useState(true);
-  const [messagesLoading, setMessagesLoading] = useState(false);
-  const [isTyping, setIsTyping] = useState(false);
+  const [chatsError, setChatsError] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  // Always the current version, so "typing..." and the name stay up to date.
+  // A customer who has never used the chat has no conversation yet.
+  const selectedChat = selectedId
+    ? chats.find(chat => chat.id === selectedId) || { id: selectedId, isNew: true }
+    : null;
+  const selectedUserId = selectedId?.replace(/^chat_/, '');
+  const chatExists = Boolean(selectedChat && !selectedChat.isNew);
+  const adminUnread = selectedChat?.adminUnread || 0;
+  const messages = loaded.chatId === selectedId ? loaded.messages : [];
+  const messagesLoading = Boolean(selectedId) && loaded.chatId !== selectedId;
 
   // States for custom order specs inside chat
   const [activeCustomReq, setActiveCustomReq] = useState(null);
+  const customReqData = getRequestDisplayData(activeCustomReq);
   const [quoteVal, setQuoteVal] = useState('');
   const [isUpdatingQuote, setIsUpdatingQuote] = useState(false);
   const [showConvertForm, setShowConvertForm] = useState(false);
-  const [finalPrice, setFinalPrice] = useState('');
-  const [finalWeight, setFinalWeight] = useState('');
-  const [fulfillment, setFulfillment] = useState('delivery');
-  const [address, setAddress] = useState('');
-  const [city, setCity] = useState('Rawalpindi');
-  const [deliveryCharges, setDeliveryCharges] = useState('150');
-  const [deliveryDate, setDeliveryDate] = useState('');
-  const [timeSlot, setTimeSlot] = useState('12 PM - 3 PM');
-  const [paymentMethod, setPaymentMethod] = useState('cod');
-  const [orderNotes, setOrderNotes] = useState('');
   const [isConverting, setIsConverting] = useState(false);
 
   const typingTimeoutRef = useRef(null);
+  const isTypingRef = useRef(false);
+  const sendingRef = useRef(false); // state updates too late to stop a double press
   const messagesEndRef = useRef(null);
 
   // Scroll to bottom on new messages
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, selectedChat]);
+  }, [loaded, selectedId]);
 
   // Subscribe to all conversations list
   useEffect(() => {
@@ -54,127 +59,88 @@ const Messages = () => {
       setChatsLoading(false);
     }, (error) => {
       console.error("Chats subscription error:", error);
+      setChatsError(true);
       setChatsLoading(false);
     });
     return () => unsubscribe();
   }, []);
 
-  // Parse URL parameters for auto-selecting conversation
-  useEffect(() => {
-    if (chats.length > 0) {
-      const params = new URLSearchParams(window.location.search);
-      const queryChatId = params.get('chatId');
-      if (queryChatId) {
-        const found = chats.find(c => c.id === queryChatId);
-        if (found) {
-          setSelectedChat(found);
-          // Clear query params
-          window.history.replaceState(null, '', '/messages');
-        }
-      }
-    }
-  }, [chats]);
-
   // Subscribe to messages of selected conversation
   useEffect(() => {
-    if (!selectedChat) {
-      setMessages([]);
-      return;
-    }
-
-    setMessagesLoading(true);
-
-    // Clear unread badge for admin
-    const chatRef = doc(db, 'chats', selectedChat.id);
-    updateDoc(chatRef, { adminUnread: 0 }).catch(console.error);
-
-    const q = query(collection(db, 'chats', selectedChat.id, 'messages'), orderBy('timestamp', 'asc'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      setMessages(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-      setMessagesLoading(false);
+    if (!selectedId) return undefined;
+    const q = query(collection(db, 'chats', selectedId, 'messages'), orderBy('timestamp', 'asc'));
+    return onSnapshot(q, (snapshot) => {
+      setLoaded({ chatId: selectedId, messages: snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) });
     }, (error) => {
       console.error("Messages subscription error:", error);
-      setMessagesLoading(false);
+      setLoaded({ chatId: selectedId, messages: [], failed: true });
     });
+  }, [selectedId]);
 
-    return () => {
-      unsubscribe();
-      // Reset typing status on exit
-      updateDoc(chatRef, { adminTyping: false }).catch(console.error);
-    };
-  }, [selectedChat?.id]);
+  // Clear the unread badge, also for messages that arrive while the chat is open
+  useEffect(() => {
+    if (selectedId && adminUnread > 0) {
+      updateDoc(doc(db, 'chats', selectedId), { adminUnread: 0 }).catch(console.error);
+    }
+  }, [selectedId, adminUnread]);
+
+  // Tell the customer app whether the bakery is typing
+  const setTyping = (chatId, value) => {
+    clearTimeout(typingTimeoutRef.current);
+    if (value) typingTimeoutRef.current = setTimeout(() => setTyping(chatId, false), 2000);
+    if (isTypingRef.current === value) return;
+    isTypingRef.current = value;
+    updateDoc(doc(db, 'chats', chatId), { adminTyping: value }).catch(console.error);
+  };
+
+  // Leaving the chat or the page while typing
+  useEffect(() => () => {
+    clearTimeout(typingTimeoutRef.current);
+    if (isTypingRef.current && selectedId) {
+      isTypingRef.current = false;
+      updateDoc(doc(db, 'chats', selectedId), { adminTyping: false }).catch(console.error);
+    }
+  }, [selectedId]);
+
+  const openChat = (chatId) => {
+    if (chatId === selectedId) return;
+    setSelectedId(chatId);
+    setInput(''); // a half-written answer must not go to another customer
+  };
 
   // Handle typing input
   const handleInputChange = (e) => {
     setInput(e.target.value);
-    
-    if (!selectedChat) return;
-
-    if (!isTyping) {
-      setIsTyping(true);
-      const chatRef = doc(db, 'chats', selectedChat.id);
-      updateDoc(chatRef, { adminTyping: true }).catch(console.error);
-    }
-
-    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-
-    typingTimeoutRef.current = setTimeout(() => {
-      setIsTyping(false);
-      if (selectedChat) {
-        const chatRef = doc(db, 'chats', selectedChat.id);
-        updateDoc(chatRef, { adminTyping: false }).catch(console.error);
-      }
-    }, 2000);
+    if (chatExists) setTyping(selectedId, true);
   };
 
   // Send Message
   const sendMessage = async () => {
-    if (!input.trim() || !selectedChat) return;
-    const textToSend = input.trim();
-    setInput('');
-    setIsTyping(false);
-    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-
+    const text = input.trim();
+    if (!text || !selectedId || sendingRef.current) return;
+    sendingRef.current = true;
+    setIsSending(true);
+    if (chatExists) setTyping(selectedId, false);
     try {
-      const chatId = selectedChat.id;
-      const messagesRef = collection(db, 'chats', chatId, 'messages');
-
-      await addDoc(messagesRef, {
-        senderId: 'admin',
-        senderName: 'Alizay Baking',
-        text: textToSend,
-        imageUrl: null,
-        messageType: 'text',
-        timestamp: serverTimestamp(),
-        isRead: false
-      });
-
-      const chatRef = doc(db, 'chats', chatId);
-      await updateDoc(chatRef, {
-        lastMessage: textToSend,
-        lastMessageTime: serverTimestamp(),
-        userUnread: increment(1),
-        adminTyping: false
-      });
-
+      await sendBakeryMessage(selectedUserId, text);
+      setInput('');
       // Send a notification to the customer's bell icon
-      await addDoc(collection(db, 'notifications'), {
-        userId: chatId.replace('chat_', ''),
+      await notifyCustomer(selectedUserId, {
         title: 'New Message from Bakery 💬',
-        body: textToSend.length > 50 ? textToSend.slice(0, 47) + '...' : textToSend,
-        type: 'chat',
-        createdAt: serverTimestamp(),
-        isRead: false
-      });
+        body: text.length > 50 ? text.slice(0, 47) + '...' : text,
+        type: 'chat'
+      }).catch((err) => console.error('Message sent, but not the notification:', err));
     } catch (err) {
       console.error('Error sending message:', err);
+      alert('Your message was not sent. Please try again.');
+    } finally {
+      sendingRef.current = false;
+      setIsSending(false);
     }
   };
 
   const formatTime = (timestamp) => {
-    if (!timestamp) return '';
-    const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return toDate(timestamp)?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) || '';
   };
 
   // Custom cake specs functions inside chat
@@ -186,8 +152,6 @@ const Messages = () => {
         const reqData = { id: docSnap.id, ...docSnap.data() };
         setActiveCustomReq(reqData);
         setQuoteVal(reqData.quotePrice || '');
-        setFinalPrice(reqData.quotePrice || '');
-        setFinalWeight(reqData.weight || '2 lb');
         setShowConvertForm(false);
       } else {
         alert("Custom request not found.");
@@ -199,168 +163,19 @@ const Messages = () => {
   };
 
   const handleSendQuote = async () => {
-    if (!quoteVal || isNaN(Number(quoteVal))) {
-      alert("Please enter a valid price.");
-      return;
-    }
+    if (sendingRef.current) return;
+    sendingRef.current = true;
     setIsUpdatingQuote(true);
     try {
-      const customOrderRef = doc(db, 'customOrders', activeCustomReq.id);
-      
-      await updateDoc(customOrderRef, {
-        quotePrice: Number(quoteVal),
-        status: 'quote_sent'
-      });
-
-      const chatId = selectedChat.id;
-      const messagesRef = collection(db, 'chats', chatId, 'messages');
-
-      await addDoc(messagesRef, {
-        senderId: 'admin',
-        senderName: 'Alizay Baking',
-        text: `💰 Custom Cake Quotation:\n- Weight: ${activeCustomReq.weight}\n- Flavor: ${activeCustomReq.flavor}\n- Quote Price: PKR ${Number(quoteVal).toLocaleString()}\nLet me know if you would like to proceed!`,
-        messageType: 'text',
-        timestamp: serverTimestamp(),
-        isRead: false
-      });
-
-      await updateDoc(doc(db, 'chats', chatId), {
-        lastMessage: `💰 Quote: PKR ${Number(quoteVal).toLocaleString()}`,
-        lastMessageTime: serverTimestamp(),
-        userUnread: increment(1)
-      });
-
-      await addDoc(collection(db, 'notifications'), {
-        userId: activeCustomReq.userId,
-        title: 'Custom Cake Quote Sent! 💰',
-        body: `We have sent a quotation of PKR ${Number(quoteVal).toLocaleString()} for request #${activeCustomReq.id.slice(0, 8).toUpperCase()}. Check details in chat!`,
-        type: 'chat',
-        createdAt: serverTimestamp(),
-        isRead: false
-      });
-
-      setActiveCustomReq(prev => ({ ...prev, quotePrice: Number(quoteVal), status: 'quote_sent' }));
+      const quotePrice = await sendQuote(activeCustomReq, quoteVal);
+      setActiveCustomReq(prev => prev && { ...prev, quotePrice, status: 'quote_sent' });
       alert("Quotation sent successfully!");
     } catch (e) {
       console.error(e);
-      alert("Failed to update quote.");
+      alert(e.code ? "Failed to send the quote. Please try again." : e.message);
     } finally {
+      sendingRef.current = false;
       setIsUpdatingQuote(false);
-    }
-  };
-
-  const formatFulfillmentCharges = (val) => {
-    setFulfillment(val);
-    if (val === 'pickup') {
-      setDeliveryCharges('0');
-    } else {
-      setDeliveryCharges('150');
-    }
-  };
-
-  const handleConvertOrder = async () => {
-    if (!finalPrice || isNaN(Number(finalPrice))) {
-      alert("Please enter final price.");
-      return;
-    }
-    if (!deliveryDate) {
-      alert("Please select delivery date.");
-      return;
-    }
-    if (fulfillment === 'delivery' && !address.trim()) {
-      alert("Please enter delivery address.");
-      return;
-    }
-
-    setIsConverting(true);
-    try {
-      const ordersRef = collection(db, 'orders');
-
-      const orderData = {
-        userId: activeCustomReq.userId,
-        userName: activeCustomReq.userName || 'Customer',
-        userPhone: activeCustomReq.userPhone || '',
-        products: [
-          {
-            productId: 'custom_cake',
-            productName: `Custom Cake (${activeCustomReq.flavor} / ${activeCustomReq.shape})`,
-            quantity: 1,
-            originalPrice: Number(finalPrice),
-            discount: 0,
-            customization: {
-              shape: activeCustomReq.shape,
-              layers: activeCustomReq.layers,
-              weight: finalWeight,
-              flavor: activeCustomReq.flavor,
-              frosting: activeCustomReq.frosting,
-              theme: activeCustomReq.theme || 'Not selected',
-              decoration: activeCustomReq.decoration,
-              message: activeCustomReq.message || '',
-              font: activeCustomReq.font || 'Script',
-              specialInstructions: activeCustomReq.specialInstructions || '',
-              designImageUrl: activeCustomReq.designImageUrl || '',
-              inspirationVideoUrl: activeCustomReq.inspirationVideoUrl || ''
-            }
-          }
-        ],
-        fulfillmentType: fulfillment,
-        deliveryAddress: fulfillment === 'pickup' ? 'Bakery Pickup' : address,
-        deliveryCity: fulfillment === 'pickup' ? 'Bakery Pickup' : city,
-        deliveryDate,
-        deliveryTime: timeSlot,
-        deliveryFee: fulfillment === 'pickup' ? 0 : Number(deliveryCharges),
-        totalAmount: Number(finalPrice) + (fulfillment === 'pickup' ? 0 : Number(deliveryCharges)),
-        advancePaid: 0,
-        paymentMethod,
-        status: 'confirmed',
-        isCustom: true,
-        customOrderId: activeCustomReq.id,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      };
-
-      const docRef = await addDoc(ordersRef, orderData);
-
-      const customOrderRef = doc(db, 'customOrders', activeCustomReq.id);
-      await updateDoc(customOrderRef, {
-        status: 'confirmed',
-        convertedOrderId: docRef.id
-      });
-
-      const chatId = selectedChat.id;
-      await addDoc(collection(db, `chats/${chatId}/messages`), {
-        senderId: 'admin',
-        senderName: 'Alizay Baking',
-        text: `🎉 Custom cake request has been approved and confirmed as Order #${docRef.id.slice(0, 8).toUpperCase()}!\nDelivery/Collection Date: ${deliveryDate} (${timeSlot})`,
-        messageType: 'text',
-        timestamp: serverTimestamp(),
-        isRead: false
-      });
-
-      await updateDoc(doc(db, 'chats', chatId), {
-        lastMessage: `🎉 Custom order confirmed!`,
-        lastMessageTime: serverTimestamp(),
-        userUnread: increment(1)
-      });
-
-      await addDoc(collection(db, 'notifications'), {
-        userId: activeCustomReq.userId,
-        title: 'Custom Cake Order Confirmed! 🎉',
-        body: `Your custom cake request #${activeCustomReq.id.slice(0, 8).toUpperCase()} has been converted into a confirmed order. Delivery date: ${deliveryDate}.`,
-        type: 'order',
-        orderId: docRef.id,
-        createdAt: serverTimestamp(),
-        isRead: false
-      });
-
-      alert("Order created successfully!");
-      setActiveCustomReq(null);
-      setShowConvertForm(false);
-    } catch (e) {
-      console.error(e);
-      alert("Failed to convert order.");
-    } finally {
-      setIsConverting(false);
     }
   };
 
@@ -383,18 +198,20 @@ const Messages = () => {
               <div style={{ display: 'flex', justifyContent: 'center', padding: '2rem' }}>
                 <Loader2 className="animate-spin" size={24} color="var(--color-primary)" />
               </div>
+            ) : chatsError ? (
+              <div style={{ textAlign: 'center', color: '#ef4444', padding: '2rem' }}>Failed to load conversations.</div>
             ) : chats.length === 0 ? (
               <div style={{ textAlign: 'center', color: 'var(--color-text-muted)', padding: '2rem' }}>No conversations yet.</div>
             ) : (
               chats.map((chat) => (
                 <div
                   key={chat.id}
-                  onClick={() => setSelectedChat(chat)}
+                  onClick={() => openChat(chat.id)}
                   style={{
                     padding: '1rem',
                     cursor: 'pointer',
                     borderBottom: '1px solid var(--glass-border)',
-                    background: selectedChat?.id === chat.id ? 'rgba(135, 206, 235, 0.15)' : 'transparent',
+                    background: selectedId === chat.id ? 'rgba(135, 206, 235, 0.15)' : 'transparent',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '4px',
@@ -429,7 +246,7 @@ const Messages = () => {
                       {chat.userTyping ? 'typing...' : chat.lastMessage}
                     </span>
                     <span style={{ fontSize: '0.75rem' }}>
-                      {chat.lastMessageTime ? new Date(chat.lastMessageTime.seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                      {formatTime(chat.lastMessageTime)}
                     </span>
                   </div>
                 </div>
@@ -452,7 +269,7 @@ const Messages = () => {
                     </span>
                   )}
                 </div>
-                <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>ID: {selectedChat.id.replace('chat_', '').slice(0, 8)}</span>
+                <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>ID: {selectedUserId.slice(0, 8)}</span>
               </div>
 
               {/* Chat Messages */}
@@ -461,6 +278,10 @@ const Messages = () => {
                   <div style={{ display: 'flex', justifyContent: 'center', padding: '2rem' }}>
                     <Loader2 className="animate-spin" size={30} color="var(--color-primary)" />
                   </div>
+                ) : loaded.failed ? (
+                  <div style={{ textAlign: 'center', color: '#ef4444' }}>Failed to load the messages.</div>
+                ) : messages.length === 0 ? (
+                  <div style={{ textAlign: 'center', color: 'var(--color-text-muted)' }}>No messages yet.</div>
                 ) : (
                   messages.map((msg) => {
                     const isMe = msg.senderId === 'admin';
@@ -494,7 +315,7 @@ const Messages = () => {
                                 src={msg.imageUrl} 
                                 alt="Shared reference" 
                                 style={{ maxWidth: '100%', maxHeight: '250px', borderRadius: '8px', cursor: 'zoom-in' }}
-                                onClick={() => window.open(msg.imageUrl, '_blank')}
+                                onClick={() => openImage(msg.imageUrl)}
                               />
                               {msg.text && <div>{msg.text}</div>}
                             </div>
@@ -505,9 +326,9 @@ const Messages = () => {
                               </div>
                               <div style={{ fontSize: '0.9rem' }}>Order ID: {msg.orderInfo.orderId?.slice(0, 8).toUpperCase()}</div>
                               <div style={{ fontSize: '0.8rem', opacity: 0.9 }}>Total: PKR {Math.round(msg.orderInfo.totalAmount || 0).toLocaleString()}</div>
-                              <div style={{ fontSize: '0.8rem', opacity: 0.9 }}>Status: {msg.orderInfo.status}</div>
+                              <div style={{ fontSize: '0.8rem', opacity: 0.9 }}>Status: {statusLabel(msg.orderInfo.status)}</div>
                             </div>
-                          ) : msg.messageType === 'custom_cake' && msg.customCakeId ? (
+                          ) : ['custom_cake', 'custom_order'].includes(msg.messageType) && (msg.customCakeId || msg.customOrderId) ? (
                             <div style={{ background: isMe ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.02)', padding: '10px', borderRadius: '8px', borderLeft: '3px solid var(--color-primary)' }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 'bold', fontSize: '0.85rem', marginBottom: '4px' }}>
                                 🍰 Custom Cake Request Details
@@ -518,13 +339,13 @@ const Messages = () => {
                                   src={msg.imageUrl} 
                                   alt="Shared reference" 
                                   style={{ maxWidth: '100%', maxHeight: '180px', borderRadius: '8px', marginTop: '8px', cursor: 'zoom-in' }}
-                                  onClick={() => window.open(msg.imageUrl, '_blank')}
+                                  onClick={() => openImage(msg.imageUrl)}
                                 />
                               )}
                               <button 
                                 className="btn btn-primary"
                                 style={{ width: '100%', padding: '6px 12px', fontSize: '0.8rem', marginTop: '10px', display: 'flex', justifyContent: 'center', gap: '4px', background: 'var(--color-primary)' }}
-                                onClick={() => openCustomRequestModal(msg.customCakeId)}
+                                onClick={() => openCustomRequestModal(msg.customCakeId || msg.customOrderId)}
                               >
                                 View Specs & Quote
                               </button>
@@ -573,7 +394,8 @@ const Messages = () => {
                     alignItems: 'center'
                   }}
                   onClick={sendMessage}
-                  disabled={!input.trim()}
+                  aria-label="Send message"
+                  disabled={!input.trim() || isSending}
                 >
                   <Send size={16} />
                 </button>
@@ -637,15 +459,15 @@ const Messages = () => {
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem 0.5rem', background: '#f8fafc', padding: '1rem', borderRadius: '8px', marginBottom: '1.5rem', fontSize: '0.85rem' }}>
                     <div><strong>Customer Name:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{activeCustomReq.userName || 'Customer'}</div></div>
                     <div><strong>Phone:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{activeCustomReq.userPhone || 'N/A'}</div></div>
-                    <div><strong>Flavor:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{activeCustomReq.flavor}</div></div>
-                    <div><strong>Weight:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{activeCustomReq.weight || '1 lb'}</div></div>
-                    <div><strong>Frosting:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{activeCustomReq.frosting}</div></div>
-                    <div><strong>Decoration:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{activeCustomReq.decoration}</div></div>
-                    <div><strong>Shape:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{activeCustomReq.shape}</div></div>
-                    <div><strong>Layers:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{activeCustomReq.layers}</div></div>
-                    <div><strong>Theme Color:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{activeCustomReq.theme || 'Not selected'}</div></div>
-                    <div><strong>Font style:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{activeCustomReq.font || 'Script'}</div></div>
-                    <div style={{ gridColumn: 'span 2' }}><strong>Message on Cake:</strong><div style={{ marginTop: '2px', color: '#475569', fontStyle: 'italic' }}>"{activeCustomReq.message || 'None'}"</div></div>
+                    <div><strong>Flavor:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{customReqData.flavor}</div></div>
+                    <div><strong>Weight:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{customReqData.weight}</div></div>
+                    <div><strong>Frosting:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{customReqData.frosting}</div></div>
+                    <div><strong>Decoration:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{customReqData.decoration}</div></div>
+                    <div><strong>Shape:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{customReqData.shape}</div></div>
+                    <div><strong>Layers:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{customReqData.layers}</div></div>
+                    <div><strong>Theme Color:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{customReqData.theme}</div></div>
+                    <div><strong>Font style:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{customReqData.font}</div></div>
+                    <div style={{ gridColumn: 'span 2' }}><strong>Message on Cake:</strong><div style={{ marginTop: '2px', color: '#475569', fontStyle: 'italic' }}>"{customReqData.message || 'None'}"</div></div>
                   </div>
 
                   <div style={{ marginBottom: '1.5rem', fontSize: '0.85rem' }}>
@@ -663,14 +485,14 @@ const Messages = () => {
                         {activeCustomReq.quotePrice > 0 ? `PKR ${Math.round(activeCustomReq.quotePrice).toLocaleString()}` : 'Awaiting Quote'}
                       </span>
                     </div>
-                    {activeCustomReq.status !== 'confirmed' && (
+                    {!activeCustomReq.convertedOrderId && activeCustomReq.status !== 'cancelled' && (
                       <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
                         <div style={{ position: 'relative', flex: 1 }}>
-                          <DollarSign size={15} style={{ position: 'absolute', left: '10px', top: '10px', color: '#94a3b8' }} />
                           <input 
-                            type="text" 
+                            type="number"
+                            min="1"
                             placeholder="Set Price Quote (PKR)..." 
-                            style={{ width: '100%', padding: '6px 6px 6px 26px', border: '1px solid #cbd5e1', borderRadius: '6px', outline: 'none', fontSize: '0.85rem' }}
+                            style={{ width: '100%', padding: '6px 10px', border: '1px solid #cbd5e1', borderRadius: '6px', outline: 'none', fontSize: '0.85rem' }}
                             value={quoteVal}
                             onChange={(e) => setQuoteVal(e.target.value)}
                           />
@@ -691,135 +513,16 @@ const Messages = () => {
 
               {/* MEDIA & CONVERSION FORM */}
               {showConvertForm ? (
-                <div style={{ width: '100%', fontSize: '0.85rem' }}>
-                  <h3 style={{ fontWeight: 'bold', fontSize: '1.05rem', marginBottom: '1rem', color: '#10b981', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <ShoppingBag size={16} /> Convert to Formal Bakery Order
-                  </h3>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.25rem' }}>
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '4px', fontWeight: '500' }}>Final Price (PKR)</label>
-                      <input 
-                        type="number" 
-                        style={{ width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px', outline: 'none' }}
-                        value={finalPrice}
-                        onChange={(e) => setFinalPrice(e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '4px', fontWeight: '500' }}>Final Weight</label>
-                      <input 
-                        type="text" 
-                        style={{ width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px', outline: 'none' }}
-                        value={finalWeight}
-                        onChange={(e) => setFinalWeight(e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '4px', fontWeight: '500' }}>Fulfillment Option</label>
-                      <select 
-                        style={{ width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px', outline: 'none', background: 'white' }}
-                        value={fulfillment}
-                        onChange={(e) => formatFulfillmentCharges(e.target.value)}
-                      >
-                        <option value="delivery">Home Delivery</option>
-                        <option value="pickup">Bakery Pickup</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '4px', fontWeight: '500' }}>Delivery Charges</label>
-                      <input 
-                        type="number" 
-                        style={{ width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px', outline: 'none', background: '#f1f5f9' }}
-                        value={deliveryCharges}
-                        disabled={fulfillment === 'pickup'}
-                        onChange={(e) => setDeliveryCharges(e.target.value)}
-                      />
-                    </div>
-                    {fulfillment === 'delivery' && (
-                      <div style={{ gridColumn: 'span 2' }}>
-                        <label style={{ display: 'block', marginBottom: '4px', fontWeight: '500' }}>Delivery Address</label>
-                        <input 
-                          type="text" 
-                          style={{ width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px', outline: 'none' }}
-                          value={address}
-                          onChange={(e) => setAddress(e.target.value)}
-                        />
-                      </div>
-                    )}
-                    {fulfillment === 'delivery' && (
-                      <div>
-                        <label style={{ display: 'block', marginBottom: '4px', fontWeight: '500' }}>City</label>
-                        <input 
-                          type="text" 
-                          style={{ width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px', outline: 'none' }}
-                          value={city}
-                          onChange={(e) => setCity(e.target.value)}
-                        />
-                      </div>
-                    )}
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '4px', fontWeight: '500' }}>Fulfillment Date</label>
-                      <input 
-                        type="date" 
-                        style={{ width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px', outline: 'none' }}
-                        value={deliveryDate}
-                        onChange={(e) => setDeliveryDate(e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '4px', fontWeight: '500' }}>Time Slot</label>
-                      <input 
-                        type="text" 
-                        style={{ width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px', outline: 'none' }}
-                        value={timeSlot}
-                        onChange={(e) => setTimeSlot(e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '4px', fontWeight: '500' }}>Payment Method</label>
-                      <select 
-                        style={{ width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px', outline: 'none', background: 'white' }}
-                        value={paymentMethod}
-                        onChange={(e) => setPaymentMethod(e.target.value)}
-                      >
-                        <option value="cod">Cash on Delivery (COD)</option>
-                        <option value="bank">Bank Transfer</option>
-                        <option value="easypaisa">Easypaisa</option>
-                        <option value="jazzcash">JazzCash</option>
-                        <option value="card">Card Payment</option>
-                      </select>
-                    </div>
-                    <div style={{ gridColumn: 'span 2' }}>
-                      <label style={{ display: 'block', marginBottom: '4px', fontWeight: '500' }}>Order Notes</label>
-                      <textarea 
-                        rows="2" 
-                        style={{ width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px', outline: 'none' }}
-                        value={orderNotes}
-                        onChange={(e) => setOrderNotes(e.target.value)}
-                      />
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <button 
-                      className="btn" 
-                      style={{ flex: 1, background: '#f1f5f9', border: 'none', cursor: 'pointer', color: '#475569', padding: '8px' }}
-                      onClick={() => setShowConvertForm(false)}
-                      disabled={isConverting}
-                    >
-                      Back
-                    </button>
-                    <button 
-                      className="btn btn-primary" 
-                      style={{ flex: 2, background: '#10b981', display: 'flex', justifyContent: 'center', gap: '8px', padding: '8px' }}
-                      onClick={handleConvertOrder}
-                      disabled={isConverting}
-                    >
-                      {isConverting ? <Loader2 className="animate-spin" size={16} /> : <><CheckCircle2 size={16} /> Finalize Order</>}
-                    </button>
-                  </div>
-                </div>
+                <ConvertOrderForm
+                  key={activeCustomReq.id}
+                  request={activeCustomReq}
+                  onBack={() => setShowConvertForm(false)}
+                  onBusyChange={setIsConverting}
+                  onDone={() => {
+                    setActiveCustomReq(null);
+                    setShowConvertForm(false);
+                  }}
+                />
               ) : (
                 <div>
                   <h3 style={{ fontWeight: 'bold', fontSize: '1.05rem', marginBottom: '0.75rem', color: 'var(--color-primary)' }}>Inspiration Media</h3>
@@ -833,7 +536,7 @@ const Messages = () => {
                           src={activeCustomReq.designImageUrl} 
                           alt="Design Reference" 
                           style={{ maxWidth: '100%', maxHeight: '160px', borderRadius: '8px', cursor: 'zoom-in', objectFit: 'contain' }}
-                          onClick={() => window.open(activeCustomReq.designImageUrl, '_blank')}
+                          onClick={() => openImage(activeCustomReq.designImageUrl)}
                         />
                       ) : (
                         <div style={{ color: '#94a3b8', fontSize: '0.8rem', textAlign: 'center' }}>No image attached.</div>
@@ -858,7 +561,7 @@ const Messages = () => {
                   </div>
 
                   {/* Approve */}
-                  {activeCustomReq.status !== 'confirmed' && activeCustomReq.status !== 'cancelled' ? (
+                  {!activeCustomReq.convertedOrderId && activeCustomReq.status !== 'cancelled' ? (
                     <button 
                       className="btn"
                       style={{ width: '100%', background: '#10b981', color: 'white', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', padding: '10px', fontWeight: 'bold', fontSize: '0.85rem' }}
@@ -866,9 +569,9 @@ const Messages = () => {
                     >
                       Approve & Convert to Order <ArrowRight size={16} />
                     </button>
-                  ) : activeCustomReq.status === 'confirmed' ? (
+                  ) : activeCustomReq.convertedOrderId ? (
                     <div style={{ background: 'rgba(16, 185, 129, 0.1)', color: '#10b981', padding: '10px', borderRadius: '8px', textAlign: 'center', fontWeight: 'bold', fontSize: '0.85rem' }}>
-                      ✓ Converted to Order #{activeCustomReq.convertedOrderId?.slice(0, 8).toUpperCase()}
+                      ✓ Converted to Order #{activeCustomReq.convertedOrderId.slice(0, 8).toUpperCase()}
                     </div>
                   ) : null}
                 </div>

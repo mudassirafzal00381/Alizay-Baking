@@ -1,12 +1,16 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { collection, getDocs, doc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
+import { useSaveMutation } from '../utils/useSaveMutation';
 import { Star, CheckCircle, XCircle, Loader2 } from 'lucide-react';
 
 const fetchReviews = async () => {
   const querySnapshot = await getDocs(collection(db, 'reviews'));
   return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 };
+
+// The customer app shows a review when `isApproved` is true; older reviews have no `status`
+const getStatus = (review) => review.status || (review.isApproved ? 'Approved' : 'Pending');
 
 const updateReviewStatus = async ({ reviewId, status }) => {
   const reviewRef = doc(db, 'reviews', reviewId);
@@ -24,9 +28,13 @@ const Reviews = () => {
     queryFn: fetchReviews
   });
 
-  const mutation = useMutation({
+  const mutation = useSaveMutation({
     mutationFn: updateReviewStatus,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['reviews'] })
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['reviews'] }),
+    onError: (error) => {
+      console.error('Error updating review:', error);
+      alert('Failed to update the review. Please try again.');
+    }
   });
 
   const handleStatus = (reviewId, newStatus) => {
@@ -72,29 +80,31 @@ const Reviews = () => {
                       ))}
                     </div>
                   </td>
-                  <td style={{ maxWidth: '300px', fontStyle: 'italic', color: 'var(--color-text-muted)' }}>"{rev.comment}"</td>
+                  <td style={{ maxWidth: '300px', fontStyle: 'italic', color: 'var(--color-text-muted)' }}>{rev.comment ? `"${rev.comment}"` : 'No comment'}</td>
                   <td>
                     <span style={{ 
                       padding: '4px 8px', borderRadius: '4px', fontSize: '0.85rem',
-                      background: rev.status === 'Approved' ? 'rgba(34,197,94,0.1)' : rev.status === 'Rejected' ? 'rgba(239,68,68,0.1)' : 'rgba(245,158,11,0.1)',
-                      color: rev.status === 'Approved' ? '#15803d' : rev.status === 'Rejected' ? '#b91c1c' : '#b45309'
+                      background: getStatus(rev) === 'Approved' ? 'rgba(34,197,94,0.1)' : getStatus(rev) === 'Rejected' ? 'rgba(239,68,68,0.1)' : 'rgba(245,158,11,0.1)',
+                      color: getStatus(rev) === 'Approved' ? '#15803d' : getStatus(rev) === 'Rejected' ? '#b91c1c' : '#b45309'
                     }}>
-                      {rev.status || 'Pending'}
+                      {getStatus(rev)}
                     </span>
                   </td>
                   <td>
                     <div style={{ display: 'flex', gap: '0.5rem' }}>
                       <button 
                         title="Approve Review"
+                        disabled={mutation.isPending || getStatus(rev) === 'Approved'}
                         onClick={() => handleStatus(rev.id, 'Approved')} 
-                        style={{ background: 'none', border: 'none', color: '#15803d', cursor: 'pointer', opacity: rev.status === 'Approved' ? 0.3 : 1 }}
+                        style={{ background: 'none', border: 'none', color: '#15803d', cursor: 'pointer', opacity: getStatus(rev) === 'Approved' ? 0.3 : 1 }}
                       >
                         <CheckCircle size={20}/>
                       </button>
                       <button 
                         title="Reject Review"
+                        disabled={mutation.isPending || getStatus(rev) === 'Rejected'}
                         onClick={() => handleStatus(rev.id, 'Rejected')} 
-                        style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', opacity: rev.status === 'Rejected' ? 0.3 : 1 }}
+                        style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', opacity: getStatus(rev) === 'Rejected' ? 0.3 : 1 }}
                       >
                         <XCircle size={20}/>
                       </button>

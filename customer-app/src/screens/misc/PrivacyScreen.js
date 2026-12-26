@@ -1,4 +1,5 @@
-// src/screens/misc/PrivacyScreen.js
+//  Privacy Policy - how customer data is kept safe)
+
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,27 +8,39 @@ import { useNavigation } from '@react-navigation/native';
 import COLORS from '../../constants/colors';
 import { SIZES } from '../../constants/theme';
 
+
 export default function PrivacyScreen() {
   const navigation = useNavigation();
 
+  //UI
+  // TEXT
+  // Privacy Policy screen layout
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      {/* Top header bar with Back button and page title */}
       <View style={styles.header}>
+        {/* Go back to Account screen */}
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={COLORS.primaryDark} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Privacy Policy</Text>
+        {/* Empty spacer to keep title centered */}
         <View style={{ width: 40 }} />
       </View>
 
+      {/* Scrollable Privacy Policy text sections */}
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <Text style={styles.lastUpdated}>Last Updated: July 9, 2026</Text>
-        
+        {/* Policy last updated date */}
+        <Text style={styles.lastUpdated}>Last Updated: Nov 9, 2026</Text>
+
+        {/* Section 1: What personal details the app collects */}
         <Text style={styles.heading}>1. Data Collection</Text>
         <Text style={styles.paragraph}>
           We collect personal information necessary to process your orders and provide a seamless experience. This includes your name, email address, phone number, and delivery address. We also collect device push tokens to send you order updates.
         </Text>
 
+        {/* Section 2: How customer data is used for orders and chat */}
         <Text style={styles.heading}>2. How Your Data is Used</Text>
         <Text style={styles.paragraph}>
           Your data is used exclusively to:
@@ -37,33 +50,40 @@ export default function PrivacyScreen() {
           {"\n"}• Send promotional offers (which you can opt out of).
         </Text>
 
+        {/* Section 3: How data is safely stored on Firebase */}
         <Text style={styles.heading}>3. Data Storage and Security</Text>
         <Text style={styles.paragraph}>
           Your data is securely stored using Firebase (Google Cloud). We implement industry-standard security measures to protect your personal information from unauthorized access, alteration, or disclosure.
         </Text>
 
+        {/* Section 4: Promise not to sell or share data with outsiders */}
         <Text style={styles.heading}>4. No Sharing with Third Parties</Text>
         <Text style={styles.paragraph}>
           Alizay Baking respects your privacy. We do not sell, trade, or otherwise transfer your personally identifiable information to outside parties. This does not include trusted third parties who assist us in operating our app (like Firebase), so long as those parties agree to keep this information confidential.
         </Text>
 
+        {/* Section 5: Customer rights to view, edit, or delete data */}
         <Text style={styles.heading}>5. Your Rights</Text>
         <Text style={styles.paragraph}>
           You have the right to access, update, or request deletion of your personal data at any time. You can edit your profile information directly in the Account tab or contact us via chat for further assistance.
         </Text>
 
+        {/* Section 6: How to contact the bakery about privacy */}
         <Text style={styles.heading}>6. Contact Information</Text>
         <Text style={styles.paragraph}>
           If you have any questions regarding this privacy policy, you may contact us using the in-app chat feature or by emailing privacy@alizaybaking.com.
         </Text>
 
+        {/* Extra space at bottom of page */}
         <View style={{ height: 40 }} />
       </ScrollView>
     </SafeAreaView>
   );
 }
 
+// Privacy Policy screen styles
 const styles = StyleSheet.create({
+  // Main screen layout and top header bar styles
   container: { flex: 1, backgroundColor: COLORS.white },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -72,6 +92,7 @@ const styles = StyleSheet.create({
   },
   backBtn: { padding: 8 },
   headerTitle: { fontSize: 20, fontWeight: 'bold', color: COLORS.primaryDark },
+  // Scroll padding and text styles for dates, headings, and paragraphs
   scrollContent: { padding: SIZES.spacingLg },
   lastUpdated: { fontSize: 13, color: COLORS.gray, marginBottom: SIZES.spacingLg, fontStyle: 'italic' },
   heading: { fontSize: 16, fontWeight: 'bold', color: COLORS.primaryDark, marginBottom: 8, marginTop: 16 },

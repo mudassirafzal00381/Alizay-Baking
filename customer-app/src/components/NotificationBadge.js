@@ -1,13 +1,21 @@
-// src/components/NotificationBadge.js
+// Small red number circle shown on icons for unread alerts
+//  hides the badge when the count is zero and 
+// displays 99+ when notifications are more than 99.
+
+// Imports
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import COLORS from '../constants/colors';
 
+// Notification badge component
 const NotificationBadge = ({ count, style }) => {
+  // Hide badge when count is 0 or empty
   if (!count || count === 0) return null;
 
+  // Show "99+" for numbers above 99
   const displayCount = count > 99 ? '99+' : count;
 
+  // Red circle count pill
   return (
     <View style={[styles.badge, style]}>
       <Text style={styles.badgeText}>{displayCount}</Text>
@@ -15,6 +23,7 @@ const NotificationBadge = ({ count, style }) => {
   );
 };
 
+// Badge styles
 const styles = StyleSheet.create({
   badge: {
     position: 'absolute',
@@ -38,4 +47,5 @@ const styles = StyleSheet.create({
   }
 });
 
+// Export badge component
 export default NotificationBadge;

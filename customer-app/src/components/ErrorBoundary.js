@@ -1,29 +1,40 @@
-// src/components/ErrorBoundary.js
+// catches unexpected app errors 
+//  shows an error message with a Try Again button 
+// instead of a broken screen
+//  It allows users to try again and helps developers identify errors.
+
+// Imports
 import React, { Component } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView } from 'react-native';
 import COLORS from '../constants/colors';
 import { SIZES } from '../constants/theme';
 
+// Error boundary class component
 class ErrorBoundary extends Component {
+  // Initial error state
   constructor(props) {
     super(props);
     this.state = { hasError: false, error: null };
   }
 
+  // Turn on fallback UI when an error happens
   static getDerivedStateFromError(error) {
     return { hasError: true, error };
   }
 
+  // Log crash details in development mode
   componentDidCatch(error, errorInfo) {
     if (__DEV__) {
       console.error('ErrorBoundary caught an error:', error, errorInfo);
     }
   }
 
+  // Reset error state so user can try again
   handleReset = () => {
     this.setState({ hasError: false, error: null });
   };
 
+  // Show fallback crash screen or normal app screens
   render() {
     if (this.state.hasError) {
       return (
@@ -42,6 +53,7 @@ class ErrorBoundary extends Component {
   }
 }
 
+// Fallback screen styles
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -80,4 +92,5 @@ const styles = StyleSheet.create({
   }
 });
 
+// Export error boundary
 export default ErrorBoundary;

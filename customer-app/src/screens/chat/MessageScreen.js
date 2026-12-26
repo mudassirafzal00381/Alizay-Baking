@@ -1,33 +1,42 @@
-// src/screens/chat/MessageScreen.js
+//  Bottom Bar - Messages
+//  Live chat & sends photos & shares orders)
+
+
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, 
-  KeyboardAvoidingView, Platform, Keyboard, Image, Modal, 
-  ActivityIndicator, ScrollView, Animated, Alert
+import {
+  View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity,
+  KeyboardAvoidingView, Platform, Keyboard, Image, Modal,
+  ActivityIndicator, ScrollView, Animated
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
-import { Camera } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
-import { 
-  getChatId, initializeChat, subscribeToMessages, 
-  sendMessage, markMessagesAsRead, subscribeToTypingStatus, 
-  setUserTyping, sendImageMessage 
+import {
+  initializeChat, subscribeToMessages,
+  sendMessage, markMessagesAsRead, subscribeToTypingStatus,
+  setUserTyping, sendImageMessage, buildOrderInfo
 } from '../../firebase/chatService';
 import { getUserOrders } from '../../firebase/orderService';
 import COLORS from '../../constants/colors';
 import { SIZES, SHADOWS } from '../../constants/theme';
 import GlassCard from '../../components/GlassCard';
+import { ACTIVE_STATUSES, formatStatus } from '../../constants/orderConstants';
+import { prepareImage } from '../../utils/image';
+import { showAlert } from '../../utils/dialog';
+import { toNumber } from '../../utils/pricing';
+
 
 export default function MessageScreen() {
+
   const navigation = useNavigation();
   const route = useRoute();
   const { productInfo, orderInfo } = route.params || {};
   const { currentUser, userData } = useAuth() || { currentUser: { uid: 'guest' }, userData: { name: 'Guest' } };
 
+  // Chat messages and typing states
   const [chatId, setChatId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [inputText, setInputText] = useState('');
@@ -35,67 +44,78 @@ export default function MessageScreen() {
   const [isTyping, setIsTyping] = useState(false);
   const [selectedImage, setSelectedImage] = useState(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
-  
+
   // Modals & Attachments
   const [attachMenuVisible, setAttachMenuVisible] = useState(false);
   const [orderModalVisible, setOrderModalVisible] = useState(false);
   const [recentOrders, setRecentOrders] = useState([]);
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [viewingImageUrl, setViewingImageUrl] = useState(null);
-  
+
   // Banner
   const [showBanner, setShowBanner] = useState(!!productInfo);
-
   const flatListRef = useRef(null);
+  // creates a place to store the typing timer.
   const typingTimeoutRef = useRef(null);
+  // creates an animation value for the typing dots.
   const typingDotsAnim = useRef(new Animated.Value(0)).current;
 
+  const uid = currentUser?.uid && currentUser.uid !== 'guest' ? currentUser.uid : null;
+  const userName = userData?.name || 'Guest';
+  const introSentRef = useRef(false);
+
+  // Open the chat of the signed-in customer and listen for messages
   useEffect(() => {
-    let unsubscribeMessages = null;
-    let unsubscribeTyping = null;
+    if (!uid) return;
+    let active = true;
+    let openedChatId = null;
+    const stops = [];
 
     const setupChat = async () => {
-      if (!currentUser || currentUser.uid === 'guest') return;
-      
       try {
-        const id = await initializeChat(currentUser.uid, userData?.name || 'Guest');
+        const id = await initializeChat(uid, userName);
+        if (!active) return; // the screen was closed meanwhile
+        openedChatId = id;
         setChatId(id);
-
-        unsubscribeMessages = subscribeToMessages(id, (fetchedMessages) => {
+        stops.push(subscribeToMessages(id, (fetchedMessages) => {
           setMessages(fetchedMessages);
-          markMessagesAsRead(id, currentUser.uid);
-          // Scroll to bottom when new messages arrive
-          setTimeout(() => {
-            flatListRef.current?.scrollToEnd({ animated: true });
-          }, 200);
-        });
+          markMessagesAsRead(id, uid);
+        }));
+        stops.push(subscribeToTypingStatus(id, setAdminTyping));
 
-        unsubscribeTyping = subscribeToTypingStatus(id, (typingStatus) => {
-          setAdminTyping(typingStatus);
-        });
-
-        // Send initial product inquiry if provided
+        // Send the product question or order card once
+        if (introSentRef.current || (!productInfo && !orderInfo)) return;
+        introSentRef.current = true;
         if (productInfo) {
-          const introText = `Hi! I'm interested in ${productInfo.name} (PKR ${productInfo.price}). Can you help me?`;
-          await sendMessage(id, currentUser.uid, userData?.name || 'Guest', introText);
-        } else if (orderInfo) {
-          await sendMessage(id, currentUser.uid, userData?.name || 'Guest', '', null, orderInfo);
+          const price = toNumber(productInfo.price);
+          const priceText = price > 0 ? `PKR ${price.toLocaleString()}` : 'price on request';
+          await sendMessage(id, uid, userName, `Hi! I'm interested in ${productInfo.name} (${priceText}). Can you help me?`);
+        } else {
+          await sendMessage(id, uid, userName, '', null, orderInfo);
         }
-
       } catch (error) {
         console.error('Chat setup error', error);
+        if (active) showAlert('Message not sent', 'Please check your connection and try again.');
       }
     };
-
     setupChat();
 
-    // Typing dot animation loop
-    Animated.loop(
+    return () => {
+      active = false;
+      stops.forEach(stop => stop());
+      if (openedChatId) setUserTyping(openedChatId, false);
+    };
+  }, [uid]);
+
+  // Typing dots animation and keyboard scrolling
+  useEffect(() => {
+    const typingLoop = Animated.loop(
       Animated.sequence([
         Animated.timing(typingDotsAnim, { toValue: 1, duration: 500, useNativeDriver: true }),
         Animated.timing(typingDotsAnim, { toValue: 0, duration: 500, useNativeDriver: true })
       ])
-    ).start();
+    );
+    typingLoop.start();
 
     // Keyboard listener
     const keyboardDidShowListener = Keyboard.addListener('keyboardDidShow', () => {
@@ -104,131 +124,135 @@ export default function MessageScreen() {
       }, 100);
     });
 
+    // stops unnecessary listeners and timers 
+    // to keep the app clean and prevent unwanted background activity.
+
     return () => {
-      if (unsubscribeMessages) unsubscribeMessages();
-      if (unsubscribeTyping) unsubscribeTyping();
-      if (chatId && currentUser) setUserTyping(chatId, false);
+      typingLoop.stop();
       keyboardDidShowListener.remove();
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     };
   }, []);
 
+  // Send text or image message
+  const isSending = useRef(false);
   const handleSendText = async () => {
     if (!inputText.trim() && !selectedImage) return;
-    if (!chatId) return;
-    
+    if (!chatId || isSending.current) return;
+    isSending.current = true;
+    // user sends a message, this code removes extra spaces, 
+    // clears the input box,
+    //  closes the attachment menu, and stops the typing indicator.
     const textToSend = inputText.trim();
     setInputText('');
     setAttachMenuVisible(false);
     setUserTyping(chatId, false);
     setIsTyping(false);
-    
+
+    // uploads and sends the selected image to the chat, 
+    // then clears the image selection.
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     try {
       if (selectedImage) {
         setIsUploadingImage(true);
-        await sendImageMessage(chatId, currentUser.uid, userData?.name || 'Guest', selectedImage.uri || selectedImage, selectedImage.base64);
+        await sendImageMessage(chatId, uid, userName, selectedImage.uri);
         setSelectedImage(null);
-        setIsUploadingImage(false);
       }
-      
-      if (textToSend) {
-        await sendMessage(chatId, currentUser.uid, userData?.name || 'Guest', textToSend);
-      }
+      if (textToSend) await sendMessage(chatId, uid, userName, textToSend);
     } catch (e) {
-      console.error(e);
+      // Give the customer their text back so that they can try again
+      setInputText(current => current || textToSend);
+      showAlert('Error', 'Failed to send message.');
+    } finally {
+      isSending.current = false;
       setIsUploadingImage(false);
-      Alert.alert('Error', 'Failed to send message.');
     }
   };
 
+  // Update customer typing status in Firestore
+  // show while tuping ,2 sec stop -hide 
   const handleTextChange = (text) => {
     setInputText(text);
     if (!isTyping && chatId) {
       setIsTyping(true);
       setUserTyping(chatId, true);
     }
-    
+
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-    
+
     typingTimeoutRef.current = setTimeout(() => {
       setIsTyping(false);
       if (chatId) setUserTyping(chatId, false);
     }, 2000);
   };
 
+  // Pick photo from camera or gallery
   const handlePickImage = async (useCamera = false) => {
     setAttachMenuVisible(false);
-    
+
     try {
       if (useCamera) {
         const { status } = await ImagePicker.requestCameraPermissionsAsync();
         if (status !== 'granted') {
-          Alert.alert('Permission needed', 'Please allow camera access to take a photo.');
+          showAlert('Permission needed', 'Please allow camera access to take a photo.');
           return;
         }
       } else {
         const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (status !== 'granted') {
-          Alert.alert('Permission needed', 'Please allow gallery access to pick an image.');
+          showAlert('Permission needed', 'Please allow gallery access to pick an image.');
           return;
         }
       }
-      
-      const result = useCamera 
-        ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 0.5, base64: true })
-        : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 0.5, base64: true });
-      
+
+      const result = useCamera
+        ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 0.8 })
+        : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 0.8 });
+
       if (!result.canceled && result.assets && result.assets.length > 0) {
-        setSelectedImage({ uri: result.assets[0].uri, base64: result.assets[0].base64 });
+        setSelectedImage({ uri: await prepareImage(result.assets[0].uri) });
       }
     } catch (error) {
-      console.error('Image pick error', error);
-      Alert.alert('Error', 'An error occurred while picking the image.');
+      showAlert('Photo not added', error?.message || 'An error occurred while picking the image.');
     }
   };
 
+  // Load active orders to share
   const handleOpenOrderPicker = async () => {
     setAttachMenuVisible(false);
     setOrderModalVisible(true);
-    if (currentUser?.uid !== 'guest') {
-      const orders = await getUserOrders(currentUser.uid);
-      const ACTIVE_STATUSES = ['placed', 'confirmed', 'baking', 'decorating', 'out_for_delivery'];
-      const activeOrders = orders.filter(o => ACTIVE_STATUSES.includes(o.status));
-      setRecentOrders(activeOrders);
+    if (!uid) return;
+    try {
+      const orders = await getUserOrders(uid);
+      setRecentOrders(orders.filter(o => ACTIVE_STATUSES.includes(o.status || 'placed')));
+    } catch (error) {
+      setOrderModalVisible(false);
+      showAlert('Error', error.message);
     }
   };
 
+  // Send selected order card in chat
   const handleShareOrder = async (order) => {
     setOrderModalVisible(false);
     if (!chatId) return;
-    
-    const info = {
-      orderId: order.id,
-      status: order.status,
-      totalAmount: order.totalAmount,
-      deliveryDate: order.deliveryDate,
-      deliveryTime: order.deliveryTime,
-      fulfillmentType: order.fulfillmentType,
-      paymentMethod: order.paymentMethod,
-      deliveryAddress: order.deliveryAddress,
-      deliveryCity: order.deliveryCity,
-      specialInstructions: order.specialInstructions,
-      userName: order.userName,
-      userPhone: order.userPhone,
-      items: order.products || []
-    };
-    await sendMessage(chatId, currentUser.uid, userData?.name || 'Guest', '', null, info);
+    try {
+      await sendMessage(chatId, uid, userName, '', null, buildOrderInfo(order));
+    } catch (error) {
+      showAlert('Error', 'Failed to share the order. Please try again.');
+    }
   };
 
+  // shows the message sending time in a simple format, like 9:30 PM.
   const formatTime = (timestamp) => {
     if (!timestamp) return '';
     const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
     return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
+  // Render individual chat message bubble
   const renderMessage = ({ item, index }) => {
     const isMe = item.senderId === currentUser?.uid;
-    
+
     // Check if we need date separator
     let showDate = false;
     let dateStr = '';
@@ -241,13 +265,14 @@ export default function MessageScreen() {
         showDate = true;
       }
     }
-    
+
     if (showDate && item.timestamp) {
       const d = item.timestamp.toDate ? item.timestamp.toDate() : new Date(item.timestamp);
       const today = new Date();
       if (d.toDateString() === today.toDateString()) dateStr = 'Today';
       else dateStr = d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' });
     }
+
 
     return (
       <View>
@@ -256,34 +281,39 @@ export default function MessageScreen() {
             <Text style={styles.dateSeparatorText}>{dateStr}</Text>
           </View>
         ) : null}
-        
+
         <View style={[styles.messageRow, isMe ? styles.messageRowMe : styles.messageRowOther]}>
           <View style={[styles.bubble, isMe ? styles.bubbleMe : styles.bubbleOther]}>
-            {!isMe && index > 0 && messages[index-1]?.senderId === currentUser?.uid && (
+            {!isMe && index > 0 && messages[index - 1]?.senderId === currentUser?.uid && (
               <Text style={styles.adminName}>Alizay Baking</Text>
             )}
-            
+
+
+            {/* message -text ,display chat  */}
             {item.messageType === 'text' && (
               <Text style={[styles.messageText, isMe ? styles.messageTextMe : styles.messageTextOther]}>
                 {item.text}
               </Text>
             )}
-            
+
+            {/* message -image  ,display chat , open full view */}
             {item.messageType === 'image' && (
               <TouchableOpacity onPress={() => { setViewingImageUrl(item.imageUrl); setImageViewerVisible(true); }}>
                 <Image source={{ uri: item.imageUrl }} style={styles.messageImage} />
               </TouchableOpacity>
             )}
-            
+
+            {/* Displays order details in the chat, order number, status, 
+            delivery date, pickup or delivery type, and payment method. */}
             {item.messageType === 'order' && item.orderInfo && (
               <View style={styles.orderBubble}>
                 <Text style={styles.orderBubbleHeader}>📦 Order Details</Text>
                 <Text style={[styles.messageText, isMe ? styles.messageTextMe : styles.messageTextOther, { fontWeight: 'bold', marginBottom: 2 }]}>
-                  Order #{item.orderInfo.orderId.slice(0,8).toUpperCase()}
+                  Order #{String(item.orderInfo.orderId || '').slice(0, 8).toUpperCase()}
                 </Text>
                 {item.orderInfo.status && (
                   <Text style={[styles.messageText, isMe ? styles.messageTextMe : styles.messageTextOther, { fontSize: 12 }]}>
-                    Status: {item.orderInfo.status}
+                    Status: {formatStatus(item.orderInfo.status)}
                   </Text>
                 )}
                 {item.orderInfo.deliveryDate && (
@@ -299,12 +329,14 @@ export default function MessageScreen() {
                   )}
                   {item.orderInfo.paymentMethod && (
                     <Text style={[styles.messageText, isMe ? styles.messageTextMe : styles.messageTextOther, { fontSize: 11, fontStyle: 'italic' }]}>
-                      💳 {item.orderInfo.paymentMethod.toUpperCase()}
+                      💵 COD
                     </Text>
                   )}
                 </View>
 
                 {/* Additional Details */}
+                {/* the customer and admin see order details, track orders, 
+                view cake requests, and know when messages were sent or read */}
                 <View style={{ marginVertical: 4 }}>
                   {item.orderInfo.userName && (
                     <Text style={[styles.messageText, isMe ? styles.messageTextMe : styles.messageTextOther, { fontSize: 11 }]}>
@@ -342,9 +374,9 @@ export default function MessageScreen() {
               </View>
             )}
 
-            {item.messageType === 'custom_cake' && (
+            {['custom_cake', 'custom_order'].includes(item.messageType) && (
               <View style={styles.orderBubble}>
-                <Text style={styles.orderBubbleHeader}>🍰 Custom Cake Request</Text>
+                <Text style={styles.orderBubbleHeader}>🍰 Custom Order Request</Text>
                 <Text style={[styles.messageText, isMe ? styles.messageTextMe : styles.messageTextOther, { fontSize: 13, fontWeight: '500' }]}>
                   {item.text}
                 </Text>
@@ -373,6 +405,8 @@ export default function MessageScreen() {
     );
   };
 
+  // UI
+  // TEXT
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.header}>
@@ -380,12 +414,14 @@ export default function MessageScreen() {
           <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
             <Ionicons name="chevron-back" size={28} color={COLORS.black} />
           </TouchableOpacity>
-          <Image 
-            source={require('../../../assets/logo.png')} 
-            style={styles.headerLogo} 
-            resizeMode="contain" 
+          {/* logo */}
+          <Image
+            source={require('../../../assets/logo.png')}
+            style={styles.headerLogo}
+            resizeMode="contain"
           />
         </View>
+        {/* TEXT */}
         <View style={styles.headerCenter}>
           <View>
             <Text style={styles.headerName}>Alizay Baking</Text>
@@ -397,11 +433,12 @@ export default function MessageScreen() {
         </View>
       </View>
 
+      {/* customer opens chat from a product page. */}
       {showBanner && productInfo && (
         <GlassCard style={styles.contextBanner}>
           <View style={{ flex: 1 }}>
             <Text style={styles.bannerTitle}>Inquiring about: {productInfo.name}</Text>
-            <Text style={styles.bannerPrice}>PKR {productInfo.price}</Text>
+            <Text style={styles.bannerPrice}>{toNumber(productInfo.price) > 0 ? `PKR ${toNumber(productInfo.price).toLocaleString()}` : 'Price on request'}</Text>
           </View>
           <TouchableOpacity onPress={() => setShowBanner(false)}>
             <Text style={styles.bannerClose}>✕</Text>
@@ -409,10 +446,11 @@ export default function MessageScreen() {
         </GlassCard>
       )}
 
-      <KeyboardAvoidingView 
-        style={styles.keyboardAvoid} 
+      <KeyboardAvoidingView
+        style={styles.keyboardAvoid}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
+        {/* chat mesage scroll,bottom new message  */}
         <FlatList
           ref={flatListRef}
           data={messages}
@@ -424,6 +462,7 @@ export default function MessageScreen() {
           onLayout={() => flatListRef.current?.scrollToEnd({ animated: false })}
         />
 
+        {/* 3 animated dots ,admin typing  */}
         {adminTyping && (
           <View style={styles.typingContainer}>
             <View style={[styles.bubble, styles.bubbleOther, styles.typingBubble]}>
@@ -434,12 +473,15 @@ export default function MessageScreen() {
           </View>
         )}
 
+        {/* Shows the selected photo before sending it. */}
         {selectedImage && (
           <View style={styles.previewContainer}>
             <Image source={{ uri: selectedImage.uri || selectedImage }} style={styles.previewImage} />
-            <TouchableOpacity 
-              style={styles.removePreviewBtn} 
-              onPress={() => setSelectedImage(null)} 
+
+            {/* Button to remove the selected photo before sending */}
+            <TouchableOpacity
+              style={styles.removePreviewBtn}
+              onPress={() => setSelectedImage(null)}
               disabled={isUploadingImage}
             >
               <Text style={styles.removePreviewText}>✕</Text>
@@ -447,14 +489,19 @@ export default function MessageScreen() {
           </View>
         )}
 
+        {/* BOTTOM BAR */}
+
+        {/* Bottom chat bar: attach button, message box
+        , camera button, and send button */}
         <View style={styles.inputContainer}>
-          <TouchableOpacity 
-            style={styles.attachBtn} 
+          <TouchableOpacity
+            style={styles.attachBtn}
             onPress={() => setAttachMenuVisible(!attachMenuVisible)}
           >
             <Text style={styles.attachIcon}>📎</Text>
           </TouchableOpacity>
-          
+
+          {/* Text box where the customer types a message */}
           <TextInput
             style={styles.textInput}
             value={inputText}
@@ -463,14 +510,16 @@ export default function MessageScreen() {
             multiline
             maxLength={500}
           />
-          
+
+          {/* Quick camera button shown when no text or photo is entered */}
           {inputText.length === 0 && !selectedImage ? (
             <TouchableOpacity style={styles.cameraBtn} onPress={() => handlePickImage(true)}>
               <Text style={styles.cameraIcon}>📷</Text>
             </TouchableOpacity>
           ) : null}
 
-          <TouchableOpacity 
+          {/* Send button to send the typed message or selected photo */}
+          <TouchableOpacity
             style={[styles.sendBtn, (!inputText.trim() && !selectedImage) && styles.sendBtnDisabled]}
             onPress={handleSendText}
             disabled={(!inputText.trim() && !selectedImage) || isUploadingImage}
@@ -479,16 +528,22 @@ export default function MessageScreen() {
           </TouchableOpacity>
         </View>
 
+        {/* Pop-up attach menu with 
+        Camera, Gallery, and Share Order options */}
         {attachMenuVisible && (
           <View style={styles.attachMenu}>
+
+            {/* Option to take a photo using the camera */}
             <TouchableOpacity style={styles.attachMenuItem} onPress={() => handlePickImage(true)}>
               <Text style={styles.attachMenuEmoji}>📷</Text>
               <Text style={styles.attachMenuText}>Camera</Text>
             </TouchableOpacity>
+            {/* Option to pick a photo from the phone gallery */}
             <TouchableOpacity style={styles.attachMenuItem} onPress={() => handlePickImage(false)}>
               <Text style={styles.attachMenuEmoji}>🖼️</Text>
               <Text style={styles.attachMenuText}>Gallery</Text>
             </TouchableOpacity>
+            {/* Option to open the Share Order popup */}
             <TouchableOpacity style={styles.attachMenuItem} onPress={handleOpenOrderPicker}>
               <Text style={styles.attachMenuEmoji}>📦</Text>
               <Text style={styles.attachMenuText}>Share Order</Text>
@@ -497,16 +552,18 @@ export default function MessageScreen() {
         )}
       </KeyboardAvoidingView>
 
-      {/* ORDER PICKER MODAL */}
-      <Modal visible={orderModalVisible} transparent animationType="slide">
+      {/* Pop-up window to pick an active order and share it in chat */}
+      <Modal visible={orderModalVisible} transparent animationType="slide" onRequestClose={() => setOrderModalVisible(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            {/* Pop-up header with title and close (X) button */}
             <View style={styles.modalHeaderRow}>
               <Text style={styles.modalTitle}>Share an Order</Text>
               <TouchableOpacity onPress={() => setOrderModalVisible(false)}>
                 <Text style={styles.closeIconText}>✕</Text>
               </TouchableOpacity>
             </View>
+            {/* Horizontal scrollable list of the customer's active orders */}
             <FlatList
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -514,7 +571,9 @@ export default function MessageScreen() {
               data={recentOrders}
               keyExtractor={item => item.id}
               renderItem={({ item }) => {
+                // Join product names into one short summary line
                 const itemsSummary = (item.products || []).map(p => `${p.quantity}x ${p.productName}`).join(', ');
+                // Choose badge color based on order status
                 const getStatusColor = (status) => {
                   if (status === 'delivered') return COLORS.primary;
                   if (status === 'cancelled' || status === 'rejected') return COLORS.error;
@@ -522,35 +581,39 @@ export default function MessageScreen() {
                   return '#FF9500';
                 };
                 return (
-                <View style={[styles.orderListItem, SHADOWS.medium]}>
-                  <View style={{ width: '100%' }}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                      <Text style={styles.orderListId}>#{item.id.slice(0,8).toUpperCase()}</Text>
-                      <View style={[styles.miniStatusBadge, { backgroundColor: getStatusColor(item.status) }]}>
-                        <Text style={styles.miniStatusText}>{item.status.replace('_', ' ').toUpperCase()}</Text>
+                  <View style={[styles.orderListItem, SHADOWS.medium]}>
+                    <View style={{ width: '100%' }}>
+                      {/* Order ID and status badge */}
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                        <Text style={styles.orderListId}>#{item.id.slice(0, 8).toUpperCase()}</Text>
+                        <View style={[styles.miniStatusBadge, { backgroundColor: getStatusColor(item.status) }]}>
+                          <Text style={styles.miniStatusText}>{formatStatus(item.status)}</Text>
+                        </View>
+                      </View>
+
+                      {/* Delivery date and time row */}
+                      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+                        <Ionicons name="calendar-outline" size={14} color={COLORS.gray} style={{ marginRight: 6 }} />
+                        <Text style={styles.orderListDate} numberOfLines={1}>{item.deliveryDate} {item.deliveryTime ? `• ${item.deliveryTime}` : ''}</Text>
+                      </View>
+
+                      {/* Short list of items inside this order */}
+                      <View style={styles.orderSummaryBox}>
+                        <Ionicons name="bag-handle-outline" size={14} color={COLORS.primaryDark} style={{ marginRight: 6, marginTop: 2 }} />
+                        <Text style={{ flex: 1, fontSize: 11, color: COLORS.primaryDark, fontStyle: 'italic', lineHeight: 16 }} numberOfLines={2}>
+                          {itemsSummary || 'No items'}
+                        </Text>
                       </View>
                     </View>
-                    
-                    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-                       <Ionicons name="calendar-outline" size={14} color={COLORS.gray} style={{ marginRight: 6 }} />
-                       <Text style={styles.orderListDate} numberOfLines={1}>{item.deliveryDate} {item.deliveryTime ? `• ${item.deliveryTime}` : ''}</Text>
-                    </View>
 
-                    <View style={styles.orderSummaryBox}>
-                      <Ionicons name="bag-handle-outline" size={14} color={COLORS.primaryDark} style={{ marginRight: 6, marginTop: 2 }} />
-                      <Text style={{ flex: 1, fontSize: 11, color: COLORS.primaryDark, fontStyle: 'italic', lineHeight: 16 }} numberOfLines={2}>
-                         {itemsSummary || 'No items'}
-                      </Text>
-                    </View>
+                    {/* Button to send this order card into chat */}
+                    <TouchableOpacity onPress={() => handleShareOrder(item)}>
+                      <LinearGradient colors={[COLORS.primary, COLORS.primaryDark]} style={styles.orderShareBtn}>
+                        <Ionicons name="paper-plane" size={14} color={COLORS.white} style={{ marginRight: 6 }} />
+                        <Text style={styles.orderShareBtnText}>Share Order</Text>
+                      </LinearGradient>
+                    </TouchableOpacity>
                   </View>
-                  
-                  <TouchableOpacity onPress={() => handleShareOrder(item)}>
-                    <LinearGradient colors={[COLORS.primary, COLORS.primaryDark]} style={styles.orderShareBtn}>
-                      <Ionicons name="paper-plane" size={14} color={COLORS.white} style={{ marginRight: 6 }} />
-                      <Text style={styles.orderShareBtnText}>Share Order</Text>
-                    </LinearGradient>
-                  </TouchableOpacity>
-                </View>
                 );
               }}
               ListEmptyComponent={<Text style={styles.emptyText}>No recent orders found.</Text>}
@@ -559,12 +622,14 @@ export default function MessageScreen() {
         </View>
       </Modal>
 
-      {/* IMAGE VIEWER MODAL */}
+      {/* Full-screen photo viewer popup when customer taps a chat image */}
       <Modal visible={imageViewerVisible} transparent={false} animationType="fade">
         <SafeAreaView style={styles.imageViewerContainer}>
+          {/* Close (X) button for full-screen photo viewer */}
           <TouchableOpacity style={styles.closeImageBtn} onPress={() => setImageViewerVisible(false)}>
             <Text style={styles.closeImageText}>✕</Text>
           </TouchableOpacity>
+          {/* Zoomable container showing the tapped chat photo */}
           <ScrollView maximumZoomScale={3} minimumZoomScale={1} contentContainerStyle={styles.imageScrollContainer}>
             {viewingImageUrl && (
               <Image source={{ uri: viewingImageUrl }} style={styles.fullScreenImage} resizeMode="contain" />
@@ -573,7 +638,7 @@ export default function MessageScreen() {
         </SafeAreaView>
       </Modal>
 
-      {/* UPLOADING OVERLAY */}
+      {/* Loading popup shown while a photo is being sent */}
       <Modal visible={isUploadingImage} transparent animationType="fade">
         <View style={styles.modalOverlayCenter}>
           <View style={styles.uploadingModalContent}>
@@ -587,7 +652,10 @@ export default function MessageScreen() {
   );
 }
 
+// Chat screen styles
+// CSS
 const styles = StyleSheet.create({
+  // Main screen layout and top header styles
   container: { flex: 1, backgroundColor: COLORS.white },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start',
@@ -597,14 +665,16 @@ const styles = StyleSheet.create({
   headerLeft: { flexDirection: 'row', alignItems: 'center' },
   backBtn: { padding: 4, marginRight: 4 },
   headerLogo: {
-    width: 36, height: 36, borderRadius: 18, 
+    width: 36, height: 36, borderRadius: 18,
     marginRight: SIZES.spacingSm, borderWidth: 1, borderColor: COLORS.lightGray
   },
+  // Bakery name and green online indicator styles
   headerCenter: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   headerName: { fontSize: 16, fontWeight: 'bold', color: COLORS.black },
   onlineRow: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
   onlineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.success, marginRight: 4 },
   onlineText: { fontSize: 12, color: COLORS.gray },
+  // Top product inquiry banner card style
   contextBanner: {
     flexDirection: 'row', alignItems: 'center', margin: SIZES.spacingMd,
     padding: SIZES.spacingMd, backgroundColor: 'rgba(135, 206, 235, 0.1)',

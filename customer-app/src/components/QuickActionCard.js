@@ -1,12 +1,15 @@
-// src/components/QuickActionCard.js
-// Compact horizontal action tile with gradient background
+// creates small colorful buttons on Home screen for different occasions.
+//  Each button shows an emoji and occasion name,
+//  and customers can tap it to open the related section.
 
+// Imports
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS } from '../constants/colors';
 import { SHADOWS } from '../constants/theme';
 
+// Quick action card component
 const QuickActionCard = ({ action, onPress }) => {
   return (
     <TouchableOpacity onPress={onPress} activeOpacity={0.8}>
@@ -23,6 +26,7 @@ const QuickActionCard = ({ action, onPress }) => {
   );
 };
 
+// Card styles
 const styles = StyleSheet.create({
   card: {
     width: 100,
@@ -45,4 +49,5 @@ const styles = StyleSheet.create({
   },
 });
 
+// Export quick action card
 export default QuickActionCard;

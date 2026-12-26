@@ -1,36 +1,47 @@
-// src/screens/orders/OrderTrackingScreen.js
+// Track Order Placed -> Confirmed -> Baking -> Delivered)
+
+// Import React, React Native UI, navigation, Firebase live listeners, and app theme
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../../firebase/config';
-import { subscribeToOrder } from '../../firebase/orderService';
-import { ORDER_STATUS } from '../../constants/orderConstants';
+import { subscribeToOrder, cancelOrder } from '../../firebase/orderService';
+import { ORDER_STATUS, CANCELLABLE_STATUSES } from '../../constants/orderConstants';
 import COLORS from '../../constants/colors';
 import { SIZES, SHADOWS } from '../../constants/theme';
 import GlassCard from '../../components/GlassCard';
 import Toast from 'react-native-toast-message';
+import { getRequestChoices } from '../../utils/customRequest';
+import { toLocalDateString } from '../../utils/date';
+import { confirmAction } from '../../utils/dialog';
+import EmptyState from '../../components/EmptyState';
 
+// Tracking steps specifically for Custom Cake Requests (from Submitted to Confirmed)
 const CUSTOM_ORDER_STATUS = [
+  // Step 1: Customer submitted custom cake form
   {
     key: 'pending_review',
     label: 'Request Submitted',
     emoji: '📝',
     description: 'Custom cake request submitted successfully'
   },
+  // Step 2: Admin and customer chatting about cake details
   {
     key: 'under_discussion',
     label: 'Under Discussion',
     emoji: '💬',
     description: 'We are discussing customization details in chat'
   },
+  // Step 3: Admin sent custom price quote
   {
     key: 'quote_sent',
     label: 'Quotation Sent',
     emoji: '💰',
     description: 'Quotation sent. Check details in chat'
   },
+  // Step 4: Admin confirmed and created the order
   {
     key: 'confirmed',
     label: 'Order Confirmed',
@@ -39,53 +50,82 @@ const CUSTOM_ORDER_STATUS = [
   }
 ];
 
+// Orders that the bakery has not accepted yet sit on the first timeline step
+const WAITING_STATUS = {
+  waiting_for_approval: { label: 'Waiting for Approval', emoji: '⏳', description: 'Same-day order: we are checking if we can bake it in time' },
+  pending: { label: 'Pending', emoji: '⏳', description: 'We have received your order and will confirm it soon' }
+};
+
+// Timeline for one order. Pickup orders are never "out for delivery".
+export const getTimeline = (order) => {
+  if (order.isCustomRequest) return CUSTOM_ORDER_STATUS;
+  if (order.fulfillmentType !== 'pickup') return ORDER_STATUS;
+  return ORDER_STATUS.map(step => (step.key === 'out_for_delivery'
+    ? { ...step, label: 'Ready for Pickup', emoji: '🏪', description: 'Your order is ready to collect' }
+    : step));
+};
+
+// Main Order Tracking screen showing live status updates
 export default function OrderTrackingScreen() {
+  // Get navigation tools and passed orderId / isCustomRequest flag
   const navigation = useNavigation();
   const route = useRoute();
   const { orderId, isCustomRequest } = route.params || {};
 
+  // States for live order data and whether the Order Summary card is expanded
   const [order, setOrder] = useState(null);
   const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
-  
+  const [problem, setProblem] = useState('');
+  const [isCancelling, setIsCancelling] = useState(false);
+  const previousStatus = useRef(null);
+
+  // Pulsing animation value for the active status dot and progress bar
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
+  // Listen live to Firebase so order status updates automatically on screen
   useEffect(() => {
     if (!orderId) {
-      Toast.show({ type: 'error', text1: 'Error', text2: 'No ID provided' });
-      navigation.goBack();
+      setProblem('Order not found');
       return;
     }
+    setOrder(null);
+    setProblem('');
+    previousStatus.current = null;
 
     let unsubscribe;
+    // Listen to customOrders collection for custom cakes, or regular orders collection
     if (isCustomRequest) {
       const docRef = doc(db, 'customOrders', orderId);
       unsubscribe = onSnapshot(docRef, (docSnap) => {
         if (docSnap.exists()) {
-          setOrder({ id: docSnap.id, ...docSnap.data(), isCustomRequest: true });
+          setOrder({ ...docSnap.data(), id: docSnap.id, isCustomRequest: true });
         } else {
-          Toast.show({ type: 'error', text1: 'Error', text2: 'Custom request not found' });
-          navigation.goBack();
+          setProblem('Custom request not found');
         }
       }, (error) => {
         console.error("Error subscribing to custom request:", error);
+        setProblem('Could not load this request. Please try again.');
       });
     } else {
       unsubscribe = subscribeToOrder(orderId, (orderData) => {
         setOrder(orderData);
-        if (orderData.status === 'delivered') {
+        // Celebrate only when the delivery happens while the customer is watching
+        if (orderData.status === 'delivered' && previousStatus.current && previousStatus.current !== 'delivered') {
           Toast.show({ type: 'success', text1: 'Your order has arrived! 🎉' });
         }
-      });
+        previousStatus.current = orderData.status;
+      }, setProblem);
     }
 
+    // Stop live Firebase listener when leaving this screen
     return () => {
       if (unsubscribe) unsubscribe();
     };
   }, [orderId, isCustomRequest]);
 
+  // Loop a smooth fade in/out pulse animation for the current active status
   useEffect(() => {
-    // Pulse animation for active status
-    Animated.loop(
+    const pulse = Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
           toValue: 0.4,
@@ -98,9 +138,45 @@ export default function OrderTrackingScreen() {
           useNativeDriver: true,
         })
       ])
-    ).start();
+    );
+    pulse.start();
+    return () => pulse.stop();
   }, []);
 
+  // Cancel an order that the bakery has not accepted yet
+  const handleCancel = () => {
+    confirmAction({
+      title: 'Cancel Order',
+      message: 'Are you sure you want to cancel this order?',
+      confirmLabel: 'Cancel Order',
+      onConfirm: async () => {
+        setIsCancelling(true);
+        try {
+          await cancelOrder(orderId);
+          Toast.show({ type: 'success', text1: 'Order cancelled' });
+        } catch (error) {
+          Toast.show({ type: 'error', text1: 'Could not cancel', text2: error.message });
+        } finally {
+          setIsCancelling(false);
+        }
+      }
+    });
+  };
+
+  // The order was deleted or cannot be loaded
+  if (problem) {
+    return (
+      <SafeAreaView style={styles.centerContainer}>
+        <EmptyState
+          title={problem}
+          buttonLabel="Go Back"
+          onButtonPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('MainTabs'))}
+        />
+      </SafeAreaView>
+    );
+  }
+
+  // Show simple loading message while waiting for order data from Firebase
   if (!order) {
     return (
       <SafeAreaView style={styles.centerContainer}>
@@ -109,35 +185,46 @@ export default function OrderTrackingScreen() {
     );
   }
 
-  const timelineSteps = order.isCustomRequest ? CUSTOM_ORDER_STATUS : ORDER_STATUS;
-  const currentStatusIndex = timelineSteps.findIndex(s => s.key === order.status);
-  const currentStatusObj = timelineSteps[currentStatusIndex] || timelineSteps[0];
+  // Pick timeline steps and check whether order is Delivered, Cancelled, or Rejected
+  const timelineSteps = getTimeline(order);
+  const currentStatusIndex = Math.max(0, timelineSteps.findIndex(s => s.key === order.status));
+  const currentStatusObj = WAITING_STATUS[order.status] || timelineSteps[currentStatusIndex];
   const isDelivered = order.status === 'delivered';
   const isCancelled = order.status === 'cancelled';
   const isRejected = order.status === 'rejected';
+  const canCancel = !order.isCustomRequest && CANCELLABLE_STATUSES.includes(order.status || 'placed');
+  const whenText = [order.deliveryDate, order.deliveryTime].filter(Boolean).join(' • ') || 'To be confirmed';
+  // Bar follows the real step instead of a fixed 60%
+  const progress = `${Math.round(((currentStatusIndex + 1) / timelineSteps.length) * 100)}%`;
 
+  // Main Order Tracking screen layout
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      {/* Top header bar with Back button, "Track Order" title, and short Order ID */}
       <View style={styles.header}>
+        {/* Go back to previous screen */}
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
           <Text style={styles.backButtonIcon}>←</Text>
         </TouchableOpacity>
         <View style={styles.headerTitleContainer}>
           <Text style={styles.headerTitle}>Track Order</Text>
-          <Text style={styles.headerSubtitle}>#{orderId.slice(0,8).toUpperCase()}</Text>
+          <Text style={styles.headerSubtitle}>#{orderId.slice(0, 8).toUpperCase()}</Text>
         </View>
+        {/* Empty spacer to keep header title centered */}
         <View style={{ width: 40 }} />
       </View>
 
+      {/* Scrollable live order tracking page */}
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        
-        {/* CURRENT STATUS CARD */}
+
+        {/* Big current status card showing emoji, status title, pulsing dot, and message */}
         <GlassCard style={styles.statusCard}>
-          <Text style={styles.largeEmoji}>{isRejected ? '❌' : currentStatusObj.emoji}</Text>
+          <Text style={styles.largeEmoji}>{isRejected || isCancelled ? '❌' : currentStatusObj.emoji}</Text>
           <View style={styles.statusRow}>
             <Text style={styles.statusLabel}>
               {isCancelled ? 'Cancelled' : isRejected ? 'Rejected' : currentStatusObj.label}
             </Text>
+            {/* Pulsing dot shown while the order is still in progress */}
             {!isDelivered && !isCancelled && !isRejected && (
               <Animated.View style={[styles.pulseDot, { opacity: pulseAnim }]} />
             )}
@@ -147,10 +234,11 @@ export default function OrderTrackingScreen() {
           </Text>
         </GlassCard>
 
-        {/* VERTICAL TIMELINE */}
+        {/* Vertical step-by-step order progress timeline (hidden if cancelled or rejected) */}
         {!isCancelled && !isRejected && (
           <GlassCard style={styles.timelineCard}>
             {timelineSteps.map((step, index) => {
+              // Check if this step is completed, active right now, upcoming, or the final step
               const isCompleted = index < currentStatusIndex || isDelivered;
               const isCurrent = index === currentStatusIndex && !isDelivered;
               const isUpcoming = index > currentStatusIndex && !isDelivered;
@@ -158,7 +246,7 @@ export default function OrderTrackingScreen() {
 
               return (
                 <View key={step.key} style={styles.stepRow}>
-                  {/* Indicator Column */}
+                  {/* Left column: step circle (checkmark or pulsing dot) and connecting vertical line */}
                   <View style={styles.indicatorCol}>
                     <View style={[
                       styles.stepCircle,
@@ -177,7 +265,7 @@ export default function OrderTrackingScreen() {
                     )}
                   </View>
 
-                  {/* Content Column */}
+                  {/* Right column: step title, description, In Progress label, and timestamp */}
                   <View style={styles.contentCol}>
                     <Text style={[
                       styles.stepLabel,
@@ -206,39 +294,35 @@ export default function OrderTrackingScreen() {
           </GlassCard>
         )}
 
-        {/* ORDER SUMMARY */}
+        {/* Expandable Order / Request Summary card (tap View or Hide to open details) */}
         <GlassCard style={styles.summaryCard}>
-          <TouchableOpacity 
-            style={styles.summaryHeader} 
+          {/* Tappable header row to open or close summary details */}
+          <TouchableOpacity
+            style={styles.summaryHeader}
             onPress={() => setIsSummaryExpanded(!isSummaryExpanded)}
           >
             <Text style={styles.summaryTitle}>{order.isCustomRequest ? 'Request Summary' : 'Order Summary'}</Text>
             <Text style={styles.summaryToggle}>{isSummaryExpanded ? 'Hide' : 'View'}</Text>
           </TouchableOpacity>
-          
+
+          {/* Show Custom Cake specs or regular order bill breakdown when expanded */}
           {isSummaryExpanded && (
             order.isCustomRequest ? (
               <View style={styles.summaryDetails}>
                 <View style={styles.summaryRow}>
                   <Text style={styles.summaryText}>Request ID</Text>
-                  <Text style={styles.summaryValue}>#{orderId.slice(0,8).toUpperCase()}</Text>
+                  <Text style={styles.summaryValue}>#{orderId.slice(0, 8).toUpperCase()}</Text>
                 </View>
                 <View style={styles.summaryRow}>
-                  <Text style={styles.summaryText}>Cake Details</Text>
-                  <Text style={styles.summaryValue}>{order.flavor} • {order.shape}</Text>
+                  <Text style={styles.summaryText}>Category</Text>
+                  <Text style={styles.summaryValue}>{order.category || 'Custom Cake'}</Text>
                 </View>
-                <View style={styles.summaryRow}>
-                  <Text style={styles.summaryText}>Weight</Text>
-                  <Text style={styles.summaryValue}>{order.weight}</Text>
-                </View>
-                <View style={styles.summaryRow}>
-                  <Text style={styles.summaryText}>Layers</Text>
-                  <Text style={styles.summaryValue}>{order.layers}</Text>
-                </View>
-                <View style={styles.summaryRow}>
-                  <Text style={styles.summaryText}>Frosting & Decor</Text>
-                  <Text style={styles.summaryValue}>{order.frosting} • {order.decoration}</Text>
-                </View>
+                {getRequestChoices(order).map(choice => (
+                  <View key={choice.name} style={styles.summaryRow}>
+                    <Text style={styles.summaryText}>{choice.name}</Text>
+                    <Text style={[styles.summaryValue, { flexShrink: 1, textAlign: 'right' }]}>{choice.value}</Text>
+                  </View>
+                ))}
                 {order.quotePrice > 0 && (
                   <View style={styles.summaryRow}>
                     <Text style={styles.summaryText}>Quotation Price</Text>
@@ -250,7 +334,7 @@ export default function OrderTrackingScreen() {
               <View style={styles.summaryDetails}>
                 <View style={styles.summaryRow}>
                   <Text style={styles.summaryText}>Order ID</Text>
-                  <Text style={styles.summaryValue}>#{orderId.slice(0,8).toUpperCase()}</Text>
+                  <Text style={styles.summaryValue}>#{orderId.slice(0, 8).toUpperCase()}</Text>
                 </View>
                 <View style={styles.summaryRow}>
                   <Text style={styles.summaryText}>Items Count</Text>
@@ -275,7 +359,7 @@ export default function OrderTrackingScreen() {
           )}
         </GlassCard>
 
-        {/* DELIVERY INFO */}
+        {/* Delivery / Pickup info card (or Chat Discussion info for custom cake requests) */}
         {order.isCustomRequest ? (
           <GlassCard style={styles.infoCard}>
             <View style={styles.infoRow}>
@@ -302,49 +386,58 @@ export default function OrderTrackingScreen() {
             {order.fulfillmentType !== 'pickup' && (
               <View style={styles.infoRow}>
                 <Text style={styles.infoIcon}>📍</Text>
-                <Text style={styles.infoText}>{order.deliveryAddress}, {order.deliveryCity}</Text>
+                <Text style={styles.infoText}>{[order.deliveryAddress, order.deliveryCity].filter(Boolean).join(', ') || 'N/A'}</Text>
               </View>
             )}
             <View style={styles.infoRow}>
               <Text style={styles.infoIcon}>📅</Text>
               <Text style={styles.infoText}>
-                {order.fulfillmentType === 'pickup' ? 'Collection Time' : 'Delivery Time'}: {order.deliveryDate} • {order.deliveryTime}
+                {order.fulfillmentType === 'pickup' ? 'Collection Time' : 'Delivery Time'}: {whenText}
               </Text>
             </View>
             <View style={styles.infoRow}>
               <Text style={styles.infoIcon}>📞</Text>
-              <Text style={styles.infoText}>Contact Phone: {order.userPhone}</Text>
+              <Text style={styles.infoText}>Contact Phone: {order.userPhone || 'N/A'}</Text>
             </View>
           </GlassCard>
         )}
 
-        {/* ESTIMATED TIME */}
-        {order.isCustomRequest ? (
+        {/* Progress bar card showing custom request progress or estimated delivery/collection time */}
+        {order.isCustomRequest ? !isCancelled && (
           <GlassCard style={styles.estCard}>
             <Text style={styles.estTitle}>⏱️ Request Progress</Text>
             <View style={styles.progressBarBg}>
-              <Animated.View style={[styles.progressBarFill, { opacity: pulseAnim, width: `${((currentStatusIndex + 1) / timelineSteps.length) * 100}%` }]} />
+              <Animated.View style={[styles.progressBarFill, { opacity: pulseAnim, width: progress }]} />
             </View>
             <Text style={styles.estTimeText}>Status: {currentStatusObj.label}</Text>
-            <Text style={styles.estDateText}>Discussion stage is ongoing</Text>
+            <Text style={styles.estDateText}>{order.status === 'confirmed' ? 'Your order has been created' : 'Discussion stage is ongoing'}</Text>
           </GlassCard>
         ) : (
           !isDelivered && !isCancelled && !isRejected && (
             <GlassCard style={styles.estCard}>
               <Text style={styles.estTitle}>{order.fulfillmentType === 'pickup' ? '🏪 Estimated Collection' : '⏱️ Estimated Delivery'}</Text>
               <View style={styles.progressBarBg}>
-                <Animated.View style={[styles.progressBarFill, { opacity: pulseAnim, width: '60%' }]} />
+                <Animated.View style={[styles.progressBarFill, { opacity: pulseAnim, width: progress }]} />
               </View>
-              <Text style={styles.estTimeText}>{order.deliveryTime}</Text>
-              <Text style={styles.estDateText}>Today, {order.deliveryDate}</Text>
+              <Text style={styles.estTimeText}>{order.deliveryTime || 'To be confirmed'}</Text>
+              <Text style={styles.estDateText}>{order.deliveryDate === toLocalDateString(new Date()) ? 'Today, ' : ''}{order.deliveryDate || ''}</Text>
             </GlassCard>
           )
         )}
 
-        {/* HELP SECTION */}
+        {/* Bottom Help section with button to chat with bakery admin */}
         <View style={styles.helpSection}>
+          {canCancel && (
+            <TouchableOpacity
+              style={{ padding: 12, marginBottom: 12, opacity: isCancelling ? 0.5 : 1 }}
+              onPress={handleCancel}
+              disabled={isCancelling}
+            >
+              <Text style={{ color: COLORS.error, fontWeight: 'bold' }}>Cancel Order</Text>
+            </TouchableOpacity>
+          )}
           <Text style={styles.helpText}>Need help with your order?</Text>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.chatButton}
             onPress={() => navigation.navigate('MessageScreen')} // Navigate to Chat screen
           >
@@ -357,7 +450,9 @@ export default function OrderTrackingScreen() {
   );
 }
 
+// Order Tracking screen styles
 const styles = StyleSheet.create({
+  // Screen layout, loading state, and top header bar styles
   container: {
     flex: 1,
     backgroundColor: COLORS.white,
@@ -404,6 +499,7 @@ const styles = StyleSheet.create({
     padding: SIZES.spacingLg,
     paddingBottom: 40,
   },
+  // Big current status card and pulsing dot styles
   statusCard: {
     alignItems: 'center',
     padding: SIZES.spacingLg,
@@ -435,6 +531,7 @@ const styles = StyleSheet.create({
     color: COLORS.gray,
     textAlign: 'center',
   },
+  // Vertical timeline step circles, connecting lines, and text styles
   timelineCard: {
     padding: SIZES.spacingLg,
     marginBottom: SIZES.spacingLg,
@@ -521,6 +618,7 @@ const styles = StyleSheet.create({
     color: COLORS.gray,
     marginTop: 2,
   },
+  // Expandable order/request summary card styles
   summaryCard: {
     padding: SIZES.spacingMd,
     marginBottom: SIZES.spacingLg,
@@ -560,6 +658,7 @@ const styles = StyleSheet.create({
     color: COLORS.black,
     fontWeight: '500',
   },
+  // Delivery / pickup details card styles
   infoCard: {
     padding: SIZES.spacingMd,
     marginBottom: SIZES.spacingLg,
@@ -579,6 +678,7 @@ const styles = StyleSheet.create({
     color: COLORS.black,
     lineHeight: 20,
   },
+  // Estimated delivery time and animated progress bar styles
   estCard: {
     padding: SIZES.spacingLg,
     marginBottom: SIZES.spacingLg,
@@ -611,6 +711,7 @@ const styles = StyleSheet.create({
     color: COLORS.gray,
     textAlign: 'center',
   },
+  // Bottom "Need help?" and Chat with Admin button styles
   helpSection: {
     alignItems: 'center',
     marginTop: SIZES.spacingMd,

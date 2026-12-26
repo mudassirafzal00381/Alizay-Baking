@@ -1,13 +1,26 @@
-// src/components/SkeletonLoader.js
+//  home page all headings 
+// uppercase ,see all nav
+// clear ,view more 
+
+// creates animated gray loading placeholders that appear 
+// while the app is loading data. It provides placeholders 
+// for product cards, the Home screen, chat messages, 
+// and order cards so customer
+//  see a loading layout instead of an empty screen.
+
+// Imports
 import React, { useEffect, useRef } from 'react';
 import { View, Animated, StyleSheet } from 'react-native';
 import COLORS from '../constants/colors';
 import { SIZES } from '../constants/theme';
 import GlassCard from './GlassCard';
 
+// Basic animated gray placeholder box
 export const SkeletonLoader = ({ width, height, borderRadius = 8, style }) => {
+  // Opacity value for fade in/out shimmer
   const fadeAnim = useRef(new Animated.Value(0.3)).current;
 
+  // Loop shimmer animation
   useEffect(() => {
     Animated.loop(
       Animated.sequence([
@@ -41,6 +54,7 @@ export const SkeletonLoader = ({ width, height, borderRadius = 8, style }) => {
   );
 };
 
+// Placeholder matching a product card
 export const ProductCardSkeleton = () => (
   <GlassCard style={styles.productCard}>
     <SkeletonLoader width="100%" height={120} borderRadius={SIZES.radiusMd} style={{ marginBottom: 8 }} />
@@ -50,10 +64,11 @@ export const ProductCardSkeleton = () => (
   </GlassCard>
 );
 
+// Placeholder matching Home screen banner, pills, and product grid
 export const HomeScreenSkeleton = () => (
   <View style={styles.homeContainer}>
     <SkeletonLoader width="100%" height={150} borderRadius={SIZES.radiusLg} style={{ marginBottom: SIZES.spacingLg }} />
-    
+
     <SkeletonLoader width="40%" height={24} style={{ marginBottom: SIZES.spacingMd }} />
     <View style={{ flexDirection: 'row', marginBottom: SIZES.spacingLg }}>
       <SkeletonLoader width={80} height={36} borderRadius={18} style={{ marginRight: 8 }} />
@@ -69,6 +84,7 @@ export const HomeScreenSkeleton = () => (
   </View>
 );
 
+// Placeholder matching a chat message bubble
 export const ChatMessageSkeleton = ({ isRight = false }) => (
   <View style={[styles.chatBubble, isRight ? styles.chatBubbleRight : styles.chatBubbleLeft]}>
     <SkeletonLoader width={180} height={20} style={{ marginBottom: 8 }} />
@@ -76,6 +92,7 @@ export const ChatMessageSkeleton = ({ isRight = false }) => (
   </View>
 );
 
+// Placeholder matching an order history card
 export const OrderCardSkeleton = () => (
   <GlassCard style={styles.orderCard}>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -90,6 +107,7 @@ export const OrderCardSkeleton = () => (
   </GlassCard>
 );
 
+// Skeleton container styles
 const styles = StyleSheet.create({
   productCard: {
     padding: SIZES.spacingSm,
@@ -122,4 +140,5 @@ const styles = StyleSheet.create({
   }
 });
 
+// Export base skeleton component
 export default SkeletonLoader;

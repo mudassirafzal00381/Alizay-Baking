@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { collection, getDocs, doc, setDoc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
-import { Plus, Trash2, Save, Loader2, Edit } from 'lucide-react';
+import { builderConfigId } from '../services/catalog';
+import { Plus, Trash2, Save, Loader2 } from 'lucide-react';
 
 const fetchCategories = async () => {
   const snapshot = await getDocs(collection(db, 'categories'));
@@ -61,59 +62,92 @@ const defaultFieldsFallback = {
   ]
 };
 
+// Same choice as the customer app makes when nothing has been saved
+const getDefaultFields = (categoryName) => {
+  const name = String(categoryName || '').toLowerCase();
+  let key = 'cake';
+  if (/cup\s*cake/.test(name)) key = 'cupcake';
+  else if (name.includes('cookie')) key = 'cookie';
+  else if (name.includes('donut') || name.includes('doughnut')) key = 'donut';
+  else if (name.includes('brownie')) key = 'brownie';
+  return defaultFieldsFallback[key];
+};
+
+// Older documents can hold options as a list, or miss values
+const toFields = (fields) => (Array.isArray(fields) ? fields : []).map(field => ({
+  ...field,
+  name: field?.name || '',
+  type: field?.type === 'select' ? 'select' : 'text',
+  options: Array.isArray(field?.options) ? field.options.join(', ') : (field?.options || '')
+}));
+
+// Check the questions before saving; an unfinished one would show up empty in the app
+const prepareFields = (fields) => {
+  const seen = new Set();
+  const result = [];
+  for (const field of fields) {
+    const name = field.name.trim();
+    if (!name) return { problem: 'Every field needs a name.' };
+    if (seen.has(name.toLowerCase())) return { problem: `The field "${name}" is there twice.` };
+    seen.add(name.toLowerCase());
+    const options = field.options.split(',').map(option => option.trim()).filter(Boolean).join(', ');
+    if (field.type === 'select' && !options) return { problem: `Please add at least one option to "${name}".` };
+    result.push({ ...field, name, options });
+  }
+  return { fields: result };
+};
+
 const BuilderOptions = () => {
-  const { data: categories, isLoading: isLoadingCats } = useQuery({
+  const { data: categories, isLoading: isLoadingCats, isError: isCatsError } = useQuery({
     queryKey: ['categories'],
     queryFn: fetchCategories
   });
 
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [fields, setFields] = useState([]);
-  const [isLoadingConfig, setIsLoadingConfig] = useState(false);
+  const [loadedId, setLoadedId] = useState(null); // category that `fields` belongs to
+  const [loadError, setLoadError] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  useEffect(() => {
-    if (selectedCategory) {
-      loadCategoryConfig(selectedCategory.name);
-    } else {
-      setFields([]);
-    }
-  }, [selectedCategory]);
+  const isLoadingConfig = Boolean(selectedCategory) && loadedId !== selectedCategory.id;
 
-  const loadCategoryConfig = async (categoryName) => {
-    setIsLoadingConfig(true);
-    try {
-      const docRef = doc(db, 'builderConfig', categoryName.toLowerCase());
-      const docSnap = await getDoc(docRef);
-      if (docSnap.exists()) {
-        setFields(docSnap.data().fields || []);
-      } else {
-        // Find a fallback
-        const lowerName = categoryName.toLowerCase();
-        let fallback = [];
-        if (lowerName.includes('cake') && !lowerName.includes('cupcake')) fallback = defaultFieldsFallback.cake;
-        else if (lowerName.includes('cupcake')) fallback = defaultFieldsFallback.cupcake;
-        else if (lowerName.includes('cookie')) fallback = defaultFieldsFallback.cookie;
-        else if (lowerName.includes('donut')) fallback = defaultFieldsFallback.donut;
-        else if (lowerName.includes('brownie')) fallback = defaultFieldsFallback.brownie;
-        
-        setFields(fallback);
-      }
-    } catch (error) {
-      console.error("Error loading config:", error);
-    }
-    setIsLoadingConfig(false);
+  const selectCategory = (category) => {
+    if (category.id === selectedCategory?.id) return;
+    setLoadedId(null);
+    setLoadError(false);
+    setSelectedCategory(category);
   };
 
+  useEffect(() => {
+    if (!selectedCategory) return undefined;
+    let active = true; // a slow answer for the previous category is ignored
+    getDoc(doc(db, 'builderConfig', builderConfigId(selectedCategory.name)))
+      .then((snapshot) => {
+        if (!active) return;
+        setFields(toFields(snapshot.exists() ? snapshot.data().fields : getDefaultFields(selectedCategory.name)));
+        setLoadedId(selectedCategory.id);
+      })
+      .catch((error) => {
+        console.error("Error loading config:", error);
+        if (active) setLoadError(true);
+      });
+    return () => { active = false; };
+  }, [selectedCategory]);
+
   const handleSave = async () => {
-    if (!selectedCategory) return;
+    if (!selectedCategory || isLoadingConfig || isSaving) return;
+    const { problem, fields: checked } = prepareFields(fields);
+    if (problem) {
+      alert(problem);
+      return;
+    }
     setIsSaving(true);
     try {
-      const docRef = doc(db, 'builderConfig', selectedCategory.name.toLowerCase());
+      const docRef = doc(db, 'builderConfig', builderConfigId(selectedCategory.name));
       await setDoc(docRef, {
         categoryId: selectedCategory.id,
         categoryName: selectedCategory.name,
-        fields: fields
+        fields: checked
       });
       alert('Configuration saved successfully!');
     } catch (error) {
@@ -134,9 +168,7 @@ const BuilderOptions = () => {
   };
 
   const updateField = (index, key, value) => {
-    const newFields = [...fields];
-    newFields[index][key] = value;
-    setFields(newFields);
+    setFields(fields.map((field, i) => (i === index ? { ...field, [key]: value } : field)));
   };
 
   return (
@@ -152,6 +184,8 @@ const BuilderOptions = () => {
           <h2 style={{ fontSize: '1.1rem', marginBottom: '1rem', borderBottom: '1px solid var(--color-border)', paddingBottom: '0.5rem' }}>Select Category</h2>
           {isLoadingCats ? (
             <div style={{ padding: '2rem', textAlign: 'center' }}><Loader2 className="animate-spin" /></div>
+          ) : isCatsError ? (
+            <div style={{ color: '#ef4444' }}>Failed to load categories.</div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               {categories?.map(cat => (
@@ -168,7 +202,7 @@ const BuilderOptions = () => {
                     cursor: 'pointer',
                     transition: 'all 0.2s'
                   }}
-                  onClick={() => setSelectedCategory(cat)}
+                  onClick={() => selectCategory(cat)}
                 >
                   {cat.emoji} {cat.name}
                 </button>
@@ -183,6 +217,8 @@ const BuilderOptions = () => {
             <div style={{ textAlign: 'center', color: 'var(--color-text-muted)', marginTop: '4rem' }}>
               Select a category from the left to configure its customization fields.
             </div>
+          ) : loadError ? (
+            <div style={{ textAlign: 'center', padding: '4rem', color: '#ef4444' }}>Failed to load this configuration. Please try again.</div>
           ) : isLoadingConfig ? (
             <div style={{ textAlign: 'center', padding: '4rem' }}><Loader2 className="animate-spin" size={32} /></div>
           ) : (
@@ -208,6 +244,7 @@ const BuilderOptions = () => {
                           <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.25rem', color: 'var(--color-text-muted)' }}>Field Name</label>
                           <input
                             type="text"
+                            aria-label="Field Name"
                             value={field.name}
                             onChange={(e) => updateField(idx, 'name', e.target.value)}
                             placeholder="e.g. Flavor"
@@ -217,6 +254,7 @@ const BuilderOptions = () => {
                         <div>
                           <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.25rem', color: 'var(--color-text-muted)' }}>Type</label>
                           <select
+                            aria-label="Field Type"
                             value={field.type}
                             onChange={(e) => updateField(idx, 'type', e.target.value)}
                             style={{ width: '100%', padding: '0.5rem', borderRadius: '6px', border: '1px solid var(--color-border)' }}
@@ -226,7 +264,7 @@ const BuilderOptions = () => {
                           </select>
                         </div>
                         <div style={{ paddingTop: '1.5rem', textAlign: 'right' }}>
-                          <button onClick={() => removeField(idx)} style={{ color: '#ef4444', background: 'transparent', border: 'none', cursor: 'pointer', padding: '0.25rem' }}>
+                          <button aria-label={`Remove field ${field.name}`} onClick={() => removeField(idx)} style={{ color: '#ef4444', background: 'transparent', border: 'none', cursor: 'pointer', padding: '0.25rem' }}>
                             <Trash2 size={20} />
                           </button>
                         </div>
@@ -236,6 +274,7 @@ const BuilderOptions = () => {
                           <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.25rem', color: 'var(--color-text-muted)' }}>Options (comma-separated)</label>
                           <input
                             type="text"
+                            aria-label="Field Options"
                             value={field.options}
                             onChange={(e) => updateField(idx, 'options', e.target.value)}
                             placeholder="e.g. Chocolate, Vanilla, Strawberry"

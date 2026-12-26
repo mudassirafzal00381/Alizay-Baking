@@ -1,138 +1,28 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { collection, getDocs, orderBy, query, limit, doc, getDoc, onSnapshot, addDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { db, storage } from '../firebase/config';
-import { Coins, ShoppingBag, Users, Loader2, TrendingUp, Download, Image as ImageIcon, Trash2, Upload } from 'lucide-react';
+import { collection, getDocs, orderBy, query, doc, onSnapshot, addDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
+import { db } from '../firebase/config';
+import { Coins, ShoppingBag, Users, Loader2, TrendingUp, Image as ImageIcon, Trash2, Upload } from 'lucide-react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts';
+import { useAccess } from '../context/access';
+import { compressImage, isImageFile } from '../utils/image';
+import { getDashboardMetrics } from '../utils/metrics';
+import { statusLabel } from '../utils/orderStatus';
 import './Dashboard.css';
 
 const fetchDashboardMetrics = async () => {
-  // Query 100 recent orders to aggregate data
-  const ordersSnap = await getDocs(query(collection(db, 'orders'), orderBy('createdAt', 'desc'), limit(100)));
-  const usersSnap = await getDocs(collection(db, 'users'));
-
-  const orders = ordersSnap.docs.map(doc => ({
-    id: doc.id,
-    ...doc.data()
-  }));
-
-  const validUsers = usersSnap.docs.filter(doc => {
-    const data = doc.data();
-    const name = (data.name || data.displayName || '').toLowerCase();
-    return name !== 'documentation demo' && name !== 'ayesha';
-  });
-  const usersCount = validUsers.length;
-
-  // Calculate metrics
-  let totalRevenue = 0;
-  let completedOrdersCount = 0;
-  
-  orders.forEach(order => {
-    if (order.status === 'delivered') {
-      completedOrdersCount += 1;
-    }
-    
-    // Revenue logic: COD only on delivery, prepaid on any non-cancelled status
-    let isRevenue = false;
-    if (order.status !== 'cancelled' && order.status !== 'rejected') {
-      if (order.paymentMethod === 'cod' || !order.paymentMethod) {
-        isRevenue = (order.status === 'delivered');
-      } else {
-        isRevenue = true;
-      }
-    }
-
-    if (isRevenue) {
-      totalRevenue += Number(order.totalAmount || 0);
-    }
-  });
-
-  const successRate = orders.length > 0 
-    ? parseFloat(((completedOrdersCount / orders.length) * 100).toFixed(1))
-    : 0;
-
-  // Resolve customer names for the 5 most recent orders
-  const recentOrdersRaw = orders.slice(0, 5);
-  const uniqueUserIds = [...new Set(recentOrdersRaw.map(o => o.userId).filter(id => id && id !== 'guest'))];
-  
-  const userMap = {};
-  if (uniqueUserIds.length > 0) {
-    const userDocs = await Promise.all(
-      uniqueUserIds.map(id => getDoc(doc(db, 'users', id)))
-    );
-    userDocs.forEach(snap => {
-      if (snap.exists()) {
-        const data = snap.data();
-        userMap[snap.id] = data.name || data.displayName;
-      }
-    });
-  }
-
-  const recentOrders = recentOrdersRaw.map(order => ({
-    ...order,
-    customerName: order.userId === 'guest' || !order.userId 
-      ? (order.userName || 'Guest') 
-      : (userMap[order.userId] || order.userName || 'Guest')
-  }));
-
-  // Generate trend data for the last 7 days
-  const trendDataMap = {};
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const dateStr = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    trendDataMap[dateStr] = { date: dateStr, revenue: 0, orders: 0 };
-  }
-
-  orders.forEach(order => {
-    let dateObj;
-    if (order.createdAt?.toDate) {
-      dateObj = order.createdAt.toDate();
-    } else if (order.createdAt?.seconds) {
-      dateObj = new Date(order.createdAt.seconds * 1000);
-    } else if (order.createdAt) {
-      dateObj = new Date(order.createdAt);
-    }
-
-    if (dateObj) {
-      const dateStr = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-      if (trendDataMap[dateStr]) {
-        trendDataMap[dateStr].orders += 1;
-        
-        // Revenue logic: COD only on delivery, prepaid on any non-cancelled status
-        let isRevenue = false;
-        if (order.status !== 'cancelled' && order.status !== 'rejected') {
-          if (order.paymentMethod === 'cod' || !order.paymentMethod) {
-            isRevenue = (order.status === 'delivered');
-          } else {
-            isRevenue = true;
-          }
-        }
-
-        if (isRevenue) {
-          trendDataMap[dateStr].revenue += Number(order.totalAmount || 0);
-        }
-      }
-    }
-  });
-
-  const trendData = Object.values(trendDataMap);
-
-  return {
-    revenue: totalRevenue,
-    ordersCount: orders.length,
-    completedOrdersCount,
-    successRate,
-    usersCount,
-    recentOrders,
-    trendData,
-    rawOrders: orders
-  };
+  // All orders: the cards show totals, so a part of the orders would be wrong
+  const [ordersSnap, usersSnap] = await Promise.all([
+    getDocs(query(collection(db, 'orders'), orderBy('createdAt', 'desc'))),
+    getDocs(collection(db, 'users'))
+  ]);
+  const read = (snap) => snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  return getDashboardMetrics(read(ordersSnap), read(usersSnap));
 };
 
 const Dashboard = () => {
-  const { data, isLoading } = useQuery({
+  const { isOwner } = useAccess();
+  const { data, isLoading, isError } = useQuery({
     queryKey: ['dashboard_metrics'],
     queryFn: fetchDashboardMetrics
   });
@@ -146,7 +36,7 @@ const Dashboard = () => {
     const q = query(collection(db, 'homeSliders'), orderBy('createdAt', 'desc'));
     const unsubscribe = onSnapshot(q, (snapshot) => {
       setSliders(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-    });
+    }, (error) => console.error('Error loading sliders:', error));
     return () => unsubscribe();
   }, []);
 
@@ -154,61 +44,17 @@ const Dashboard = () => {
     if (!selectedFile) return;
     setIsAddingSlider(true);
     try {
-      // Extremely fast compression to Base64 String, bypassing Firebase Storage entirely!
-      const base64Image = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = reject;
-        reader.readAsDataURL(selectedFile);
-        reader.onload = (event) => {
-          const img = new Image();
-          img.onerror = reject;
-          img.src = event.target.result;
-          img.onload = () => {
-            try {
-              const canvas = document.createElement('canvas');
-              const MAX_WIDTH = 800; // Small size for instant load
-              const MAX_HEIGHT = 800;
-              let width = img.width;
-              let height = img.height;
-
-              if (width > height) {
-                if (width > MAX_WIDTH) {
-                  height *= MAX_WIDTH / width;
-                  width = MAX_WIDTH;
-                }
-              } else {
-                if (height > MAX_HEIGHT) {
-                  width *= MAX_HEIGHT / height;
-                  height = MAX_HEIGHT;
-                }
-              }
-
-              canvas.width = width;
-              canvas.height = height;
-              const ctx = canvas.getContext('2d');
-              ctx.drawImage(img, 0, 0, width, height);
-              // Convert directly to highly compressed JPEG base64 string
-              resolve(canvas.toDataURL('image/jpeg', 0.6)); 
-            } catch (err) {
-              reject(err);
-            }
-          };
-        };
-      });
-
-      // Save directly to Firestore as a string! No Firebase Storage needed.
       await addDoc(collection(db, 'homeSliders'), {
-        imageUrl: base64Image,
+        imageUrl: await compressImage(selectedFile),
         createdAt: serverTimestamp()
       });
-      
       setSelectedFile(null);
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
     } catch (error) {
       console.error('Error adding slider:', error);
-      alert('Failed to upload image. Please try again.');
+      alert(error.code ? 'Failed to upload image. Please try again.' : error.message);
     } finally {
       setIsAddingSlider(false);
     }
@@ -223,7 +69,7 @@ const Dashboard = () => {
       alert('Failed to delete slider image.');
     }
   };
-
+  // actual start :text 
   return (
     <div className="dashboard animate-fade-in">
       <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2rem', alignItems: 'center' }}>
@@ -233,24 +79,33 @@ const Dashboard = () => {
         </div>
       </div>
 
+      {/* rotate loading icon */}
       {isLoading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '3rem' }}>
           <Loader2 className="animate-spin" size={40} color="var(--color-primary)" />
         </div>
+      ) : isError ? (
+        <div className="glass" style={{ padding: '2rem', textAlign: 'center', color: '#ef4444' }}>
+          Failed to load the dashboard from database.
+        </div>
       ) : (
+        //glass cards
+
         <>
+
           <div className="stats-grid">
             <div className="stat-card glass">
               <div className="stat-icon-wrapper green">
                 <Coins size={24} />
               </div>
               <div className="stat-details">
-                <h3>Revenue (Recent)</h3>
+                <h3>Total Revenue</h3>
                 <div className="stat-value">PKR {data?.revenue?.toLocaleString()}</div>
                 <div className="stat-change positive">From delivered orders</div>
               </div>
             </div>
-            
+
+
             <div className="stat-card glass">
               <div className="stat-icon-wrapper blue">
                 <ShoppingBag size={24} />
@@ -284,6 +139,7 @@ const Dashboard = () => {
               </div>
             </div>
           </div>
+          {/* graph  */}
 
           <div className="charts-grid">
             <div className="chart-card glass">
@@ -291,33 +147,37 @@ const Dashboard = () => {
                 <h3>Sales & Order Trends (Last 7 Days)</h3>
               </div>
               <div className="chart-container" style={{ width: '100%', height: 300 }}>
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 300, height: 200 }}>
                   <AreaChart
                     data={data?.trendData}
                     margin={{ top: 10, right: 30, left: 0, bottom: 0 }}
                   >
                     <defs>
                       <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#db7093" stopOpacity={0.8}/>
-                        <stop offset="95%" stopColor="#db7093" stopOpacity={0}/>
+                        <stop offset="5%" stopColor="#db7093" stopOpacity={0.8} />
+                        <stop offset="95%" stopColor="#db7093" stopOpacity={0} />
                       </linearGradient>
                       <linearGradient id="colorOrders" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#3a9ad9" stopOpacity={0.8}/>
-                        <stop offset="95%" stopColor="#3a9ad9" stopOpacity={0}/>
+                        <stop offset="5%" stopColor="#3a9ad9" stopOpacity={0.8} />
+                        <stop offset="95%" stopColor="#3a9ad9" stopOpacity={0} />
                       </linearGradient>
                     </defs>
+                    {/* horizontal dash lines read */}
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.15)" />
+                    {/* date graph bottom,x left revenue,y right order  */}
                     <XAxis dataKey="date" stroke="var(--color-text-muted)" fontSize={12} tickLine={false} />
                     <YAxis yAxisId="left" stroke="#db7093" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(v) => `PKR ${v}`} />
                     <YAxis yAxisId="right" orientation="right" stroke="#3a9ad9" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(v) => `${v} ord`} />
-                    <Tooltip 
-                      contentStyle={{ 
-                        background: 'rgba(255, 255, 255, 0.95)', 
-                        border: '1px solid var(--glass-border)', 
+                    {/* information box ,mouse  */}
+                    <Tooltip
+                      contentStyle={{
+                        background: 'rgba(255, 255, 255, 0.95)',
+                        border: '1px solid var(--glass-border)',
                         borderRadius: 'var(--radius-sm)',
                         fontFamily: 'Outfit'
-                      }} 
+                      }}
                     />
+                    {/* graph colour */}
                     <Legend wrapperStyle={{ fontFamily: 'Outfit', fontSize: 12 }} />
                     <Area yAxisId="left" type="monotone" dataKey="revenue" name="Revenue (PKR)" stroke="#db7093" fillOpacity={1} fill="url(#colorRevenue)" strokeWidth={2} />
                     <Area yAxisId="right" type="monotone" dataKey="orders" name="Orders Count" stroke="#3a9ad9" fillOpacity={0.1} fill="url(#colorOrders)" strokeWidth={2} />
@@ -326,6 +186,10 @@ const Dashboard = () => {
               </div>
             </div>
           </div>
+
+
+          { /* recent orders  */}
+
 
           <div className="dashboard-content">
             <div className="glass recent-orders">
@@ -350,15 +214,14 @@ const Dashboard = () => {
                             {order.fulfillmentType === 'pickup' ? '🏪 Pickup' : '🚚 Delivery'}
                           </div>
                         </td>
-                        <td>PKR {order.totalAmount?.toLocaleString()}</td>
+                        <td>PKR {Number(order.totalAmount || 0).toLocaleString()}</td>
                         <td>
-                          <span className={`badge ${
-                            order.status === 'delivered' ? 'badge-success' :
+                          <span className={`badge ${order.status === 'delivered' ? 'badge-success' :
                             order.status === 'cancelled' || order.status === 'rejected' ? 'badge-danger' :
-                            order.status === 'pending' || order.status === 'waiting_for_approval' ? 'badge-warning' :
-                            'badge-primary'
-                          }`}>
-                            {order.status}
+                              order.status === 'pending' || order.status === 'waiting_for_approval' ? 'badge-warning' :
+                                'badge-primary'
+                            }`}>
+                            {statusLabel(order.status)}
                           </span>
                         </td>
                       </tr>
@@ -374,7 +237,9 @@ const Dashboard = () => {
             </div>
           </div>
 
-          <div className="dashboard-content" style={{ marginTop: '2rem' }}>
+
+          {/* slider */}
+          {isOwner && <div className="dashboard-content" style={{ marginTop: '2rem' }}>
             <div className="glass recent-orders" style={{ padding: '1.5rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
                 <div>
@@ -388,24 +253,26 @@ const Dashboard = () => {
               </div>
 
               <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.5rem', alignItems: 'center' }}>
-                <input 
-                  type="file" 
+                <input
+                  type="file"
                   accept="image/*"
                   ref={fileInputRef}
+                  aria-label="Slider image"
                   style={{ flex: 1, padding: '10px 14px', border: '1px dashed var(--color-primary)', borderRadius: '8px', cursor: 'pointer' }}
                   onChange={(e) => {
                     const file = e.target.files[0];
-                    if (file && file.type.startsWith('image/')) {
-                      setSelectedFile(file);
+                    if (!file || isImageFile(file)) {
+                      setSelectedFile(file || null); // no file: the dialog was cancelled
                     } else {
+                      setSelectedFile(null);
                       alert('Please select a valid image file');
                       if (fileInputRef.current) fileInputRef.current.value = '';
                     }
                   }}
                 />
-                <button 
-                  className="btn btn-primary" 
-                  onClick={handleAddSlider} 
+                <button
+                  className="btn btn-primary"
+                  onClick={handleAddSlider}
                   disabled={isAddingSlider || !selectedFile}
                   style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
                 >
@@ -418,7 +285,8 @@ const Dashboard = () => {
                 {sliders.map(slider => (
                   <div key={slider.id} style={{ position: 'relative', borderRadius: '12px', overflow: 'hidden', border: '1px solid var(--glass-border)', height: '140px' }}>
                     <img src={slider.imageUrl} alt="Slider" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    <button 
+                    <button
+                      title="Remove slider image"
                       onClick={() => handleDeleteSlider(slider.id)}
                       style={{ position: 'absolute', top: '8px', right: '8px', background: 'rgba(239, 68, 68, 0.9)', color: 'white', border: 'none', borderRadius: '50%', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
                     >
@@ -426,14 +294,9 @@ const Dashboard = () => {
                     </button>
                   </div>
                 ))}
-                {sliders.length === 0 && (
-                  <div style={{ gridColumn: '1 / -1', padding: '1rem', textAlign: 'center', color: 'var(--color-text-muted)' }}>
-                    
-                  </div>
-                )}
               </div>
             </div>
-          </div>
+          </div>}
         </>
       )}
     </div>

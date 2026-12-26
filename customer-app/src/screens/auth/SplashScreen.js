@@ -1,23 +1,27 @@
-// src/screens/auth/SplashScreen.js
-// Animated splash screen that auto-redirects based on auth state
+// First welcome screen when app opens 
+// (Shows Alizay Baking logo for 2.5 seconds, 
+// then goes to Login screen)
 
+
+
+// Import React, gradient, and UI
 import React, { useEffect } from 'react';
 import { StyleSheet, View, Text, ActivityIndicator, Image } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS } from '../../constants/colors';
 import { useAuth } from '../../context/AuthContext';
 
+// Main SplashScreen component
 const SplashScreen = ({ navigation }) => {
+  // Get auth loading state
   const { currentUser, loading } = useAuth();
 
+  // Redirect to Login after delay
   useEffect(() => {
     // Wait 2.5 seconds then navigate based on auth state
     const timeout = setTimeout(() => {
       if (!loading) {
-        // If logged in, RootNavigator in App.js will automatically
-        // show AppNavigator. We just need to exit the auth flow.
-        // But since SplashScreen is only shown when user is NOT logged in
-        // (because RootNavigator checks), we go to Login.
+        // Go to Login screen when not authenticated
         navigation.replace('Login');
       }
     }, 2500);
@@ -30,17 +34,19 @@ const SplashScreen = ({ navigation }) => {
       colors={[COLORS.white, COLORS.accentLight]}
       style={styles.container}
     >
+      {/* LOGO */}
       <View style={styles.centerContent}>
-        <Image 
-          source={require('../../../assets/logo.png')} 
-          style={styles.logoImage} 
+        <Image
+          source={require('../../../assets/logo.png')}
+          style={styles.logoImage}
           resizeMode="contain"
         />
-
+        {/* TEXT */}
         <Text style={styles.appName}>Alizay Baking</Text>
         <Text style={styles.tagline}>Freshly baked happiness 🎂</Text>
       </View>
 
+      {/* Bottom loading spinner */}
       <View style={styles.footer}>
         <ActivityIndicator size="small" color={COLORS.primary} />
       </View>
@@ -48,6 +54,7 @@ const SplashScreen = ({ navigation }) => {
   );
 };
 
+// Splash screen UI styles
 const styles = StyleSheet.create({
   container: {
     flex: 1,

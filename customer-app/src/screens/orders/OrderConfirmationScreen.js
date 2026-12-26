@@ -1,4 +1,9 @@
-// src/screens/orders/OrderConfirmationScreen.js
+// after click Place Order
+// Order confirmed Screen :order details ,your item,
+// delivery adress ,no refund warning 
+// track ,chat ,back
+
+
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Animated, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,30 +13,34 @@ import { PAYMENT_METHODS } from '../../constants/orderConstants';
 import COLORS from '../../constants/colors';
 import { SIZES, SHADOWS } from '../../constants/theme';
 import GlassCard from '../../components/GlassCard';
+import { getItemTotal, isCake } from '../../utils/pricing';
+
 
 export default function OrderConfirmationScreen() {
   const navigation = useNavigation();
   const route = useRoute();
   const { orderId, orderData } = route.params || {};
   const { clearCart } = useCart();
-  
+
+  // Animation value for the logo bounce effect
   const scaleAnim = useRef(new Animated.Value(0)).current;
-  const isNavigatingAway = useRef(false);
+
+  // Same-day orders still need the bakery's approval, and new orders wait for confirmation
+  const needsApproval = orderData?.status === 'waiting_for_approval';
 
   useEffect(() => {
-    // Clear cart only on successful placement viewing confirmation
-    clearCart();
+    // Empty the customer's shopping cart now that order is placed
+    if (orderId) clearCart();
 
-    // Prevent back navigation
+    // Checkout is already gone from the history, so a back press has nowhere to go:
+    // send it to Home. Other actions (opening a screen, logging out) are allowed.
     const unsubscribe = navigation.addListener('beforeRemove', (e) => {
-      if (isNavigatingAway.current) {
-        return;
-      }
-      // Prevent all back actions from this screen
+      if (!['GO_BACK', 'POP'].includes(e.data?.action?.type)) return;
       e.preventDefault();
+      handleBackToHome();
     });
 
-    // Animate cake
+    // Play a quick zoom-in and bounce animation on the bakery logo
     Animated.sequence([
       Animated.timing(scaleAnim, {
         toValue: 1.2,
@@ -48,19 +57,21 @@ export default function OrderConfirmationScreen() {
     return unsubscribe;
   }, []);
 
+  // Turn payment key into a readable name (defaults to Cash on Delivery)
   const getPaymentLabel = (key) => {
     const method = PAYMENT_METHODS.find(m => m.key === key);
-    return method ? method.label : key;
+    return method ? method.label : 'Cash on Delivery';
   };
 
+  // Go back to the Home screen and reset navigation history
   const handleBackToHome = () => {
-    isNavigatingAway.current = true;
     navigation.reset({
       index: 0,
       routes: [{ name: 'MainTabs' }], // Assuming 'Home' is the BottomTabNavigator or main screen
     });
   };
 
+  // Show fallback error screen if order details were not passed
   if (!orderData) {
     return (
       <SafeAreaView style={styles.container}>
@@ -72,101 +83,108 @@ export default function OrderConfirmationScreen() {
     );
   }
 
+  // Main Order Confirmation screen layout
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      {/* Scrollable confirmation page content */}
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        
-        {/* ANIMATION AREA */}
+
+        {/* Top celebration logo animation and "Order Confirmed!" heading */}
         <View style={styles.animationArea}>
-          <Animated.Image 
+          <Animated.Image
             source={require('../../../assets/logo.png')}
             style={[styles.cakeImage, { transform: [{ scale: scaleAnim }] }]}
             resizeMode="contain"
           />
-          <Text style={styles.successTitle}>Order Confirmed! 🎉</Text>
-          <Text style={styles.successSubtext}>Thank you for your order!</Text>
+          <Text style={styles.successTitle}>{needsApproval ? 'Order Sent! ⏳' : 'Order Placed! 🎉'}</Text>
+          <Text style={styles.successSubtext}>{needsApproval
+              ? 'Same-day orders need our approval. We will confirm it shortly.'
+              : 'Thank you! We will confirm your order shortly.'}</Text>
           <View style={styles.thinDivider} />
         </View>
 
-        {/* ORDER DETAILS CARD */}
+        {/* Card showing Order ID, date, delivery/pickup type, time, payment, item count, and total */}
         <GlassCard style={styles.card}>
           <Text style={styles.cardTitle}>Order Details</Text>
-          
+
+          {/* Short Order ID number */}
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Order ID</Text>
-            <Text style={styles.orderIdText}>#{orderId ? orderId.slice(0,8).toUpperCase() : 'N/A'}</Text>
+            <Text style={styles.orderIdText}>#{orderId ? orderId.slice(0, 8).toUpperCase() : 'N/A'}</Text>
           </View>
-          
+
+          {/* Date order was placed */}
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Date</Text>
             <Text style={styles.rowValue}>{new Date().toLocaleDateString()}</Text>
           </View>
-          
+
+          {/* Home Delivery or Bakery Pickup label */}
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Fulfillment</Text>
             <Text style={styles.rowValue}>{orderData.fulfillmentType === 'pickup' ? 'Bakery Pickup' : 'Home Delivery'}</Text>
           </View>
-          
+
+          {/* Selected delivery or pickup date and time */}
           <View style={styles.row}>
             <Text style={styles.rowLabel}>{orderData.fulfillmentType === 'pickup' ? 'Pickup Time' : 'Delivery Time'}</Text>
             <Text style={styles.rowValue}>{orderData.deliveryDate} • {orderData.deliveryTime}</Text>
           </View>
-          
+
+          {/* Payment method (Cash on Delivery) */}
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Payment</Text>
             <Text style={styles.rowValue}>{getPaymentLabel(orderData.paymentMethod)}</Text>
           </View>
-          
+
+          {/* Number of items ordered */}
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Items</Text>
             <Text style={styles.rowValue}>{orderData.products.length} item(s)</Text>
           </View>
-          
+
           <View style={styles.thickDivider} />
-          
+
+          {/* Final total bill amount */}
           <View style={styles.row}>
             <Text style={styles.totalLabel}>Total Amount</Text>
             <Text style={styles.totalValue}>PKR {Math.round(orderData.totalAmount).toLocaleString()}</Text>
           </View>
         </GlassCard>
 
-        {/* ITEMS SUMMARY */}
+        {/* Card listing every ordered item with weight/unit price and total */}
         <GlassCard style={styles.card}>
           <Text style={styles.cardTitle}>Your Items</Text>
           {orderData.products.map((item, index) => {
-            const multiplier = item.sizeMultiplier !== undefined ? item.sizeMultiplier : 1;
-            const upcharge = item.sizeMultiplier !== undefined ? 0 : (item.customization?.sizeUpcharge || 0);
-            const basePrice = (item.productPrice * multiplier) + upcharge;
-            const itemFinalPrice = basePrice * (1 - (item.discount || 0)/100);
-            const rowTotal = itemFinalPrice * item.quantity;
-            const isCakeItem = item.isCake !== undefined 
-              ? item.isCake 
-              : (item.productName || '').toLowerCase().includes('cake') && !(item.productName || '').toLowerCase().includes('cupcake');
-            
+            // Price with weight/size, discount, and quantity
+            const rowTotal = getItemTotal(item);
+            const isCakeItem = item.isCake !== undefined ? item.isCake : isCake(item.productName);
+
             return (
               <View key={index} style={styles.itemRow}>
                 <View style={styles.itemInfo}>
                   <Text style={styles.itemName}>{item.quantity}x {item.productName}</Text>
                   <Text style={styles.itemDetail}>
-                    {isCakeItem 
+                    {isCakeItem
                       ? `Weight: ${item.customization?.size || '1lb'} (PKR ${item.productPrice?.toLocaleString()}/lb)`
                       : `Unit Price: PKR ${item.productPrice?.toLocaleString()}`
                     }
                   </Text>
                 </View>
                 <Text style={styles.itemPrice}>
-                  PKR {Math.round(rowTotal).toLocaleString()}
+                  PKR {rowTotal.toLocaleString()}
                 </Text>
               </View>
             );
           })}
         </GlassCard>
 
-        {/* FULFILLMENT ADDRESS */}
+        {/* Card showing Delivery Address or Bakery Pickup note and contact phone */}
         <GlassCard style={styles.card}>
           <View style={styles.addressRow}>
             <View style={styles.addressInfo}>
               <Text style={styles.cardTitle}>{orderData.fulfillmentType === 'pickup' ? 'Bakery Pickup' : 'Delivery Address'}</Text>
+              {/* Show street and city for delivery, or pickup note for bakery pickup */}
               {orderData.fulfillmentType !== 'pickup' ? (
                 <>
                   <Text style={styles.addressText}>{orderData.deliveryAddress}</Text>
@@ -180,7 +198,7 @@ export default function OrderConfirmationScreen() {
           </View>
         </GlassCard>
 
-        {/* IMPORTANT NOTICE */}
+        {/* Red warning box reminding customer about the No Return Policy */}
         <View style={styles.noticeCard}>
           <Text style={styles.noticeTitle}>⚠️ No Return Policy</Text>
           <Text style={styles.noticeText}>
@@ -188,27 +206,28 @@ export default function OrderConfirmationScreen() {
           </Text>
         </View>
 
-        {/* ACTION BUTTONS */}
-        <TouchableOpacity 
+        {/* Bottom action buttons: Track Order, Chat with Admin, and Back to Home */}
+        {/* Button to open live Order Tracking screen for this order */}
+        <TouchableOpacity
           style={styles.primaryButton}
           onPress={() => {
-            isNavigatingAway.current = true;
             navigation.navigate('OrderTrackingScreen', { orderId });
           }}
         >
           <Text style={styles.primaryButtonText}>TRACK MY ORDER</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity 
+        {/* Button to open live Chat screen with bakery admin */}
+        <TouchableOpacity
           style={styles.secondaryButton}
           onPress={() => {
-            isNavigatingAway.current = true;
             navigation.navigate('MessageScreen');
           }}
         >
           <Text style={styles.secondaryButtonText}>CHAT WITH ADMIN</Text>
         </TouchableOpacity>
 
+        {/* Link button to go back to the Home screen */}
         <TouchableOpacity style={styles.linkButton} onPress={handleBackToHome}>
           <Text style={[styles.linkText, { fontWeight: 'bold' }]}>BACK TO HOME</Text>
         </TouchableOpacity>
@@ -218,7 +237,9 @@ export default function OrderConfirmationScreen() {
   );
 }
 
+// Order Confirmation screen styles
 const styles = StyleSheet.create({
+  // Screen layout and top logo animation styles
   container: {
     flex: 1,
     backgroundColor: COLORS.white,
@@ -255,6 +276,7 @@ const styles = StyleSheet.create({
     width: '60%',
     opacity: 0.3,
   },
+  // Order details and bill total card styles
   card: {
     padding: SIZES.spacingLg,
     marginBottom: SIZES.spacingMd,
@@ -299,6 +321,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: COLORS.primaryDark,
   },
+  // Ordered items list row styles
   itemRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -323,6 +346,7 @@ const styles = StyleSheet.create({
     color: COLORS.black,
     fontWeight: 'bold',
   },
+  // Delivery address and pickup info styles
   addressRow: {
     flexDirection: 'row',
   },
@@ -347,6 +371,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: COLORS.gray,
   },
+  // Red No Return Policy notice box styles
   noticeCard: {
     backgroundColor: 'rgba(255, 59, 48, 0.05)',
     borderWidth: 1,
@@ -366,6 +391,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
   },
+  // Track Order, Chat with Admin, and Back to Home button styles
   primaryButton: {
     backgroundColor: COLORS.primary,
     paddingVertical: 16,

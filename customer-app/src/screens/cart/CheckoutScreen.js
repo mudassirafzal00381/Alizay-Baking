@@ -1,47 +1,73 @@
-// src/screens/cart/CheckoutScreen.js
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Alert } from 'react-native';
+// Proceed to Checkout button 
+// 1. Address/Pickup, 2. Delivery Date & Time,
+//  3. Cash on Delivery & Place Order)
+// TILL PLACE order
+
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext'; // Assuming AuthContext exists
-import { placeOrder } from '../../firebase/orderService';
+import { placeOrder, checkCartAgainstMenu } from '../../firebase/orderService';
 import { createNotification } from '../../firebase/notificationService';
 import { PAYMENT_METHODS } from '../../constants/orderConstants';
 import COLORS from '../../constants/colors';
 import { SIZES, SHADOWS } from '../../constants/theme';
 import GlassCard from '../../components/GlassCard';
 import Toast from 'react-native-toast-message';
+import { getItemTotal, isCake } from '../../utils/pricing';
+import { normalizePhone, PHONE_ERROR } from '../../utils/validation';
+import { buildDateOptions, toLocalDateString } from '../../utils/date';
+import { STORAGE_KEYS, loadUserList, saveUserList } from '../../utils/userStorage';
+
 
 export default function CheckoutScreen() {
+  // Navigation, cart, and auth hooks
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
-  const { cartItems, getCartTotal, clearCart, updateQuantity } = useCart();
+  const { cartItems, isLoading: isCartLoading, getCartTotal, updateQuantity, updatePrices } = useCart();
 
+  // Current checkout step (1, 2, or 3) and submit loading state
+  const [step, setStep] = useState(1);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  // Set at once, unlike state, so that a fast second tap cannot order twice
+  const isSubmittingRef = useRef(false);
+
+  // An empty cart cannot be checked out, whichever step is open
   useEffect(() => {
-    if (cartItems.length === 0 && step === 3) {
-      navigation.goBack();
+    if (!isCartLoading && cartItems.length === 0 && !isSubmittingRef.current) {
+      Toast.show({ type: 'info', text1: 'Your cart is empty', text2: 'Add something delicious first!' });
+      if (navigation.canGoBack()) navigation.goBack();
+      else navigation.navigate('MainTabs', { screen: 'CartTab' });
     }
-  }, [cartItems, navigation, step]);
-  const { userData, currentUser } = useAuth() || { userData: {}, currentUser: { uid: 'guest' } }; 
-  const { subtotal, deliveryFee: rawDeliveryFee, discount, total: rawTotal } = getCartTotal();
+  }, [cartItems.length, isCartLoading, navigation]);
+
+  // Get logged-in user and cart totals
+  const { userData, currentUser } = useAuth() || { userData: {}, currentUser: { uid: 'guest' } };
+  const { subtotal, deliveryFee: cartDeliveryFee, discount } = getCartTotal();
+
+  // Choose Home Delivery or Bakery Pickup
   const [fulfillmentType, setFulfillmentType] = useState('delivery'); // 'delivery' or 'pickup'
 
-  const deliveryFee = fulfillmentType === 'delivery' ? 150 : 0;
+  // Delivery fee comes from the cart (free over PKR 3,000), and pickup is always free
+  // and total bill
+  const deliveryFee = fulfillmentType === 'delivery' ? cartDeliveryFee : 0;
   const total = subtotal + deliveryFee - discount;
 
+  // Show billing summary card
+  //  (Subtotal, Delivery Charges, Discount, Total Bill)
   const renderBillSummary = () => (
     <GlassCard style={[styles.summaryCard, { marginTop: SIZES.spacingMd, marginBottom: SIZES.spacingMd }]}>
       <Text style={styles.summaryTitle}>Billing Summary</Text>
       <View style={styles.summaryDivider} />
-      
+
       <View style={styles.summaryRow}>
         <Text style={styles.summaryText}>Subtotal</Text>
         <Text style={styles.summaryItemPrice}>PKR {subtotal.toLocaleString()}</Text>
       </View>
-      
+
       <View style={styles.summaryRow}>
         <Text style={styles.summaryText}>Fulfillment</Text>
         <Text style={styles.summaryItemPrice}>
@@ -51,8 +77,8 @@ export default function CheckoutScreen() {
 
       <View style={styles.summaryRow}>
         <Text style={styles.summaryText}>Delivery Charges</Text>
-        <Text style={fulfillmentType === 'delivery' ? styles.summaryItemPrice : { color: COLORS.success, fontWeight: 'bold' }}>
-          {fulfillmentType === 'delivery' ? `PKR ${deliveryFee.toLocaleString()}` : 'Free'}
+        <Text style={deliveryFee > 0 ? styles.summaryItemPrice : { color: COLORS.success, fontWeight: 'bold' }}>
+          {deliveryFee > 0 ? `PKR ${deliveryFee.toLocaleString()}` : 'Free'}
         </Text>
       </View>
 
@@ -70,13 +96,10 @@ export default function CheckoutScreen() {
     </GlassCard>
   );
 
-  const [step, setStep] = useState(1);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  // Step 1 State
+  // Step 1 states: saved addresses, name, phone, address, city, note, and errors
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [selectedAddressId, setSelectedAddressId] = useState(null);
-  
+
   const [fullName, setFullName] = useState(userData?.name || '');
   const [phone, setPhone] = useState(userData?.phone || '');
   const [address, setAddress] = useState('');
@@ -84,116 +107,85 @@ export default function CheckoutScreen() {
   const [note, setNote] = useState('');
   const [addressErrors, setAddressErrors] = useState({});
 
-  // Step 2 State
+  // Step 2 states: delivery/pickup date and time
   const [selectedDate, setSelectedDate] = useState(null);
-  const [selectedTime, setSelectedTime] = useState(null);
   const [customTime, setCustomTime] = useState('');
-  const [dateOptions, setDateOptions] = useState([]);
+  const [dateOptions] = useState(() => buildDateOptions());
 
-  // Step 3 State
-  const [paymentMethod, setPaymentMethod] = useState(null);
+  // Step 3 states: Cash on Delivery payment and expandable order summary
+  const [paymentMethod, setPaymentMethod] = useState(PAYMENT_METHODS[0]);
   const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
-  const [cardNumber, setCardNumber] = useState('');
-  const [cardName, setCardName] = useState('');
-  const [cardExpiry, setCardExpiry] = useState('');
-  const [cardCvv, setCardCvv] = useState('');
-  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
-  const timeSlots = [
-    "10:00 AM – 12:00 PM",
-    "12:00 PM – 02:00 PM",
-    "02:00 PM – 04:00 PM",
-    "04:00 PM – 06:00 PM",
-    "06:00 PM – 08:00 PM"
-  ];
-
+  // On screen open: load saved addresses from phone storage
+  const uid = currentUser?.uid || null;
   useEffect(() => {
-    // Generate next 7 days
-    const dates = [];
-    for (let i = 0; i < 7; i++) {
-      const d = new Date();
-      d.setDate(d.getDate() + i);
-      const dayName = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-US', { weekday: 'short' });
-      dates.push({
-        id: `date_${i}`,
-        label: `${dayName}\n${d.getDate()}`,
-        fullDate: d.toISOString().split('T')[0]
-      });
-    }
-    setDateOptions(dates);
-    
-    // Load saved addresses
+  // Load saved addresses from device storage and fill the first one
     const loadAddresses = async () => {
       try {
-        const stored = await AsyncStorage.getItem('@saved_addresses');
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          setSavedAddresses(parsed);
-          if (parsed.length > 0 && !address) {
-            const first = parsed[0];
-            setSelectedAddressId(first.id);
-            setFullName(first.fullName);
-            setPhone(first.phone);
-            setAddress(first.address);
-            setCity(first.city);
-          }
-        }
+        const stored = await loadUserList(STORAGE_KEYS.addresses, uid);
+        setSavedAddresses(stored);
+        if (stored.length > 0) handleSelectSavedAddress(stored[0]);
       } catch (e) {
         console.error('Failed to load addresses', e);
       }
     };
     loadAddresses();
-  }, []);
+  }, [uid]);
 
+  // Check Step 1 fields (name, mobile number, address, city), save new address, and go to Step 2
   const handleNextStep1 = async () => {
     const errors = {};
     if (!fullName.trim()) errors.fullName = 'Required';
-    
-    const cleanPhone = phone.trim();
-    if (!cleanPhone || cleanPhone.length !== 11) {
-      errors.phone = 'Valid phone required';
-      Toast.show({
-        type: 'error',
-        text1: 'Invalid Phone Number',
-        text2: 'Please enter correct phone number.',
-      });
-      return;
-    }
+
+    const cleanPhone = normalizePhone(phone);
+    if (!cleanPhone) errors.phone = PHONE_ERROR;
 
     if (fulfillmentType === 'delivery') {
       if (!address.trim()) errors.address = 'Required';
       if (!city.trim()) errors.city = 'Required';
     }
 
+    setAddressErrors(errors);
     if (Object.keys(errors).length > 0) {
-      setAddressErrors(errors);
+      Toast.show(errors.phone
+        ? { type: 'error', text1: 'Invalid Phone Number', text2: PHONE_ERROR }
+        : { type: 'error', text1: 'Details Missing', text2: 'Please fill in the highlighted fields.' });
       return;
     }
-    setAddressErrors({});
+    setPhone(cleanPhone);
 
     // Save this address if it's new
     if (fulfillmentType === 'delivery' && !selectedAddressId) {
       const newAddr = {
         id: Date.now().toString(),
-        fullName, phone, address, city
+        fullName: fullName.trim(), phone: cleanPhone, address: address.trim(), city: city.trim()
       };
       const updated = [newAddr, ...savedAddresses].slice(0, 5); // Keep last 5
       setSavedAddresses(updated);
       setSelectedAddressId(newAddr.id);
       try {
-        await AsyncStorage.setItem('@saved_addresses', JSON.stringify(updated));
+        await saveUserList(STORAGE_KEYS.addresses, uid, updated);
       } catch (e) { console.error('Failed to save address', e); }
     }
 
     setStep(2);
   };
 
+  // Check that customer picked a date and time and go to Step 3
   const handleNextStep2 = () => {
     if (!selectedDate) {
-      Toast.show({ 
-        type: 'error', 
-        text1: 'Selection Required', 
+      Toast.show({
+        type: 'error',
+        text1: 'Selection Required',
         text2: fulfillmentType === 'delivery' ? 'Please select a delivery date.' : 'Please select a pickup date.'
+      });
+      return;
+    }
+    if (!/\d/.test(customTime)) {
+      Toast.show({
+        type: 'error',
+        text1: 'Time Required',
+        text2: fulfillmentType === 'delivery' ? 'Please enter a delivery time, e.g. 05:30 PM.' : 'Please enter a pickup time, e.g. 05:30 PM.'
       });
       return;
     }
@@ -201,51 +193,46 @@ export default function CheckoutScreen() {
     setStep(3);
   };
 
+  // Save final order to Firebase, send order notification, and open Order Confirmation screen
   const handlePlaceOrder = async () => {
     if (!paymentMethod) {
       Toast.show({ type: 'error', text1: 'Payment Required', text2: 'Please select a payment method.' });
       return;
     }
+    if (isSubmittingRef.current || cartItems.length === 0) return;
 
-    if (paymentMethod.key === 'card') {
-      if (!cardNumber.trim() || !cardName.trim() || !cardExpiry.trim() || !cardCvv.trim()) {
-        Toast.show({ type: 'error', text1: 'Card Info Required', text2: 'Please fill out all card fields.' });
-        return;
-      }
-      if (cardNumber.replace(/\s/g, '').length !== 16) {
-        Toast.show({ type: 'error', text1: 'Invalid Card Number', text2: 'Card number must be 16 digits.' });
-        return;
-      }
-      if (cardExpiry.length !== 5 || !cardExpiry.includes('/')) {
-        Toast.show({ type: 'error', text1: 'Invalid Expiry', text2: 'Expiry date must be in MM/YY format.' });
-        return;
-      }
-      if (cardCvv.length < 3) {
-        Toast.show({ type: 'error', text1: 'Invalid CVV', text2: 'CVV must be at least 3 digits.' });
-        return;
-      }
-    }
-
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
-    if (paymentMethod.key === 'card') {
-      setIsProcessingPayment(true);
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      setIsProcessingPayment(false);
-    }
 
     try {
-      const todayStr = new Date().toISOString().split('T')[0];
+      // Stock and prices may have changed since the items were added
+      const { unavailable, priceChanges } = await checkCartAgainstMenu(cartItems);
+      if (unavailable.length > 0) {
+        const names = [...new Set(unavailable.map(item => item.productName))].join(', ');
+        throw new Error(`Out of stock: ${names}. Please remove it from your cart.`);
+      }
+      if (Object.keys(priceChanges).length > 0) {
+        updatePrices(priceChanges);
+        throw new Error('Some prices have changed. Please check the new total, then place your order again.');
+      }
+
+      // Check if delivery is for today (same-day orders wait for admin approval)
+      const todayStr = toLocalDateString(new Date());
+      if (selectedDate.fullDate < todayStr) {
+        throw new Error('The selected date has passed. Please go back and choose another date.');
+      }
       const isSameDay = selectedDate.fullDate === todayStr;
 
+      // Build complete order object to save in database
       const orderData = {
         userId: currentUser?.uid || 'guest',
-        userName: fullName,
-        userPhone: phone,
+        userName: fullName.trim(),
+        userPhone: normalizePhone(phone) || phone,
         userEmail: currentUser?.email || '',
-        deliveryAddress: fulfillmentType === 'delivery' ? address : 'Bakery Pickup',
-        deliveryCity: fulfillmentType === 'delivery' ? city : 'Bakery Pickup',
+        deliveryAddress: fulfillmentType === 'delivery' ? address.trim() : 'Bakery Pickup',
+        deliveryCity: fulfillmentType === 'delivery' ? city.trim() : 'Bakery Pickup',
         deliveryDate: selectedDate.fullDate,
-        deliveryTime: customTime || selectedTime || '',
+        deliveryTime: customTime.trim(),
         specialInstructions: note,
         products: cartItems,
         paymentMethod: paymentMethod.key,
@@ -256,12 +243,13 @@ export default function CheckoutScreen() {
         fulfillmentType,
         isCustom: cartItems.some(item => item.customization?.designImageUrl),
         status: isSameDay ? 'waiting_for_approval' : 'placed',
-        advancePaid: paymentMethod.key === 'card' ? total : 0
+        advancePaid: 0
       };
 
+      // Save order into Firestore orders collection
       const orderId = await placeOrder(orderData);
-      
-      // Create notification in Firestore
+
+      // Send order placed alert to customer notification bell
       if (currentUser && currentUser.uid !== 'guest') {
         const shortId = orderId ? `#${orderId.slice(0, 8).toUpperCase()}` : '';
         await createNotification(
@@ -272,29 +260,31 @@ export default function CheckoutScreen() {
           orderId
         );
       }
-      
-      // Navigate to Confirmation
+
+      // Open Order Confirmation screen and clear back history
       navigation.reset({
         index: 0,
         routes: [{ name: 'OrderConfirmationScreen', params: { orderId, orderData } }],
       });
-      
+
     } catch (error) {
       Toast.show({ type: 'error', text1: 'Order Failed', text2: error.message });
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   };
 
+  // Show top 3-step progress bar (1. Address, 2. Date & Time, 3. Payment)
   const renderProgressIndicator = () => (
     <View style={styles.progressContainer}>
       {['Address', 'Date & Time', 'Payment'].map((label, index) => {
         const stepNum = index + 1;
         const isActive = step === stepNum;
         const isDone = step > stepNum;
-        
+
         let pillStyle = [styles.progressPill];
         let textStyle = [styles.progressText];
-        
+
         if (isActive) {
           pillStyle.push(styles.progressPillActive);
           textStyle.push(styles.progressTextActive);
@@ -317,15 +307,17 @@ export default function CheckoutScreen() {
     </View>
   );
 
+  // Fill form inputs when customer taps a saved address
   const handleSelectSavedAddress = (addr) => {
     setSelectedAddressId(addr.id);
-    setFullName(addr.fullName);
-    setPhone(addr.phone);
-    setAddress(addr.address);
-    setCity(addr.city);
+    setFullName(addr.fullName || '');
+    setPhone(addr.phone || '');
+    setAddress(addr.address || '');
+    setCity(addr.city || '');
     setAddressErrors({});
   };
 
+  // Clear address inputs so customer can type a new address
   const handleUseNewAddress = () => {
     setSelectedAddressId(null);
     setFullName(userData?.name || '');
@@ -335,20 +327,21 @@ export default function CheckoutScreen() {
     setAddressErrors({});
   };
 
+  // STEP 1 UI: Choose Home Delivery or Bakery Pickup and enter contact/address details
   const renderStep1 = () => (
     <View style={styles.stepContainer}>
       <Text style={styles.stepTitle}>Fulfillment Method 🚚</Text>
 
-      {/* Fulfillment Toggle Choice */}
+      {/* Choose Home Delivery or Bakery Pickup buttons */}
       <View style={styles.fulfillmentContainer}>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={[styles.fulfillmentOption, fulfillmentType === 'delivery' && styles.fulfillmentOptionActive]}
           onPress={() => setFulfillmentType('delivery')}
         >
           <Text style={styles.fulfillmentOptionEmoji}>🚚</Text>
           <Text style={[styles.fulfillmentOptionText, fulfillmentType === 'delivery' && styles.fulfillmentOptionTextActive]}>Home Delivery</Text>
         </TouchableOpacity>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={[styles.fulfillmentOption, fulfillmentType === 'pickup' && styles.fulfillmentOptionActive]}
           onPress={() => setFulfillmentType('pickup')}
         >
@@ -357,14 +350,16 @@ export default function CheckoutScreen() {
         </TouchableOpacity>
       </View>
 
+      {/* Show Delivery Address form or Bakery Pickup contact form */}
       {fulfillmentType === 'delivery' ? (
         <>
           <Text style={styles.sectionSubtitle}>Delivery Address 📍</Text>
+          {/* Saved addresses horizontal list */}
           {savedAddresses.length > 0 && (
             <View style={styles.savedAddressesContainer}>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.savedScroll}>
                 {savedAddresses.map(addr => (
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     key={addr.id}
                     style={[styles.savedAddressCard, selectedAddressId === addr.id && styles.savedAddressCardActive]}
                     onPress={() => handleSelectSavedAddress(addr)}
@@ -373,7 +368,7 @@ export default function CheckoutScreen() {
                     <Text style={[styles.savedText, selectedAddressId === addr.id && styles.savedTextActive]} numberOfLines={2}>{addr.address}, {addr.city}</Text>
                   </TouchableOpacity>
                 ))}
-                <TouchableOpacity 
+                <TouchableOpacity
                   style={[styles.newAddressCard, !selectedAddressId && styles.newAddressCardActive]}
                   onPress={handleUseNewAddress}
                 >
@@ -381,12 +376,13 @@ export default function CheckoutScreen() {
                 </TouchableOpacity>
               </ScrollView>
               <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', marginTop: 4, paddingRight: SIZES.spacingMd }}>
-                <Text style={{fontSize: 12, color: COLORS.gray, fontStyle: 'italic', marginRight: 4}}>Scroll right for new address</Text>
+                <Text style={{ fontSize: 12, color: COLORS.gray, fontStyle: 'italic', marginRight: 4 }}>Scroll right for new address</Text>
                 <Ionicons name="arrow-forward" size={12} color={COLORS.gray} />
               </View>
             </View>
           )}
 
+          {/* Delivery address input form */}
           <GlassCard style={styles.formCard}>
             <Text style={styles.inputLabel}>Full Name*</Text>
             <TextInput
@@ -395,7 +391,7 @@ export default function CheckoutScreen() {
               onChangeText={setFullName}
               placeholder="Enter full name"
             />
-            
+
             <Text style={styles.inputLabel}>Phone Number*</Text>
             <TextInput
               style={[styles.input, addressErrors.phone && styles.inputError]}
@@ -435,6 +431,7 @@ export default function CheckoutScreen() {
         </>
       ) : (
         <>
+          {/* Bakery pickup contact form */}
           <Text style={styles.sectionSubtitle}>Contact Information 📞</Text>
           <GlassCard style={styles.formCard}>
             <Text style={styles.inputLabel}>Full Name*</Text>
@@ -444,7 +441,7 @@ export default function CheckoutScreen() {
               onChangeText={setFullName}
               placeholder="Enter full name"
             />
-            
+
             <Text style={styles.inputLabel}>Phone Number*</Text>
             <TextInput
               style={[styles.input, addressErrors.phone && styles.inputError]}
@@ -465,6 +462,7 @@ export default function CheckoutScreen() {
         </>
       )}
 
+      {/* Billing summary card and Continue to Step 2 button */}
       {renderBillSummary()}
 
       <TouchableOpacity style={styles.continueBtn} onPress={handleNextStep1}>
@@ -473,19 +471,21 @@ export default function CheckoutScreen() {
     </View>
   );
 
+  // STEP 2 UI: Pick delivery/pickup date and type preferred time
   const renderStep2 = () => (
     <View style={styles.stepContainer}>
       <Text style={styles.stepTitle}>
         {fulfillmentType === 'delivery' ? 'When should we deliver?' : 'When will you pick up?'}
       </Text>
-      
+
+      {/* Date selector pills (next 7 days) */}
       <Text style={styles.sectionSubtitle}>Select Date</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.datesScroll}>
         {dateOptions.map(date => {
           const isSelected = selectedDate?.id === date.id;
           return (
-            <TouchableOpacity 
-              key={date.id} 
+            <TouchableOpacity
+              key={date.id}
               style={[styles.datePill, isSelected && styles.datePillSelected]}
               onPress={() => setSelectedDate(date)}
             >
@@ -495,27 +495,27 @@ export default function CheckoutScreen() {
         })}
       </ScrollView>
 
-      <Text style={[styles.sectionSubtitle, { marginTop: 10, color: COLORS.primaryDark, textTransform: 'uppercase' }]}>ENTER DELIVERY TIME</Text>
+      {/* Time input box */}
+      <Text style={[styles.sectionSubtitle, { marginTop: 10, color: COLORS.primaryDark, textTransform: 'uppercase' }]}>{fulfillmentType === 'delivery' ? 'ENTER DELIVERY TIME' : 'ENTER PICKUP TIME'}</Text>
       <TextInput
         style={[styles.input, { borderColor: COLORS.primary, borderWidth: 2 }]}
         placeholder="e.g. 05:30 PM"
         value={customTime}
-        onChangeText={(text) => {
-          setCustomTime(text);
-          setSelectedTime(text);
-        }}
+        onChangeText={setCustomTime}
       />
 
+      {/* Advance notice info box */}
       <View style={styles.infoCard}>
         <Text style={styles.infoText}>
-          {fulfillmentType === 'delivery' 
-            ? '⏰ Please tell us your preferred delivery time. Custom cakes require at least 24 hours advance notice.' 
+          {fulfillmentType === 'delivery'
+            ? '⏰ Please tell us your preferred delivery time. Custom cakes require at least 24 hours advance notice.'
             : '⏰ Please tell us your preferred pickup time.'}
         </Text>
       </View>
 
       {renderBillSummary()}
 
+      {/* Back to Step 1 & Continue to Step 3 buttons */}
       <View style={styles.rowButtons}>
         <TouchableOpacity style={styles.backBtn} onPress={() => setStep(1)}>
           <Ionicons name="arrow-back" size={20} color={COLORS.black} style={{ marginRight: 4 }} />
@@ -528,15 +528,17 @@ export default function CheckoutScreen() {
     </View>
   );
 
+  // STEP 3 UI: Show Cash on Delivery payment, Order Summary, and Place Order button
   const renderStep3 = () => (
     <View style={styles.stepContainer}>
       <Text style={styles.stepTitle}>How would you like to pay?</Text>
 
+      {/* Cash on Delivery payment option card */}
       {PAYMENT_METHODS.map(method => {
         const isSelected = paymentMethod?.key === method.key;
         return (
-          <TouchableOpacity 
-            key={method.key} 
+          <TouchableOpacity
+            key={method.key}
             activeOpacity={0.8}
             onPress={() => setPaymentMethod(method)}
           >
@@ -552,100 +554,23 @@ export default function CheckoutScreen() {
         );
       })}
 
-      {paymentMethod && paymentMethod.key === 'card' && (
-        <GlassCard style={[styles.accountDetailsCard, { backgroundColor: '#fdfdfd', borderWidth: 1, borderColor: 'rgba(135, 206, 235, 0.4)' }]}>
-          <Text style={[styles.accountTitle, { marginBottom: 15 }]}>Secure Payment Details 💳</Text>
-          
-          <Text style={[styles.inputLabel, { color: COLORS.primaryDark, fontWeight: '600' }]}>👤 Cardholder Name</Text>
-          <TextInput
-            style={[styles.input, { backgroundColor: '#f0f4f8', borderColor: 'transparent', borderRadius: 12 }]}
-            placeholder="e.g. John Doe"
-            value={cardName}
-            onChangeText={setCardName}
-          />
-          
-          <Text style={[styles.inputLabel, { color: COLORS.primaryDark, fontWeight: '600', marginTop: 10 }]}>🔢 Card Number</Text>
-          <TextInput
-            style={[styles.input, { backgroundColor: '#f0f4f8', borderColor: 'transparent', borderRadius: 12, fontSize: 16, letterSpacing: 2 }]}
-            placeholder="XXXX XXXX XXXX XXXX"
-            keyboardType="numeric"
-            maxLength={19}
-            value={cardNumber}
-            onChangeText={(text) => {
-              const cleaned = text.replace(/\D/g, '');
-              const formatted = cleaned.replace(/(.{4})/g, '$1 ').trim();
-              setCardNumber(formatted);
-            }}
-          />
-          
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 }}>
-            <View style={{ width: '48%' }}>
-              <Text style={[styles.inputLabel, { color: COLORS.primaryDark, fontWeight: '600' }]}>📅 Expiry Date</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: '#f0f4f8', borderColor: 'transparent', borderRadius: 12, textAlign: 'center', fontSize: 16 }]}
-                placeholder="MM/YY"
-                keyboardType="numeric"
-                maxLength={5}
-                value={cardExpiry}
-                onChangeText={(text) => {
-                  let cleaned = text.replace(/\D/g, '');
-                  if (cleaned.length > 2) {
-                    cleaned = cleaned.slice(0, 2) + '/' + cleaned.slice(2, 4);
-                  }
-                  setCardExpiry(cleaned);
-                }}
-              />
-            </View>
-            <View style={{ width: '48%' }}>
-              <Text style={[styles.inputLabel, { color: COLORS.primaryDark, fontWeight: '600' }]}>🔒 CVV</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: '#f0f4f8', borderColor: 'transparent', borderRadius: 12, textAlign: 'center', fontSize: 16, letterSpacing: 3 }]}
-                placeholder="***"
-                keyboardType="numeric"
-                maxLength={3}
-                secureTextEntry
-                value={cardCvv}
-                onChangeText={setCardCvv}
-              />
-            </View>
-          </View>
-        </GlassCard>
-      )}
-
-      {paymentMethod && paymentMethod.key !== 'cod' && paymentMethod.key !== 'card' && (
-        <GlassCard style={[styles.accountDetailsCard, { backgroundColor: '#f9f9f9', borderLeftWidth: 4, borderLeftColor: COLORS.primary }]}>
-          <Text style={[styles.accountTitle, { marginBottom: 4 }]}>Payment Instructions</Text>
-          <Text style={[styles.accountName, { fontSize: 16, color: COLORS.black }]}>Send payment to Alizay Baking</Text>
-          <Text style={[styles.accountNumber, { fontSize: 22, color: COLORS.primaryDark, fontWeight: 'bold', marginVertical: 8 }]}>0333-6861680</Text>
-          <View style={{ backgroundColor: 'rgba(135, 206, 235, 0.1)', padding: 12, borderRadius: 8, marginTop: 4 }}>
-            <Text style={[styles.accountInstruction, { color: COLORS.primaryDark, fontWeight: '600', fontSize: 13, lineHeight: 20 }]}>
-              Please take a screenshot of your successful transaction and share it in the chat with our admin. After the payment screenshot is received, your order is confirmed.
-            </Text>
-          </View>
-        </GlassCard>
-      )}
-
+      {/* Expandable Order Summary card with item list and remove button */}
       <GlassCard style={styles.summaryCard}>
-        <TouchableOpacity 
-          style={styles.summaryHeader} 
+        <TouchableOpacity
+          style={styles.summaryHeader}
           onPress={() => setIsSummaryExpanded(!isSummaryExpanded)}
         >
           <Text style={styles.summaryTitle}>Order Summary</Text>
           <Text style={styles.summaryToggle}>{isSummaryExpanded ? 'Hide' : 'View'}</Text>
         </TouchableOpacity>
-        
+
         {isSummaryExpanded && (
           <View style={styles.summaryDetails}>
             {cartItems.map(item => {
-              const multiplier = item.sizeMultiplier !== undefined ? item.sizeMultiplier : 1;
-              const upcharge = item.sizeMultiplier !== undefined ? 0 : (item.customization?.sizeUpcharge || 0);
-              const basePrice = (item.productPrice * multiplier) + upcharge;
-              const itemFinalPrice = basePrice * (1 - (item.discount || 0)/100);
-              const rowTotal = itemFinalPrice * item.quantity;
-              const isCakeItem = item.isCake !== undefined 
-                ? item.isCake 
-                : (item.productName || '').toLowerCase().includes('cake') && !(item.productName || '').toLowerCase().includes('cupcake');
-              
+              // Calculate each item's price with weight and discount
+              const rowTotal = getItemTotal(item);
+              const isCakeItem = item.isCake !== undefined ? item.isCake : isCake(item.productName);
+
               return (
                 <View key={item.cartItemId} style={[styles.summaryItemRow, { alignItems: 'center' }]}>
                   <Text style={[styles.summaryItemName, { flex: 1 }]} numberOfLines={1}>
@@ -653,7 +578,7 @@ export default function CheckoutScreen() {
                     {isCakeItem ? ` (${item.customization?.size || '1lb'})` : ''}
                   </Text>
                   <Text style={[styles.summaryItemPrice, { marginRight: 10 }]}>
-                    PKR {Math.round(rowTotal).toLocaleString()}
+                    PKR {rowTotal.toLocaleString()}
                   </Text>
                   <TouchableOpacity onPress={() => updateQuantity(item.cartItemId, 0)} activeOpacity={0.7}>
                     <Ionicons name="close-circle" size={22} color={COLORS.error} />
@@ -666,7 +591,7 @@ export default function CheckoutScreen() {
             <View style={styles.summaryRow}>
               <Text style={styles.summaryText}>{fulfillmentType === 'delivery' ? 'Delivery Fee' : 'Fulfillment'}</Text>
               <Text style={styles.summaryText}>
-                {fulfillmentType === 'delivery' ? `PKR ${deliveryFee.toLocaleString()}` : 'Pickup (Free)'}
+                {deliveryFee > 0 ? `PKR ${deliveryFee.toLocaleString()}` : fulfillmentType === 'pickup' ? 'Pickup (Free)' : 'Free'}
               </Text>
             </View>
             {discount > 0 && <View style={styles.summaryRow}><Text style={styles.summaryText}>Discount</Text><Text style={styles.summaryText}>-PKR {discount.toLocaleString()}</Text></View>}
@@ -675,13 +600,14 @@ export default function CheckoutScreen() {
         )}
       </GlassCard>
 
+      {/* Back to Step 2 & Place Order buttons */}
       <View style={styles.rowButtons}>
         <TouchableOpacity style={styles.backBtn} onPress={() => setStep(2)}>
           <Ionicons name="arrow-back" size={20} color={COLORS.black} style={{ marginRight: 4 }} />
           <Text style={styles.backBtnText}>Back</Text>
         </TouchableOpacity>
-        <TouchableOpacity 
-          style={[styles.placeOrderBtn, isSubmitting && styles.placeOrderBtnDisabled]} 
+        <TouchableOpacity
+          style={[styles.placeOrderBtn, isSubmitting && styles.placeOrderBtnDisabled]}
           onPress={handlePlaceOrder}
           disabled={isSubmitting}
         >
@@ -695,34 +621,28 @@ export default function CheckoutScreen() {
     </View>
   );
 
+  // Main Checkout screen layout:
+  //  Top Back button, Progress Bar, and Active Step
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {isProcessingPayment && (
-        <View style={{
-          position: 'absolute',
-          top: 0, left: 0, right: 0, bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.6)',
-          justifyContent: 'center',
-          alignItems: 'center',
-          zIndex: 9999
-        }}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
-          <Text style={{ color: 'white', fontWeight: 'bold', marginTop: 15, fontSize: 16 }}>
-            Authorizing payment gateway...
-          </Text>
-        </View>
-      )}
+      {/* Top Back to Cart header */}
+
       <View style={styles.header}>
+        {/* BACK */}
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBack}>
           <Ionicons name="arrow-back" size={24} color={COLORS.primaryDark} style={{ marginRight: 6 }} />
           <Text style={styles.headerBackText}>Back to Cart</Text>
         </TouchableOpacity>
       </View>
 
+      {/* 3-Step progress indicator bar */}
       {renderProgressIndicator()}
 
-      <ScrollView 
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]} 
+      {/* Show active checkout step screen */}
+      <ScrollView
+        // Shows the correct step of the form.
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}
         keyboardShouldPersistTaps="handled"
       >
         {step === 1 && renderStep1()}
@@ -733,7 +653,10 @@ export default function CheckoutScreen() {
   );
 }
 
+// CSS
+// Checkout screen styles
 const styles = StyleSheet.create({
+  // Layout & Header
   container: {
     flex: 1,
     backgroundColor: COLORS.white,
@@ -751,6 +674,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '500',
   },
+  // Step Progress Bar
   progressContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -800,6 +724,7 @@ const styles = StyleSheet.create({
     color: COLORS.black,
     marginBottom: SIZES.spacingLg,
   },
+  // Form Inputs & Buttons
   formCard: {
     padding: SIZES.spacingLg,
     marginBottom: SIZES.spacingXl,
@@ -871,6 +796,7 @@ const styles = StyleSheet.create({
     marginBottom: SIZES.spacingMd,
     marginTop: SIZES.spacingSm,
   },
+  // Date & Time Selector
   datesScroll: {
     marginBottom: SIZES.spacingLg,
   },
@@ -934,6 +860,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
   },
+  // Payment & Order Summary Cards
   paymentCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1076,6 +1003,7 @@ const styles = StyleSheet.create({
   placeOrderBtnDisabled: {
     backgroundColor: COLORS.gray,
   },
+  // Saved Address & Fulfillment Cards
   savedAddressesContainer: {
     marginBottom: SIZES.spacingMd,
   },

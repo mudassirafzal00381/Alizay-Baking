@@ -1,21 +1,34 @@
-import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../firebase/config';
+import { useAccess } from '../context/access';
+import { statusLabel } from '../utils/orderStatus';
 import { Search as SearchIcon, Package, ShoppingBag, User, Loader2 } from 'lucide-react';
 
-const fetchAllData = async () => {
-  const [ordersSnap, productsSnap, usersSnap] = await Promise.all([
-    getDocs(collection(db, 'orders')),
-    getDocs(collection(db, 'products')),
-    getDocs(collection(db, 'users'))
-  ]);
+const read = async (name) => {
+  const snapshot = await getDocs(collection(db, name));
+  return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+};
 
+// Staff cannot open the product and user pages, so they only search orders
+const fetchAllData = async (isOwner) => {
+  const [orders, products, users] = await Promise.all([
+    read('orders'),
+    isOwner ? read('products') : [],
+    isOwner ? read('users') : []
+  ]);
+  return { orders, products, users };
+};
+
+const findMatches = (data, term) => {
+  const q = term.toLowerCase().trim().replace(/^#/, '');
+  if (!data || !q) return { orders: [], products: [], users: [] };
+  const has = (...values) => values.some(value => String(value ?? '').toLowerCase().includes(q));
   return {
-    orders: ordersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })),
-    products: productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })),
-    users: usersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+    orders: data.orders.filter(o => has(o.id, o.userName, o.userPhone, o.shippingAddress?.phone)),
+    products: data.products.filter(p => has(p.name, p.category)),
+    users: data.users.filter(u => has(u.name, u.email, u.phone))
   };
 };
 
@@ -24,45 +37,26 @@ const Search = () => {
   const queryParam = searchParams.get('q') || '';
   const navigate = useNavigate();
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['global_search'],
-    queryFn: fetchAllData
+  const { isOwner } = useAccess();
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['global_search', isOwner],
+    queryFn: () => fetchAllData(isOwner)
   });
 
-  const [results, setResults] = useState({ orders: [], products: [], users: [] });
-
-  useEffect(() => {
-    if (data && queryParam) {
-      const q = queryParam.toLowerCase().trim();
-      
-      const matchedOrders = data.orders.filter(o => 
-        o.id.toLowerCase().includes(q) || 
-        (o.userName && o.userName.toLowerCase().includes(q)) ||
-        (o.userPhone && o.userPhone.includes(q)) ||
-        (o.shippingAddress?.phone && o.shippingAddress.phone.includes(q))
-      );
-      
-      const matchedProducts = data.products.filter(p => 
-        (p.name && p.name.toLowerCase().includes(q)) || 
-        (p.category && p.category.toLowerCase().includes(q))
-      );
-
-      const matchedUsers = data.users.filter(u => 
-        (u.name && u.name.toLowerCase().includes(q)) || 
-        (u.email && u.email.toLowerCase().includes(q)) ||
-        (u.phone && u.phone.includes(q))
-      );
-
-      setResults({ orders: matchedOrders, products: matchedProducts, users: matchedUsers });
-    } else {
-      setResults({ orders: [], products: [], users: [] });
-    }
-  }, [data, queryParam]);
+  const results = findMatches(data, queryParam);
 
   if (isLoading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', padding: '3rem' }}>
         <Loader2 className="animate-spin" size={40} color="var(--color-primary)" />
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="glass" style={{ padding: '2rem', textAlign: 'center', color: '#ef4444' }}>
+        The search could not be loaded. Please try again.
       </div>
     );
   }
@@ -92,7 +86,7 @@ const Search = () => {
                   <div>
                     <strong>#{order.id.slice(0,8).toUpperCase()}</strong> - {order.userName || 'Guest'}
                   </div>
-                  <span className="badge badge-primary">{order.status}</span>
+                  <span className="badge badge-primary">{statusLabel(order.status)}</span>
                 </div>
               ))}
               {results.orders.length > 10 && <div style={{textAlign: 'center', fontSize: '0.8rem', color: '#64748b'}}>...and {results.orders.length - 10} more. Go to Orders page.</div>}
@@ -108,9 +102,9 @@ const Search = () => {
             </h2>
             <div style={{ display: 'grid', gap: '10px' }}>
               {results.products.slice(0, 10).map(product => (
-                <div key={product.id} style={{ padding: '1rem', background: 'rgba(255,255,255,0.5)', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }} onClick={() => navigate(`/products?search=${encodeURIComponent(product.name)}`)}>
+                <div key={product.id} style={{ padding: '1rem', background: 'rgba(255,255,255,0.5)', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }} onClick={() => navigate(`/products?search=${encodeURIComponent(product.name || '')}`)}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    {product.image && <img src={product.image} style={{ width: '40px', height: '40px', borderRadius: '6px', objectFit: 'cover' }} />}
+                    {product.image && <img src={product.image} alt="" style={{ width: '40px', height: '40px', borderRadius: '6px', objectFit: 'cover' }} />}
                     <strong>{product.name}</strong>
                   </div>
                   <span style={{ color: 'var(--color-text-muted)' }}>{product.category}</span>

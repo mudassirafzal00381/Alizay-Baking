@@ -1,9 +1,10 @@
-// src/constants/dummyData.js
-// Dummy data used as fallback when Firebase collections are empty
+// provides sample data for the Alizay Baking app
+// including banners, cake categories, products, quick actions
+//  customer reviews. 
+// It is used when Firebase does not have data available,
+//  so the app can still display sample content.
 
-// ═══════════════════════════════════════
-// BANNERS — Promotional slides on home screen
-// ═══════════════════════════════════════
+// Sample offer banners for Home slider
 export const BANNERS = [
   {
     id: 'b1',
@@ -31,9 +32,7 @@ export const BANNERS = [
   },
 ];
 
-// ═══════════════════════════════════════
-// CATEGORIES — Shop by category grid
-// ═══════════════════════════════════════
+// Default bakery categories grid
 export const CATEGORIES = [
   { id: 'c1', name: 'Cake', emoji: '🎂', color: '#87CEEB' },
   { id: 'c2', name: 'cup cake', emoji: '🧁', color: '#F9A8D4' },
@@ -49,9 +48,7 @@ export const CATEGORIES = [
   { id: 'c12', name: 'Cookies', emoji: '🍪', image: 'cookies.png', color: '#D97706' }
 ];
 
-// ═══════════════════════════════════════
-// QUICK ACTIONS — Shortcut tiles on home
-// ═══════════════════════════════════════
+// Occasion quick-action buttons on Home screen
 export const QUICK_ACTIONS = [
   { id: 'qa1', label: 'Birthday Cakes', emoji: '🎉', category: 'Cake' },
   { id: 'qa2', label: 'Wedding Cakes', emoji: '🎂', category: 'Wedding Cakes' },
@@ -62,9 +59,7 @@ export const QUICK_ACTIONS = [
 ];
 
 
-// ═══════════════════════════════════════
-// PRODUCTS — Full product catalog
-// ═══════════════════════════════════════
+// Sample bakery products list
 export const PRODUCTS = [
   {
     id: 'p1',
@@ -248,9 +243,7 @@ export const PRODUCTS = [
   },
 ];
 
-// ═══════════════════════════════════════
-// REVIEWS — Customer testimonials
-// ═══════════════════════════════════════
+// Sample customer reviews list
 export const REVIEWS = [
   {
     id: 'r1',

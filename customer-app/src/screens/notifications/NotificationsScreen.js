@@ -1,4 +1,8 @@
-// src/screens/notifications/NotificationsScreen.js
+//  Bell icon : status alerts, chat alerts,
+//  and promo notifications
+// default all 
+
+// Import React, notifications hook, and UI
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,16 +14,18 @@ import { SIZES } from '../../constants/theme';
 import GlassCard from '../../components/GlassCard';
 import EmptyState from '../../components/EmptyState';
 import SkeletonLoader from '../../components/SkeletonLoader';
+import { formatTimeAgo } from '../../utils/date';
+
 
 const FILTERS = ['All', 'Orders', 'Promotions', 'Messages'];
-
 export default function NotificationsScreen() {
-  const navigation = useNavigation();
-  const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications(navigation);
-  
-  const [activeFilter, setActiveFilter] = useState('All');
-  const [isLoading, setIsLoading] = useState(false); // Can hook up to actual loading state if needed
 
+  const navigation = useNavigation();
+  const { notifications, unreadCount, isLoading, markAsRead, markAllAsRead } = useNotifications(navigation);
+  // initially all select 
+  const [activeFilter, setActiveFilter] = useState('All');
+
+  // Marks it as read.,corect screen open
   const handleNotificationTap = (item) => {
     markAsRead(item.id);
     if (item.type === 'order' && item.orderId) {
@@ -31,7 +37,9 @@ export default function NotificationsScreen() {
     }
   };
 
+  // all click all show .etc 
   const filteredNotifications = notifications.filter(n => {
+    // Show every notification when "All" is selected
     if (activeFilter === 'All') return true;
     if (activeFilter === 'Orders') return n.type === 'order';
     if (activeFilter === 'Promotions') return n.type === 'promo';
@@ -39,8 +47,9 @@ export default function NotificationsScreen() {
     return true;
   });
 
+  // every icons 
   const getEmojiForType = (type) => {
-    switch(type) {
+    switch (type) {
       case 'order': return '📦';
       case 'promo': return '🎁';
       case 'chat': return '💬';
@@ -48,27 +57,16 @@ export default function NotificationsScreen() {
     }
   };
 
-  const formatTimeAgo = (timestamp) => {
-    if (!timestamp) return '';
-    const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
-    const now = new Date();
-    const diffMs = now - date;
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHrs = Math.floor(diffMins / 60);
-    const diffDays = Math.floor(diffHrs / 24);
-
-    if (diffMins < 60) return `${diffMins} mins ago`;
-    if (diffHrs < 24) return `${diffHrs} hours ago`;
-    if (diffDays === 1) return 'Yesterday';
-    return date.toLocaleDateString('en-US', { weekday: 'short' });
-  };
-
+  // Build one tappable notification card
+  //  with emoji icon, title, message, time, and unread dot
   const renderItem = ({ item }) => (
     <TouchableOpacity activeOpacity={0.8} onPress={() => handleNotificationTap(item)}>
       <GlassCard style={styles.card}>
+        {/* Left side: round emoji icon badge */}
         <View style={styles.iconContainer}>
           <Text style={styles.iconText}>{getEmojiForType(item.type)}</Text>
         </View>
+        {/* Middle: title (bold when unread), message text, and time ago */}
         <View style={styles.contentContainer}>
           <Text style={[styles.title, !item.isRead && styles.titleUnread]} numberOfLines={1}>
             {item.title}
@@ -78,6 +76,7 @@ export default function NotificationsScreen() {
           </Text>
           <Text style={styles.time}>{formatTimeAgo(item.createdAt)}</Text>
         </View>
+        {/* Right side: blue dot for unread items and arrow icon */}
         <View style={styles.rightContainer}>
           {!item.isRead && <View style={styles.unreadDot} />}
           <Text style={styles.chevron}>›</Text>
@@ -86,13 +85,21 @@ export default function NotificationsScreen() {
     </TouchableOpacity>
   );
 
+  // UI
+  // TEXT
+  // Main Notifications screen layout
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      {/* Top header bar with Back button, "Notifications" title, and "Mark all read" button */}
       <View style={styles.header}>
+        {/* Go back to previous screen */}
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={COLORS.black} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Notifications</Text>
+
+        {/* Show "Mark all read" button only 
+        when there are unread notifications */}
         {unreadCount > 0 ? (
           <TouchableOpacity onPress={markAllAsRead}>
             <Text style={styles.markAllText}>Mark all read</Text>
@@ -102,11 +109,14 @@ export default function NotificationsScreen() {
         )}
       </View>
 
+      {/* Horizontal row of filter tabs
+       (All, Orders, Promotions, Messages) */}
       <View style={styles.filterContainer}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
+          {/* Show each filter tab button and highlight the active one */}
           {FILTERS.map(filter => (
-            <TouchableOpacity 
-              key={filter} 
+            <TouchableOpacity
+              key={filter}
               style={[styles.filterPill, activeFilter === filter && styles.filterPillActive]}
               onPress={() => setActiveFilter(filter)}
             >
@@ -118,6 +128,8 @@ export default function NotificationsScreen() {
         </ScrollView>
       </View>
 
+      {/* Show loading placeholders while loading,
+       or the notifications list (with empty state if none) */}
       {isLoading ? (
         <View style={{ padding: SIZES.spacingMd }}>
           <SkeletonLoader width="100%" height={80} borderRadius={12} style={{ marginBottom: 12 }} />
@@ -131,8 +143,8 @@ export default function NotificationsScreen() {
           renderItem={renderItem}
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={
-            <EmptyState 
-              emoji="🔔"
+            <EmptyState
+              icon="notifications-outline"
               title="No notifications yet"
               subtitle="We'll notify you about orders and special offers."
             />
@@ -143,7 +155,10 @@ export default function NotificationsScreen() {
   );
 }
 
+// CSS
+// Notifications screen styles
 const styles = StyleSheet.create({
+  // Screen layout and top header bar styles
   container: { flex: 1, backgroundColor: COLORS.white },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -152,6 +167,7 @@ const styles = StyleSheet.create({
   backBtn: { padding: 8, marginRight: SIZES.spacingSm },
   headerTitle: { fontSize: 28, fontWeight: '900', color: COLORS.black, letterSpacing: -0.5, flex: 1 },
   markAllText: { color: COLORS.primaryDark, fontSize: 13, fontWeight: 'bold' },
+  // Horizontal filter tabs (All, Orders, Promotions, Messages) styles
   filterContainer: { paddingVertical: SIZES.spacingSm },
   filterScroll: { paddingHorizontal: SIZES.spacingMd },
   filterPill: {
@@ -161,6 +177,7 @@ const styles = StyleSheet.create({
   filterPillActive: { backgroundColor: COLORS.primary },
   filterText: { color: COLORS.gray, fontWeight: '500', fontSize: 14 },
   filterTextActive: { color: COLORS.white, fontWeight: 'bold' },
+  // Notification card, emoji badge, text, and unread dot styles
   listContent: { padding: SIZES.spacingMd, paddingBottom: SIZES.spacingXl },
   card: { flexDirection: 'row', padding: SIZES.spacingMd, marginBottom: SIZES.spacingMd, alignItems: 'center' },
   iconContainer: {

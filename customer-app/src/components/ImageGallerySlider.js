@@ -1,15 +1,23 @@
+// Home screen
+// displays a photo slider that automatically changes images every 4seconds
+//  Users can also swipe to view photos, and dots show the active image.
+
+// Imports
 import React, { useRef, useState, useEffect } from 'react';
 import { StyleSheet, View, FlatList, Dimensions, Image, TouchableOpacity } from 'react-native';
 import { COLORS } from '../constants/colors';
 
+// Screen and photo card width
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const BANNER_WIDTH = SCREEN_WIDTH - 32;
 
+// Image gallery slider component
 const ImageGallerySlider = ({ images = [] }) => {
+  // List ref and active photo index
   const flatListRef = useRef(null);
   const [activeIndex, setActiveIndex] = useState(0);
 
-  // Auto-scroll every 4 seconds
+  // Move to next photo every 4 seconds
   useEffect(() => {
     if (images.length <= 1) return;
 
@@ -24,6 +32,7 @@ const ImageGallerySlider = ({ images = [] }) => {
     return () => clearInterval(interval);
   }, [images.length]);
 
+  // Update active dot when user swipes manually
   const onViewableItemsChanged = useRef(({ viewableItems }) => {
     if (viewableItems.length > 0) {
       setActiveIndex(viewableItems[0].index || 0);
@@ -32,20 +41,24 @@ const ImageGallerySlider = ({ images = [] }) => {
 
   const viewConfig = useRef({ viewAreaCoveragePercentThreshold: 50 }).current;
 
+  // Render one full-width photo slide
   const renderImage = ({ item }) => (
     <View style={styles.imageCard}>
-      <Image 
-        source={{ uri: item.imageUrl }} 
-        style={styles.image} 
+      <Image
+        source={{ uri: item.imageUrl }}
+        style={styles.image}
         resizeMode="cover"
       />
     </View>
   );
 
+  // Hide slider when no photos exist
   if (!images || images.length === 0) return null;
 
+  // Slider and dots layout
   return (
     <View style={styles.container}>
+      {/* Horizontal paging photo list */}
       <FlatList
         ref={flatListRef}
         data={images}
@@ -66,7 +79,7 @@ const ImageGallerySlider = ({ images = [] }) => {
         })}
       />
 
-      {/* Dot indicators */}
+      {/* Slide dot indicators */}
       <View style={styles.dotContainer}>
         {images.map((_, index) => (
           <View
@@ -82,6 +95,7 @@ const ImageGallerySlider = ({ images = [] }) => {
   );
 };
 
+// Gallery slider styles
 const styles = StyleSheet.create({
   container: {
     marginTop: 4,
@@ -92,7 +106,7 @@ const styles = StyleSheet.create({
   },
   imageCard: {
     width: BANNER_WIDTH,
-    height: 220, // Increased height significantly so it displays properly large
+    height: 220, // Tall gallery frame
     borderRadius: 16,
     marginRight: 12,
     overflow: 'hidden',
@@ -128,4 +142,5 @@ const styles = StyleSheet.create({
   },
 });
 
+// Export gallery slider
 export default ImageGallerySlider;

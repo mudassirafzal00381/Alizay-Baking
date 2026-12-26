@@ -1,11 +1,13 @@
-// src/screens/auth/LoginScreen.js
-import React, { useState } from 'react';
-import { 
-  StyleSheet, 
-  View, 
-  Text, 
-  TextInput, 
-  TouchableOpacity, 
+//  Login screen :(email and password)
+// text ,input e p,forget ,login button ,sign up
+// Import React, Firebase auth, and UI
+import React, { useState, useEffect } from 'react';
+import {
+  StyleSheet,
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
@@ -18,63 +20,84 @@ import Toast from 'react-native-toast-message';
 import { COLORS } from '../../constants/colors';
 import { SIZES } from '../../constants/theme';
 import GlassCard from '../../components/GlassCard';
-import { loginUser } from '../../firebase/authService';
+import { loginUser, normalizeEmail, isValidEmail } from '../../firebase/authService';
 
-const LoginScreen = ({ navigation }) => {
-  const [email, setEmail] = useState('');
+// Main LoginScreen component
+const LoginScreen = ({ navigation, route }) => {
+  // Login form input states
+  const [email, setEmail] = useState(route?.params?.registeredEmail || '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  // Keep email prefilled when redirected straight from SignUp
+  useEffect(() => {
+    if (route?.params?.registeredEmail) {
+      setEmail(route.params.registeredEmail);
+    }
+  }, [route?.params?.registeredEmail]);
+
+  // Validate inputs and sign in
   const handleLogin = async () => {
-    // Validation
-    if (!email.trim()) {
+    const cleanEmail = normalizeEmail(email);
+
+    if (!cleanEmail) {
       Toast.show({ type: 'error', text1: 'Error', text2: 'Please enter your email' });
       return;
     }
-    if (!/\S+@\S+\.\S+/.test(email)) {
-      Toast.show({ type: 'error', text1: 'Error', text2: 'Enter a valid email' });
+    if (!isValidEmail(cleanEmail)) {
+      Toast.show({ type: 'error', text1: 'Error', text2: 'Enter a valid email address' });
       return;
     }
     if (!password) {
       Toast.show({ type: 'error', text1: 'Error', text2: 'Please enter your password' });
       return;
     }
+    if (password.length < 6) {
+      Toast.show({ type: 'error', text1: 'Error', text2: 'Password must be at least 6 characters' });
+      return;
+    }
 
     setLoading(true);
     try {
-      await loginUser(email, password);
+      await loginUser(cleanEmail, password);
       // Success is handled by AuthContext onAuthStateChanged
     } catch (error) {
-      Toast.show({ 
-        type: 'error', 
-        text1: 'Login Failed', 
-        text2: error.message || 'Check your credentials and try again' 
+      Toast.show({
+        type: 'error',
+        text1: 'Login Failed',
+        text2: error.message || 'Email or password does not match your registered account.'
       });
     } finally {
       setLoading(false);
     }
   };
 
+  // UI
+  // TEXT
   return (
-    <KeyboardAvoidingView 
+    <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.container}
     >
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Header Gradient */}
-        <LinearGradient 
-          colors={[COLORS.primary, COLORS.accentLight]} 
+        {/* Top gradient header with logo */}
+        <LinearGradient
+          colors={[COLORS.primary, COLORS.accentLight]}
           style={styles.header}
         >
-          <Image 
-            source={require('../../../assets/logo.png')} 
-            style={styles.logoImage} 
+          <Image
+            source={require('../../../assets/logo.png')}
+            style={styles.logoImage}
             resizeMode="contain"
           />
+
+          {/* TEXT */}
+
           <Text style={styles.appName}>Alizay Baking</Text>
         </LinearGradient>
 
+        {/* Login card container */}
         <View style={styles.formContainer}>
           <GlassCard style={styles.card}>
             <Text style={styles.title}>Welcome Back 👋</Text>
@@ -85,13 +108,14 @@ const LoginScreen = ({ navigation }) => {
               <Text style={styles.label}>Email Address</Text>
               <View style={styles.inputWrapper}>
                 <Ionicons name="mail-outline" size={20} color={COLORS.gray} style={styles.inputIcon} />
-                <TextInput 
+                <TextInput
                   style={styles.input}
                   placeholder="name@example.com"
                   keyboardType="email-address"
                   autoCapitalize="none"
+                  autoCorrect={false}
                   value={email}
-                  onChangeText={setEmail}
+                  onChangeText={(text) => setEmail(text.replace(/[\s\u200B-\u200D\uFEFF]+/g, ''))}
                 />
               </View>
             </View>
@@ -101,7 +125,7 @@ const LoginScreen = ({ navigation }) => {
               <Text style={styles.label}>Password</Text>
               <View style={styles.inputWrapper}>
                 <Ionicons name="lock-closed-outline" size={20} color={COLORS.gray} style={styles.inputIcon} />
-                <TextInput 
+                <TextInput
                   style={styles.input}
                   placeholder="••••••••"
                   secureTextEntry={!showPassword}
@@ -109,17 +133,17 @@ const LoginScreen = ({ navigation }) => {
                   onChangeText={setPassword}
                 />
                 <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-                  <Ionicons 
-                    name={showPassword ? "eye-off-outline" : "eye-outline"} 
-                    size={20} 
-                    color={COLORS.gray} 
+                  <Ionicons
+                    name={showPassword ? "eye-off-outline" : "eye-outline"}
+                    size={20}
+                    color={COLORS.gray}
                   />
                 </TouchableOpacity>
               </View>
             </View>
 
             {/* Forgot Password */}
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.forgotBtn}
               onPress={() => navigation.navigate('ForgotPassword')}
             >
@@ -127,7 +151,8 @@ const LoginScreen = ({ navigation }) => {
             </TouchableOpacity>
 
             {/* Login Button */}
-            <TouchableOpacity 
+
+            <TouchableOpacity
               style={styles.loginBtn}
               onPress={handleLogin}
               disabled={loading}
@@ -153,6 +178,7 @@ const LoginScreen = ({ navigation }) => {
   );
 };
 
+// Login screen UI styles
 const styles = StyleSheet.create({
   container: {
     flex: 1,

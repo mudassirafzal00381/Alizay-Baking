@@ -1,10 +1,18 @@
-import { useState, useEffect } from 'react';
+// Import React, Firebase, and icons
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { collection, getDocs, doc, updateDoc, deleteDoc, orderBy, query, addDoc, serverTimestamp } from 'firebase/firestore';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { collection, getDocs, doc, deleteDoc, orderBy, query } from 'firebase/firestore';
 import { db } from '../firebase/config';
-import { Search, Filter, Printer, Download, Eye, Edit, Trash, Loader2, X, ShoppingBag, Calendar, MapPin, User } from 'lucide-react';
+import { useSaveMutation } from '../utils/useSaveMutation';
+import { useAccess } from '../context/access';
+import { changeOrderStatus } from '../services/orders';
+import { isCake, toNumber } from '../utils/format';
+import { openImage } from '../utils/image';
+import { FINAL_STATUSES, ORDER_STATUSES, paymentLabel, statusLabel } from '../utils/orderStatus';
+import { Search, Filter, Eye, Edit, Trash, Loader2, X, ShoppingBag, Calendar, MapPin, User } from 'lucide-react';
 
+// Get all orders from Firestore
 const fetchOrders = async () => {
   const ordersQuery = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
   const querySnapshot = await getDocs(ordersQuery);
@@ -14,203 +22,127 @@ const fetchOrders = async () => {
   }));
 };
 
-const PAYMENT_METHODS_MAP = {
-  cod: 'Cash on Delivery 💵',
-  easypaisa: 'Easypaisa 📱',
-  jazzcash: 'JazzCash 📲',
-  nayapay: 'NayaPay 💳',
-  bank: 'Bank Transfer 🏦',
-  card: 'Credit/Debit Card 💳'
-};
-
-const isCake = (category) => {
-  return category && 
-         category.toLowerCase().includes('cake') && 
-         !category.toLowerCase().includes('cupcake') && 
-         !category.toLowerCase().includes('cup');
-};
-
+// Getcake size number 
 const getMultiplier = (size) => {
   if (!size) return 1;
   const num = parseFloat(size);
   return isNaN(num) ? 1 : num;
 };
 
+// Main Orders page component
 const Orders = () => {
+  // Search and all status 
   const [searchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState(searchParams.get('search') || '');
   const [statusFilter, setStatusFilter] = useState('All Statuses');
 
-  useEffect(() => {
-    const term = searchParams.get('search');
-    if (term !== null) {
-      setSearchTerm(term);
-    }
-  }, [searchParams]);
-  
-  // Modal states
+  // Sync search box with URL (a new search from the results page)
+  const urlTerm = searchParams.get('search');
+  const [lastUrlTerm, setLastUrlTerm] = useState(urlTerm);
+  if (urlTerm !== lastUrlTerm) {
+    setLastUrlTerm(urlTerm);
+    if (urlTerm !== null) setSearchTerm(urlTerm);
+  }
+
+  // Order detail modal states,initial load
   const [selectedOrder, setSelectedOrder] = useState(null);
-  const [advancePaid, setAdvancePaid] = useState(0);
   const [orderStatus, setOrderStatus] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
+  // Fetch all orders using ReactQuery
   const queryClient = useQueryClient();
+  const { isOwner } = useAccess();
 
   const { data: orders = [], isLoading, isError } = useQuery({
     queryKey: ['orders'],
     queryFn: fetchOrders
   });
 
-  const createStatusNotification = async (userId, orderId, status) => {
-    if (!userId || userId === 'guest') return;
-    const shortId = orderId ? `#${orderId.slice(0, 8).toUpperCase()}` : '';
-    let title = 'Order Status Update 📦';
-    let body = `The status of your order ${shortId} has changed to ${status}.`;
-
-    switch (status) {
-      case 'confirmed':
-        title = 'Order Confirmed! 👨‍🍳';
-        body = `Your order ${shortId} has been confirmed and is being prepared.`;
-        break;
-      case 'baking':
-        title = 'Order is Baking! 🥣';
-        body = `Our bakers are now preparing your order ${shortId}.`;
-        break;
-      case 'decorating':
-        title = 'Order is Decorating! 🎨';
-        body = `Your order ${shortId} is being beautifully decorated.`;
-        break;
-      case 'out_for_delivery':
-        title = 'Order Out for Delivery! 🚚';
-        body = `Your order ${shortId} is on its way to you.`;
-        break;
-      case 'delivered':
-        title = 'Order Delivered! 🎉';
-        body = `Your order ${shortId} has been successfully delivered. Enjoy!`;
-        break;
-      case 'rejected':
-        title = 'Order Rejected ❌';
-        body = `Your order ${shortId} was rejected by the bakery.`;
-        break;
-      case 'cancelled':
-        title = 'Order Cancelled ❌';
-        body = `Your order ${shortId} has been cancelled.`;
-        break;
-      case 'pending':
-        title = 'Order Pending ⏳';
-        body = `Your order ${shortId} is pending review/payment.`;
-        break;
-    }
-
-    try {
-      await addDoc(collection(db, 'notifications'), {
-        userId,
-        title,
-        body,
-        type: 'order',
-        orderId,
-        isRead: false,
-        createdAt: serverTimestamp()
-      });
-    } catch (error) {
-      console.error('Error creating status notification:', error);
-    }
-  };
-
-  const mutation = useMutation({
+  // Update order status in Firestore,notify customer ,refresh order list
+  const mutation = useSaveMutation({
     mutationFn: async ({ order, status }) => {
-      const orderRef = doc(db, 'orders', order.id);
-      await updateDoc(orderRef, { status, updatedAt: new Date() });
-      if (order.status !== status) {
-        await createStatusNotification(order.userId, order.id, status);
-      }
+      await changeOrderStatus(order, status);
+      return true;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['orders'] });
-    }
+    onError: (error) => {
+      console.error('Error updating order:', error);
+      alert(error.code ? 'Failed to update the order. Please try again.' : error.message);
+    },
+    // also after an error: the list may be out of date
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['orders'] })
   });
 
-  const handleStatusChange = (order, newStatus) => {
-    mutation.mutate({ order, status: newStatus });
+  // Returns true when the new status has been saved
+  const saveStatus = async (order, status) => {
+    if (mutation.isPending) return false;
+    if (FINAL_STATUSES.includes(order.status) && order.status !== status &&
+      !window.confirm(`This order is already "${statusLabel(order.status)}". Change it to "${statusLabel(status)}" and notify the customer?`)) {
+      return false;
+    }
+    try {
+      // undefined: ignored, because another change is still being saved
+      return Boolean(await mutation.mutateAsync({ order, status }));
+    } catch {
+      return false; // onError has told the admin
+    }
   };
 
-  const deleteMutation = useMutation({
+  // Delete order from Firestore database
+  const deleteMutation = useSaveMutation({
     mutationFn: async (orderId) => {
+      if (!isOwner) throw new Error('Only the owner can delete orders.');
       await deleteDoc(doc(db, 'orders', orderId));
     },
+    onError: (error) => {
+      console.error('Error deleting order:', error);
+      alert('Failed to delete the order.');
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['orders'] });
     }
   });
 
+  // Confirm before deleting an order
   const handleDeleteOrder = (order) => {
     if (window.confirm('Are you sure you want to completely delete this order? This action cannot be undone.')) {
       deleteMutation.mutate(order.id);
     }
   };
 
-  const handleApproveOrder = async (order) => {
-    try {
-      await mutation.mutateAsync({ order, status: 'confirmed' });
-    } catch (error) {
-      console.error("Error approving order:", error);
-      alert("Failed to approve order");
-    }
-  };
-
-  const handleRejectOrder = async (order) => {
-    try {
-      await mutation.mutateAsync({ order, status: 'rejected' });
-    } catch (error) {
-      console.error("Error rejecting order:", error);
-      alert("Failed to reject order");
-    }
-  };
-
+  //.. Open order details popup modal
   const openModal = (order) => {
     setSelectedOrder(order);
-    setAdvancePaid(order.advancePaid || 0);
     setOrderStatus(order.status || 'placed');
   };
 
+  // Save updated order status
   const handleSaveDetails = async () => {
     if (!selectedOrder) return;
     setIsSaving(true);
-    try {
-      const orderRef = doc(db, 'orders', selectedOrder.id);
-      await updateDoc(orderRef, {
-        status: orderStatus,
-        advancePaid: parseFloat(advancePaid) || 0,
-        updatedAt: new Date()
-      });
-      if (selectedOrder.status !== orderStatus) {
-        await createStatusNotification(selectedOrder.userId, selectedOrder.id, orderStatus);
-      }
-      queryClient.invalidateQueries({ queryKey: ['orders'] });
-      setSelectedOrder(null);
-    } catch (error) {
-      console.error("Error saving order details:", error);
-      alert("Failed to save order details");
-    } finally {
-      setIsSaving(false);
-    }
+    if (await saveStatus(selectedOrder, orderStatus)) setSelectedOrder(null);
+    setIsSaving(false);
   };
 
+  // Get orders waiting for approval
   const pendingApprovalOrders = orders.filter(order => order.status === 'waiting_for_approval');
 
+  // search work flow 
   const filteredOrders = orders.filter(order => {
-    const term = searchTerm.toLowerCase();
+    const term = searchTerm.trim().toLowerCase().replace(/^#/, '');
     const matchesSearch = (order.id && order.id.toLowerCase().includes(term)) ||
       (order.userName && order.userName.toLowerCase().includes(term)) ||
-      (order.userPhone && order.userPhone.toLowerCase().includes(term)) ||
-      (order.shippingAddress?.phone && order.shippingAddress.phone.toLowerCase().includes(term));
-      
-    const matchesStatus = statusFilter === 'All Statuses' ||
-      order.status === statusFilter ||
-      (statusFilter === 'placed' && order.status === 'pending') ||
-      (statusFilter === 'pending' && order.status === 'placed');
+      (order.userPhone && String(order.userPhone).toLowerCase().includes(term)) ||
+      (order.shippingAddress?.phone && String(order.shippingAddress.phone).toLowerCase().includes(term));
+
+    const matchesStatus = statusFilter === 'All Statuses' || (order.status || 'placed') === statusFilter;
     return matchesSearch && matchesStatus;
   });
+
+
+
+  // UI
+  // TEXT
+
 
   return (
     <div className="orders-page">
@@ -221,18 +153,21 @@ const Orders = () => {
         </div>
       </div>
 
+      {/* Search box and status filter */}
+
+
       <div className="glass-panel" style={{ padding: '1rem', borderRadius: 'var(--radius-md)', marginBottom: '2rem', display: 'flex', gap: '1rem', background: 'rgba(255, 255, 255, 0.4)' }}>
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', background: 'white', padding: '0.5rem 1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--glass-border)' }}>
           <Search size={18} style={{ color: 'var(--color-text-muted)', marginRight: '0.5rem' }} />
-          <input 
-            type="text" 
-            placeholder="Search by Order ID, Customer Name, or Phone number..." 
+          <input
+            type="text"
+            placeholder="Search by Order ID, Customer Name, or Phone number..."
             style={{ border: 'none', outline: 'none', width: '100%', fontFamily: 'Outfit' }}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
           {searchTerm.length > 0 && (
-            <button 
+            <button
               onClick={() => setSearchTerm('')}
               style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '0 0 0 8px' }}
               title="Clear search"
@@ -243,21 +178,14 @@ const Orders = () => {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', background: 'white', padding: '0.5rem 1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--glass-border)' }}>
           <Filter size={18} style={{ color: 'var(--color-text-muted)', marginRight: '0.5rem' }} />
-          <select 
+          <select
             style={{ border: 'none', outline: 'none', fontFamily: 'Outfit', background: 'none', cursor: 'pointer' }}
+            aria-label="Filter by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
           >
             <option value="All Statuses">All Statuses</option>
-            <option value="waiting_for_approval">Waiting for Approval</option>
-            <option value="placed">Order Placed</option>
-            <option value="confirmed">Confirmed</option>
-            <option value="baking">Baking</option>
-            <option value="decorating">Decorating</option>
-            <option value="out_for_delivery">Out for Delivery</option>
-            <option value="delivered">Delivered</option>
-            <option value="rejected">Rejected</option>
-            <option value="cancelled">Cancelled</option>
+            {ORDER_STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </div>
       </div>
@@ -282,13 +210,13 @@ const Orders = () => {
                 const sizeStr = item.customization?.size ? ` (${item.customization.size})` : '';
                 return `${item.productName || item.name}${sizeStr} (x${item.quantity || 1})`;
               }).join(', ') || 'No Items';
-              
+
               return (
                 <div key={order.id} className="glass" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '8px', border: '1px solid rgba(255,255,255,0.7)', background: 'white', borderRadius: '10px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px dashed #e2e8f0', paddingBottom: '8px', marginBottom: '4px' }}>
                     <span style={{ fontWeight: '700', color: 'var(--color-primary)' }}>#{order.id.slice(0, 8).toUpperCase()}</span>
                     <span style={{ fontSize: '0.8rem', fontWeight: '600', color: '#64748b', background: '#e2e8f0', padding: '2px 8px', borderRadius: '4px' }}>
-                      {PAYMENT_METHODS_MAP[order.paymentMethod] || order.paymentMethod || 'COD'}
+                      {paymentLabel(order.paymentMethod)}
                     </span>
                   </div>
                   <div style={{ fontSize: '0.875rem' }}>
@@ -314,10 +242,10 @@ const Orders = () => {
                   <div style={{ fontSize: '0.95rem', fontWeight: '700', marginTop: '6px' }}>
                     Total: PKR {Math.round(order.totalAmount || 0).toLocaleString()}
                   </div>
-                  
+
                   {/* Approval Actions */}
                   <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-                    <button 
+                    <button
                       style={{
                         flex: 1,
                         background: '#22c55e',
@@ -331,11 +259,12 @@ const Orders = () => {
                         transition: 'opacity 0.2s',
                         boxShadow: '0 2px 4px rgba(34, 197, 94, 0.2)'
                       }}
-                      onClick={() => handleApproveOrder(order)}
+                      disabled={mutation.isPending}
+                      onClick={() => saveStatus(order, 'confirmed')}
                     >
                       Approve ✅
                     </button>
-                    <button 
+                    <button
                       style={{
                         flex: 1,
                         background: '#ef4444',
@@ -349,7 +278,8 @@ const Orders = () => {
                         transition: 'opacity 0.2s',
                         boxShadow: '0 2px 4px rgba(239, 68, 68, 0.2)'
                       }}
-                      onClick={() => handleRejectOrder(order)}
+                      disabled={mutation.isPending}
+                      onClick={() => saveStatus(order, 'rejected')}
                     >
                       Reject ❌
                     </button>
@@ -361,17 +291,20 @@ const Orders = () => {
         </div>
       )}
 
+      {/* Show loading, error, or table */}
       <div className="glass" style={{ padding: '1rem', overflowX: 'auto' }}>
         {isLoading ? (
-           <div style={{ display: 'flex', justifyContent: 'center', padding: '3rem' }}>
-             <Loader2 className="animate-spin" size={40} color="var(--color-primary)" />
-           </div>
+          <div style={{ display: 'flex', justifyContent: 'center', padding: '3rem' }}>
+            <Loader2 className="animate-spin" size={40} color="var(--color-primary)" />
+          </div>
         ) : isError ? (
-           <div style={{ padding: '2rem', textAlign: 'center', color: '#ef4444' }}>
-             Failed to load orders from database.
-           </div>
+          <div style={{ padding: '2rem', textAlign: 'center', color: '#ef4444' }}>
+            Failed to load orders from database.
+          </div>
         ) : (
+          /* Display orders in data table */
           <table className="custom-table" style={{ minWidth: '1200px' }}>
+            {/* Table column headers */}
             <thead>
               <tr>
                 <th>Order ID</th>
@@ -384,20 +317,21 @@ const Orders = () => {
                 <th>Actions</th>
               </tr>
             </thead>
+            {/* Table rows for each order */}
             <tbody>
               {filteredOrders.map((order, index) => {
+                // Calculate payment and item summary
                 const total = order.totalAmount || 0;
-                const advance = order.advancePaid || 0;
-                const remaining = total - advance;
                 const itemsList = order.products || order.items || [];
                 const productsText = itemsList.map(item => {
                   const sizeStr = item.customization?.size ? ` (${item.customization.size})` : '';
                   return `${item.productName || item.name}${sizeStr} (x${item.quantity || 1})`;
                 }).join(', ') || 'No Items';
-                
+
                 return (
                   <tr key={order.id || index}>
-                    <td 
+                    {/* Order ID and placed date */}
+                    <td
                       style={{ fontWeight: '600', color: 'var(--color-primary)', cursor: 'pointer' }}
                       onClick={() => openModal(order)}
                     >
@@ -408,19 +342,23 @@ const Orders = () => {
                         </div>
                       )}
                     </td>
+                    {/* Customer name and phone number */}
                     <td>
                       <div style={{ fontWeight: '600' }}>{order.userName || 'Guest'}</div>
                       <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
                         {order.userPhone || order.shippingAddress?.phone || 'N/A'}
                       </div>
                     </td>
+                    {/* Ordered product names and quantities */}
                     <td style={{ maxWidth: '250px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={productsText}>
                       {productsText}
                     </td>
+                    {/* Scheduled delivery date and time */}
                     <td>
                       <div style={{ fontWeight: '500' }}>{order.deliveryDate || 'N/A'}</div>
                       <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>{order.deliveryTime || 'N/A'}</div>
                     </td>
+                    {/* Delivery or bakery pickup address */}
                     <td>
                       <div style={{ fontWeight: '600', display: 'flex', alignItems: 'center', gap: '4px' }}>
                         {order.fulfillmentType === 'pickup' ? '🏪 Pickup' : '🚚 Delivery'}
@@ -436,15 +374,13 @@ const Orders = () => {
                         </div>
                       )}
                     </td>
+                    {/* Payment method and total bill */}
                     <td>
                       <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', marginBottom: '2px' }}>
-                        {PAYMENT_METHODS_MAP[order.paymentMethod] || order.paymentMethod || 'COD'}
+                        {paymentLabel(order.paymentMethod)}
                       </div>
                       <div style={{ fontWeight: '600', fontSize: '0.9rem' }}>
-                        Remaining: <span style={{ color: remaining <= 0 ? 'var(--color-success)' : 'inherit' }}>PKR {Math.round(remaining).toLocaleString()}</span>
-                      </div>
-                      <div style={{ fontSize: '0.75rem', opacity: 0.8 }}>
-                        Total: PKR {Math.round(total).toLocaleString()} (Adv: PKR {Math.round(advance).toLocaleString()})
+                        Total: PKR {Math.round(total).toLocaleString()}
                       </div>
                       {order.fulfillmentType !== 'pickup' && order.deliveryFee > 0 && (
                         <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: '2px' }}>
@@ -452,11 +388,12 @@ const Orders = () => {
                         </div>
                       )}
                     </td>
+                    {/* Quick status change dropdown */}
                     <td>
-                      <select 
-                        style={{ 
-                          padding: '0.3rem 0.5rem', 
-                          borderRadius: 'var(--radius-sm)', 
+                      <select
+                        style={{
+                          padding: '0.3rem 0.5rem',
+                          borderRadius: 'var(--radius-sm)',
                           border: '1px solid var(--glass-border)',
                           background: 'rgba(255,255,255,0.7)',
                           outline: 'none',
@@ -464,48 +401,42 @@ const Orders = () => {
                           fontSize: '0.85rem',
                           cursor: 'pointer'
                         }}
+                        aria-label={`Status of order ${order.id.slice(0, 8).toUpperCase()}`}
                         value={order.status || 'placed'}
-                        onChange={(e) => handleStatusChange(order, e.target.value)}
+                        disabled={mutation.isPending}
+                        onChange={(e) => saveStatus(order, e.target.value)}
                       >
-                        <option value="placed">Order Placed</option>
-                        <option value="waiting_for_approval">Waiting for Approval</option>
-                        <option value="pending">Pending</option>
-                        <option value="confirmed">Confirmed</option>
-                        <option value="baking">Baking</option>
-                        <option value="decorating">Decorating</option>
-                        <option value="out_for_delivery">Out for Delivery</option>
-                        <option value="delivered">Delivered</option>
-                        <option value="rejected">Rejected</option>
-                        <option value="cancelled">Cancelled</option>
+                        {ORDER_STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                       </select>
                     </td>
+                    {/* View, edit, and delete buttons */}
                     <td>
                       <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                        <div 
+                        <div
                           style={{ color: 'var(--color-primary)', cursor: 'pointer', padding: '4px' }}
                           onClick={(e) => { e.preventDefault(); e.stopPropagation(); openModal(order); }}
                           title="View Details"
                         >
-                          <Eye size={18}/>
+                          <Eye size={18} />
                         </div>
-                        <div 
+                        <div
                           style={{ color: 'var(--color-text-muted)', cursor: 'pointer', padding: '4px' }}
                           onClick={(e) => { e.preventDefault(); e.stopPropagation(); openModal(order); }}
                           title="Edit Order"
                         >
-                          <Edit size={18}/>
+                          <Edit size={18} />
                         </div>
-                        <div 
-                          style={{ color: '#ef4444', cursor: 'pointer', padding: '4px', opacity: deleteMutation.isPending ? 0.5 : 1 }}
-                          onClick={(e) => { 
-                            e.preventDefault(); 
-                            e.stopPropagation(); 
-                            if(!deleteMutation.isPending) handleDeleteOrder(order); 
-                          }}
-                          title="Delete Order"
-                        >
-                          <Trash size={18}/>
-                        </div>
+                        {isOwner && (
+                          <button
+                            type="button"
+                            style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '4px', opacity: deleteMutation.isPending ? 0.5 : 1 }}
+                            disabled={deleteMutation.isPending}
+                            onClick={() => handleDeleteOrder(order)}
+                            title="Delete Order"
+                          >
+                            <Trash size={18} />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -523,7 +454,7 @@ const Orders = () => {
         )}
       </div>
 
-      {/* Order Details Pop-up Modal */}
+      {/* Popup modal for order details */}
       {selectedOrder && (
         <div style={{
           position: 'fixed',
@@ -539,7 +470,7 @@ const Orders = () => {
           zIndex: 2000,
           padding: '20px'
         }} onClick={() => setSelectedOrder(null)}>
-          
+
           <div style={{
             background: 'white',
             borderRadius: '16px',
@@ -552,7 +483,7 @@ const Orders = () => {
             fontFamily: 'Outfit',
             position: 'relative'
           }} onClick={(e) => e.stopPropagation()}>
-            
+
             {/* Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #f1f5f9', paddingBottom: '1rem', marginBottom: '1.5rem' }}>
               <div>
@@ -566,7 +497,7 @@ const Orders = () => {
                   )}
                 </div>
               </div>
-              <button 
+              <button
                 style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', padding: '4px' }}
                 onClick={() => setSelectedOrder(null)}
               >
@@ -576,7 +507,7 @@ const Orders = () => {
 
             {/* Content Body Grid */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-              
+
               {/* Customer and Delivery Info Section */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', background: '#f8fafc', padding: '1rem', borderRadius: '12px' }}>
                 <div>
@@ -608,6 +539,16 @@ const Orders = () => {
                 </div>
               </div>
 
+              {selectedOrder.totalMismatch && (
+                <div role="alert" style={{ background: 'rgba(239, 68, 68, 0.08)', borderLeft: '3px solid #ef4444', padding: '10px', fontSize: '0.85rem', color: '#b91c1c' }}>
+                  <strong>Check the price:</strong> the menu prices add up to PKR {toNumber(selectedOrder.expectedTotal).toLocaleString()}, but this order says PKR {toNumber(selectedOrder.totalAmount).toLocaleString()}.
+                </div>
+              )}
+              {selectedOrder.bakeryNotes && (
+                <div style={{ borderLeft: '3px solid #10b981', paddingLeft: '10px', fontSize: '0.85rem', color: '#475569' }}>
+                  <strong>Notes for the baking team:</strong> {selectedOrder.bakeryNotes}
+                </div>
+              )}
               {/* Special Note */}
               {selectedOrder.specialInstructions && (
                 <div style={{ borderLeft: '3px solid var(--color-primary)', paddingLeft: '10px', fontSize: '0.85rem', fontStyle: 'italic', color: '#475569' }}>
@@ -624,16 +565,16 @@ const Orders = () => {
                   {(selectedOrder.products || selectedOrder.items || []).map((item, idx) => {
                     const isCakeProduct = isCake(item.productCategory || item.category || '');
                     const size = item.customization?.size || '1lb';
-                    const multiplier = item.sizeMultiplier || getMultiplier(size);
-                    const unitPrice = item.productPrice || item.price || 0;
-                    
+                    // same rule as the customer app, so that both show the same amounts
+                    const multiplier = item.sizeMultiplier ?? (isCakeProduct ? getMultiplier(size) : 1);
+                    const unitPrice = toNumber(item.productPrice || item.price);
                     const basePrice = unitPrice * multiplier;
                     const discountedPrice = basePrice * (1 - (item.discount || 0) / 100);
                     const itemTotal = discountedPrice * (item.quantity || 1);
 
                     return (
-                      <div key={idx} style={{ 
-                        padding: '1rem', 
+                      <div key={idx} style={{
+                        padding: '1rem',
                         borderBottom: idx === (selectedOrder.products || selectedOrder.items || []).length - 1 ? 'none' : '1px solid #e2e8f0',
                         background: idx % 2 === 0 ? 'rgba(255,255,255,0.8)' : '#f8fafc'
                       }}>
@@ -641,7 +582,7 @@ const Orders = () => {
                           <span>{item.productName || item.name} <span style={{ color: 'var(--color-primary)' }}>x{item.quantity || 1}</span></span>
                           <span>PKR {Math.round(itemTotal).toLocaleString()}</span>
                         </div>
-                        
+
                         <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '4px', marginBottom: '8px' }}>
                           {isCakeProduct ? (
                             <span>Weight: {size} | Unit Price: PKR {unitPrice.toLocaleString()} per lb</span>
@@ -650,42 +591,46 @@ const Orders = () => {
                           )}
                           {item.discount > 0 && ` | Discount: ${item.discount}%`}
                         </div>
-                      
-                      {/* Customization Details (Message on Cake etc.) */}
-                      {item.customization && (
-                        <div style={{ marginTop: '8px', padding: '8px 12px', background: 'rgba(135,206,235,0.08)', borderRadius: '8px', fontSize: '0.8rem', color: '#475569', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                          <div>🎨 Customization Details:</div>
-                          {item.customization.size && <div>• <strong>Size:</strong> {item.customization.size}</div>}
-                          {item.customization.flavor && <div>• <strong>Flavor:</strong> {item.customization.flavor}</div>}
-                          {item.customization.themeColor && <div>• <strong>Theme Color:</strong> {item.customization.themeColor}</div>}
-                          {item.customization.message && (
-                            <div style={{ background: '#fef08a', padding: '4px 8px', borderRadius: '4px', margin: '4px 0', color: '#854d0e', fontWeight: '600' }}>
-                              ✍️ Message on Cake: "{item.customization.message}"
-                            </div>
-                          )}
-                          {item.customization.specialInstructions && <div>• <strong>Custom request:</strong> {item.customization.specialInstructions}</div>}
-                          {item.customization.designImageUrl && (
-                            <div style={{ marginTop: '4px' }}>
-                              • <strong>Reference Image:</strong>{' '}
-                              <a href={item.customization.designImageUrl} target="_blank" rel="noreferrer" style={{ color: 'var(--color-primary)', textDecoration: 'underline' }}>
-                                View Attached Design 📷
-                              </a>
-                              <div style={{ marginTop: '4px' }}>
-                                <img 
-                                  src={item.customization.designImageUrl} 
-                                  alt="Custom design" 
-                                  style={{ maxWidth: '100px', maxHeight: '100px', borderRadius: '6px', border: '1px solid #cbd5e1', cursor: 'zoom-in' }}
-                                  onClick={() => window.open(item.customization.designImageUrl, '_blank')}
-                                />
+
+                        {/* Customization Details (Message on Cake etc.) */}
+                        {item.customization && (
+                          <div style={{ marginTop: '8px', padding: '8px 12px', background: 'rgba(135,206,235,0.08)', borderRadius: '8px', fontSize: '0.8rem', color: '#475569', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                            <div>🎨 Customization Details:</div>
+                            {item.customization.size && <div>• <strong>Size:</strong> {item.customization.size}</div>}
+                            {item.customization.flavor && <div>• <strong>Flavor:</strong> {item.customization.flavor}</div>}
+                            {item.customization.themeColor && <div>• <strong>Theme Color:</strong> {item.customization.themeColor}</div>}
+                            {item.customization.message && (
+                              <div style={{ background: '#fef08a', padding: '4px 8px', borderRadius: '4px', margin: '4px 0', color: '#854d0e', fontWeight: '600' }}>
+                                ✍️ Message on Cake: "{item.customization.message}"
                               </div>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+                            )}
+                            {item.customization.specialInstructions && <div>• <strong>Custom request:</strong> {item.customization.specialInstructions}</div>}
+                            {item.customization.designImageUrl && (
+                              <div style={{ marginTop: '4px' }}>
+                                • <strong>Reference Image:</strong>{' '}
+                                <button
+                                  type="button"
+                                  style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', cursor: 'pointer', color: 'var(--color-primary)', textDecoration: 'underline' }}
+                                  onClick={() => openImage(item.customization.designImageUrl)}
+                                >
+                                  View Attached Design 📷
+                                </button>
+                                <div style={{ marginTop: '4px' }}>
+                                  <img
+                                    src={item.customization.designImageUrl}
+                                    alt="Custom design"
+                                    style={{ maxWidth: '100px', maxHeight: '100px', borderRadius: '6px', border: '1px solid #cbd5e1', cursor: 'zoom-in' }}
+                                    onClick={() => openImage(item.customization.designImageUrl)}
+                                  />
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
               {/* Payment & Status Settings Section */}
@@ -695,7 +640,7 @@ const Orders = () => {
                   <label style={{ display: 'block', fontWeight: '600', fontSize: '0.85rem', color: '#475569', marginBottom: '8px' }}>
                     Order Status
                   </label>
-                  <select 
+                  <select
                     style={{
                       width: '100%',
                       padding: '0.75rem',
@@ -706,65 +651,29 @@ const Orders = () => {
                       fontSize: '0.9rem',
                       cursor: 'pointer'
                     }}
+                    aria-label="Order Status"
                     value={orderStatus}
                     onChange={(e) => setOrderStatus(e.target.value)}
                   >
-                    <option value="placed">Order Placed</option>
-                    <option value="waiting_for_approval">Waiting for Approval</option>
-                    <option value="pending">Pending</option>
-                    <option value="confirmed">Confirmed</option>
-                    <option value="baking">Baking</option>
-                    <option value="decorating">Decorating</option>
-                    <option value="out_for_delivery">Out for Delivery</option>
-                    <option value="delivered">Delivered</option>
-                    <option value="rejected">Rejected</option>
-                    <option value="cancelled">Cancelled</option>
+                    {ORDER_STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </div>
 
-                {/* Right side: Payment summary and editable Advance Paid */}
+                {/* Right side: Payment summary */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
                     <span>Payment Method:</span>
-                    <strong>{PAYMENT_METHODS_MAP[selectedOrder.paymentMethod] || selectedOrder.paymentMethod || 'COD'}</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
-                    <span>Total Bill:</span>
-                    <strong>PKR {Math.round(selectedOrder.totalAmount || 0).toLocaleString()}</strong>
+                    <strong>{paymentLabel(selectedOrder.paymentMethod)}</strong>
                   </div>
                   {selectedOrder.fulfillmentType !== 'pickup' && selectedOrder.deliveryFee > 0 && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', marginTop: '4px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
                       <span>Delivery Charges:</span>
                       <strong>PKR {Math.round(selectedOrder.deliveryFee).toLocaleString()}</strong>
                     </div>
                   )}
-                  
-                  {/* Editable Advance Payment Input */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '4px' }}>
-                    <label style={{ fontSize: '0.9rem', color: '#475569' }}>Advance Paid (PKR):</label>
-                    <input 
-                      type="number"
-                      style={{
-                        width: '120px',
-                        padding: '6px 10px',
-                        borderRadius: '6px',
-                        border: '1px solid #cbd5e1',
-                        textAlign: 'right',
-                        fontWeight: '600',
-                        fontSize: '0.9rem',
-                        outline: 'none',
-                        fontFamily: 'Outfit'
-                      }}
-                      value={advancePaid}
-                      onChange={(e) => setAdvancePaid(e.target.value)}
-                    />
-                  </div>
-
                   <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px dashed #cbd5e1', paddingTop: '8px', marginTop: '4px', fontSize: '1rem', fontWeight: '700' }}>
-                    <span>Remaining Balance:</span>
-                    <span style={{ color: (selectedOrder.totalAmount - (parseFloat(advancePaid) || 0)) <= 0 ? 'var(--color-success)' : 'inherit' }}>
-                      PKR {Math.round(selectedOrder.totalAmount - (parseFloat(advancePaid) || 0)).toLocaleString()}
-                    </span>
+                    <span>Total Bill:</span>
+                    <span>PKR {Math.round(selectedOrder.totalAmount || 0).toLocaleString()}</span>
                   </div>
                 </div>
 
@@ -772,17 +681,17 @@ const Orders = () => {
 
               {/* Actions Footer */}
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem', borderTop: '1px solid #f1f5f9', paddingTop: '1.25rem', marginTop: '0.5rem' }}>
-                <button 
-                  type="button" 
-                  className="btn btn-secondary" 
+                <button
+                  type="button"
+                  className="btn btn-secondary"
                   style={{ padding: '0.6rem 1.2rem', borderRadius: '8px', cursor: 'pointer', fontFamily: 'Outfit' }}
                   onClick={() => setSelectedOrder(null)}
                 >
                   Cancel
                 </button>
-                <button 
-                  type="button" 
-                  className="btn btn-primary" 
+                <button
+                  type="button"
+                  className="btn btn-primary"
                   style={{ padding: '0.6rem 1.2rem', borderRadius: '8px', cursor: 'pointer', fontFamily: 'Outfit', display: 'flex', alignItems: 'center', gap: '6px' }}
                   onClick={handleSaveDetails}
                   disabled={isSaving}
@@ -800,4 +709,5 @@ const Orders = () => {
   );
 };
 
+// Export Orders page component
 export default Orders;

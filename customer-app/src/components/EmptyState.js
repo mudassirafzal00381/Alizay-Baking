@@ -1,13 +1,19 @@
-// src/components/EmptyState.js
+// message when a page has no data, such as an empty cart or no orders.
+//  It shows an icon or image, a title, an optional subtitle 
+// optional button that customers can click to perform an action.
+
+// Imports
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import COLORS from '../constants/colors';
 import { SIZES } from '../constants/theme';
 
+// Empty state component
 const EmptyState = ({ icon, image, title, subtitle, buttonLabel, onButtonPress }) => {
   return (
     <View style={styles.container}>
+      {/* Custom picture or default icon */}
       {image ? (
         <Image source={image} style={styles.imageSticker} resizeMode="contain" />
       ) : (
@@ -15,9 +21,11 @@ const EmptyState = ({ icon, image, title, subtitle, buttonLabel, onButtonPress }
           <Ionicons name={icon || 'document-text-outline'} size={60} color={COLORS.primary} />
         </View>
       )}
+      {/* Title and helper subtitle */}
       <Text style={styles.title}>{title}</Text>
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-      
+
+      {/* Optional action button */}
       {buttonLabel && onButtonPress && (
         <TouchableOpacity style={styles.button} onPress={onButtonPress}>
           <Text style={styles.buttonText}>{buttonLabel}</Text>
@@ -27,6 +35,7 @@ const EmptyState = ({ icon, image, title, subtitle, buttonLabel, onButtonPress }
   );
 };
 
+// Empty state styles
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -76,4 +85,5 @@ const styles = StyleSheet.create({
   }
 });
 
+// Export empty state component
 export default EmptyState;

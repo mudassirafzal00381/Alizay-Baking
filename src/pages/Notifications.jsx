@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react';
-import { collection, addDoc, serverTimestamp, query, orderBy, limit, onSnapshot, deleteDoc, doc } from 'firebase/firestore';
+import { useState, useEffect, useRef } from 'react';
+import { collection, query, orderBy, limit, onSnapshot, deleteDoc, doc } from 'firebase/firestore';
 import { db } from '../firebase/config';
+import { sendBroadcast } from '../services/broadcast';
+import { toDate } from '../utils/format';
 import { Bell, Send, Loader2, ShieldAlert, Trash2 } from 'lucide-react';
 
 const Notifications = () => {
@@ -8,7 +10,9 @@ const Notifications = () => {
   const [body, setBody] = useState('');
   const [audience, setAudience] = useState('All Users');
   const [isSending, setIsSending] = useState(false);
-  const [status, setStatus] = useState(null);
+  const sendingRef = useRef(false); // state updates too late to stop a double-click
+  const [status, setStatus] = useState(null); // { text, failed }
+  const [alertsError, setAlertsError] = useState(false);
 
   const [alerts, setAlerts] = useState([]);
   const [alertsLoading, setAlertsLoading] = useState(true);
@@ -25,32 +29,32 @@ const Notifications = () => {
       setAlertsLoading(false);
     }, (error) => {
       console.error("Alerts subscription error:", error);
+      setAlertsError(true);
       setAlertsLoading(false);
     });
     return () => unsubscribe();
   }, []);
 
   const handleBroadcast = async () => {
-    if (!title || !body) return alert('Please enter title and body');
+    if (sendingRef.current) return;
+    if (!title.trim() || !body.trim()) return alert('Please enter title and body');
+    sendingRef.current = true;
     setIsSending(true);
     setStatus(null);
     try {
-      await addDoc(collection(db, 'notifications'), {
-        title,
-        body,
-        audience,
-        userId: 'all',
-        type: 'promo',
-        createdAt: serverTimestamp(),
-        sent: false // Cloud function will pick this up and send FCM, then mark true
-      });
-      setStatus('Notification queued for broadcast!');
-      setTitle('');
-      setBody('');
+      const count = await sendBroadcast({ title, body, audience });
+      setStatus(count === 0
+        ? { text: 'No customers match this audience, so nothing was sent.', failed: true }
+        : { text: count === null ? 'Notification sent to all users!' : `Notification sent to ${count} customer(s)!` });
+      if (count !== 0) {
+        setTitle('');
+        setBody('');
+      }
     } catch (err) {
       console.error(err);
-      setStatus('Failed to queue notification.');
+      setStatus({ text: 'Failed to send the notification. Please try again.', failed: true });
     } finally {
+      sendingRef.current = false;
       setIsSending(false);
     }
   };
@@ -91,8 +95,8 @@ const Notifications = () => {
           </h2>
 
           {status && (
-            <div style={{ marginBottom: '1.25rem', padding: '0.75rem', borderRadius: '8px', background: 'rgba(34,197,94,0.1)', color: '#15803d', fontSize: '0.85rem' }}>
-              {status}
+            <div style={{ marginBottom: '1.25rem', padding: '0.75rem', borderRadius: '8px', background: status.failed ? 'rgba(239,68,68,0.1)' : 'rgba(34,197,94,0.1)', color: status.failed ? '#b91c1c' : '#15803d', fontSize: '0.85rem' }}>
+              {status.text}
             </div>
           )}
 
@@ -103,6 +107,7 @@ const Notifications = () => {
               placeholder="e.g. Weekend Special!" 
               className="glass" 
               style={{ width: '100%', padding: '0.75rem', border: '1px solid var(--glass-border)', borderRadius: '8px', outline: 'none' }}
+              aria-label="Notification Title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
             />
@@ -114,6 +119,7 @@ const Notifications = () => {
               placeholder="Enter message text..." 
               className="glass" 
               style={{ width: '100%', padding: '0.75rem', border: '1px solid var(--glass-border)', borderRadius: '8px', outline: 'none' }}
+              aria-label="Message Body"
               value={body}
               onChange={(e) => setBody(e.target.value)}
             ></textarea>
@@ -123,6 +129,7 @@ const Notifications = () => {
             <select 
               className="glass" 
               style={{ width: '100%', padding: '0.75rem', border: '1px solid var(--glass-border)', borderRadius: '8px', outline: 'none', background: 'white' }}
+              aria-label="Target Audience"
               value={audience}
               onChange={(e) => setAudience(e.target.value)}
             >
@@ -158,11 +165,13 @@ const Notifications = () => {
               <div style={{ display: 'flex', justifyContent: 'center', padding: '3rem' }}>
                 <Loader2 className="animate-spin" size={30} color="var(--color-primary)" />
               </div>
+            ) : alertsError ? (
+              <div style={{ textAlign: 'center', color: '#ef4444', padding: '3rem' }}>Failed to load the notifications.</div>
             ) : alerts.length === 0 ? (
               <div style={{ textAlign: 'center', color: 'var(--color-text-muted)', padding: '3rem' }}>No system alerts log found.</div>
             ) : (
               alerts.map((alertItem) => {
-                const dateStr = alertItem.createdAt ? (alertItem.createdAt.toDate ? alertItem.createdAt.toDate().toLocaleString() : new Date(alertItem.createdAt).toLocaleString()) : 'N/A';
+                const dateStr = toDate(alertItem.createdAt)?.toLocaleString() || 'N/A';
                 const isSystemBroadcast = alertItem.userId === 'all';
                 return (
                   <div 

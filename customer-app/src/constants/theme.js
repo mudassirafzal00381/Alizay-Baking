@@ -1,4 +1,10 @@
-// src/constants/theme.js
+// stores common design settings like font sizes, 
+// spacing, rounded corners, and shadows. 
+// Other screens use these settings to keep app design consistent.
+
+// Font sizes, rounded corners, and padding/margin steps
+
+
 
 export const SIZES = {
   // Font sizes
@@ -25,7 +31,18 @@ export const SIZES = {
   spacingXl: 32,
 };
 
+// Card drop-shadow presets (small, light, medium)
 export const SHADOWS = {
+  small: {
+    shadowColor: '#000000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 3,
+  },
   light: {
     shadowColor: '#000000',
     shadowOffset: {
@@ -36,7 +53,18 @@ export const SHADOWS = {
     shadowRadius: 12,
     elevation: 5, // for Android
   },
+  medium: {
+    shadowColor: '#000000',
+    shadowOffset: {
+      width: 0,
+      height: 6,
+    },
+    shadowOpacity: 0.12,
+    shadowRadius: 14,
+    elevation: 6,
+  },
 };
 
+// Export theme sizes and shadows
 const theme = { SIZES, SHADOWS };
 export default theme;

@@ -1,13 +1,14 @@
+// Firebase helpers to add, remove, and watch favorite products
+
+// Imports
 import { collection, addDoc, getDocs, deleteDoc, doc, query, where, onSnapshot } from 'firebase/firestore';
 import { db } from './config';
 
-/**
- * Add a product to a user's favorites list
- */
+// Save a product to user's favorites (skip if already saved)
 export const addToFavorites = async (userId, productId) => {
   if (!userId || userId === 'guest') return null;
   try {
-    // Check if already exists first to avoid duplicates
+    // Check if already favorited
     const favsRef = collection(db, 'favorites');
     const q = query(favsRef, where('userId', '==', userId), where('productId', '==', productId));
     const snap = await getDocs(q);
@@ -15,6 +16,7 @@ export const addToFavorites = async (userId, productId) => {
       return snap.docs[0].id; // already favorited
     }
 
+    // Add new favorite document
     const docRef = await addDoc(favsRef, {
       userId,
       productId,
@@ -27,9 +29,7 @@ export const addToFavorites = async (userId, productId) => {
   }
 };
 
-/**
- * Remove a product from a user's favorites list
- */
+// Delete a product from user's favorites
 export const removeFromFavorites = async (userId, productId) => {
   if (!userId || userId === 'guest') return;
   try {
@@ -45,9 +45,7 @@ export const removeFromFavorites = async (userId, productId) => {
   }
 };
 
-/**
- * Real-time subscription to user's favorites
- */
+// Listen live to all favorites for the logged-in user
 export const subscribeToUserFavorites = (userId, callback) => {
   if (!userId || userId === 'guest') {
     callback([]);

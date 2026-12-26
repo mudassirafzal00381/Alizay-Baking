@@ -1,33 +1,40 @@
-import { collection, doc, getDoc, setDoc, addDoc, updateDoc, onSnapshot, query, orderBy, serverTimestamp, increment, writeBatch } from 'firebase/firestore';
-import { db, auth } from './config';
+// bakery admins can exchange messages, 
+// share images and order details, 
+// see typing status, 
+// track unread messages in real time.
 
-// Chat is always between one user and admin
+// Imports
+import { collection, doc, getDoc, setDoc, addDoc, updateDoc, onSnapshot, query, orderBy, serverTimestamp, increment } from 'firebase/firestore';
+import { db } from './config';
+
+// Build unique chat room ID for one customer
 export const getChatId = (userId) => {
   return `chat_${userId}`;
 };
 
+// Create chat room and welcome message if first time
 export const initializeChat = async (userId, userName) => {
+  const chatId = getChatId(userId);
   try {
-    const chatId = getChatId(userId);
     const chatRef = doc(db, 'chats', chatId);
     const chatSnap = await getDoc(chatRef);
 
     if (!chatSnap.exists()) {
-      // Create chat document
+      // Create chat room document
       await setDoc(chatRef, {
         userId,
         userName,
         createdAt: serverTimestamp(),
         lastMessage: "Welcome 😊 Thank you for your trust. We're here to help you anytime!",
         lastMessageTime: serverTimestamp(),
-        adminUnread: 1,
-        userUnread: 0,
+        adminUnread: 0,
+        userUnread: 1, // the welcome message is from the bakery
         isActive: true,
         userTyping: false,
         adminTyping: false
       });
 
-      // Create first message
+      // Add first welcome message from bakery
       const messagesRef = collection(db, `chats/${chatId}/messages`);
       await addDoc(messagesRef, {
         senderId: 'admin',
@@ -41,13 +48,39 @@ export const initializeChat = async (userId, userName) => {
     }
     return chatId;
   } catch (error) {
-    console.error('Error initializing chat:', error);
-    throw new Error('Failed to initialize chat');
+    // Return chatId even if offline so live listener still works
+    return chatId;
   }
 };
 
+// Firestore rejects `undefined`, and older orders do not have every field
+const withoutUndefined = (value) => (value === null ? null : JSON.parse(JSON.stringify(value)));
+
+// Details of an order for its card in the chat. Photos are left out to keep the message small.
+export const buildOrderInfo = (order) => ({
+  orderId: order.id,
+  status: order.status || 'placed',
+  totalAmount: order.totalAmount || 0,
+  deliveryDate: order.deliveryDate || '',
+  deliveryTime: order.deliveryTime || '',
+  fulfillmentType: order.fulfillmentType || 'delivery',
+  paymentMethod: order.paymentMethod || 'cod',
+  deliveryAddress: order.deliveryAddress || '',
+  deliveryCity: order.deliveryCity || '',
+  specialInstructions: order.specialInstructions || '',
+  userName: order.userName || '',
+  userPhone: order.userPhone || '',
+  items: (order.products || []).map(p => ({
+    productName: p.productName || 'Item',
+    quantity: p.quantity || 1,
+    customization: { size: p.customization?.size || '' }
+  }))
+});
+
+// Save text, image, or order card message and update chat preview
 export const sendMessage = async (chatId, senderId, senderName, text, imageUrl = null, orderInfo = null) => {
   try {
+    // Save message to chat messages list
     const messagesRef = collection(db, `chats/${chatId}/messages`);
     const messageType = imageUrl ? 'image' : orderInfo ? 'order' : 'text';
 
@@ -56,12 +89,13 @@ export const sendMessage = async (chatId, senderId, senderName, text, imageUrl =
       senderName,
       text,
       imageUrl,
-      orderInfo,
+      orderInfo: withoutUndefined(orderInfo),
       messageType,
       timestamp: serverTimestamp(),
       isRead: false
     });
 
+    // Update last message preview and unread count
     const chatRef = doc(db, 'chats', chatId);
     await updateDoc(chatRef, {
       lastMessage: imageUrl ? '📷 Image' : orderInfo ? '📦 Order Details' : text,
@@ -77,31 +111,33 @@ export const sendMessage = async (chatId, senderId, senderName, text, imageUrl =
   }
 };
 
+// Listen live to chat messages in time order
 export const subscribeToMessages = (chatId, callback) => {
   try {
     const messagesRef = collection(db, `chats/${chatId}/messages`);
     const q = query(messagesRef, orderBy('timestamp', 'asc'));
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const messages = [];
-      snapshot.forEach((doc) => {
-        messages.push({ id: doc.id, ...doc.data() });
-      });
-      callback(messages);
-    });
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const messages = [];
+        snapshot.forEach((doc) => {
+          messages.push({ id: doc.id, ...doc.data() });
+        });
+        callback(messages);
+      },
+      () => { }
+    );
 
     return unsubscribe;
   } catch (error) {
-    console.error('Error subscribing to messages:', error);
-    throw error;
+    return () => { };
   }
 };
 
+// Reset unread message count to 0 when chat is opened
 export const markMessagesAsRead = async (chatId, userId) => {
   try {
-    // In a real app we would query for unread messages not from this user
-    // However, Firestore Web SDK requires a composite index to query and then update
-    // For simplicity without setting up composite indexes, we update the parent doc.
     const chatRef = doc(db, 'chats', chatId);
     if (userId !== 'admin') {
       await updateDoc(chatRef, { userUnread: 0 });
@@ -109,22 +145,17 @@ export const markMessagesAsRead = async (chatId, userId) => {
       await updateDoc(chatRef, { adminUnread: 0 });
     }
   } catch (error) {
-    console.error('Error marking messages as read:', error);
+    // Ignore transient offline read-receipt update errors
   }
 };
 
-export const sendImageMessage = async (chatId, senderId, senderName, imageUri, base64Data = null) => {
+// Convert base64 photo to data URL and send as image message
+export const sendImageMessage = async (chatId, senderId, senderName, dataUrl) => {
   try {
-    if (!base64Data) {
-      throw new Error("Base64 image data is missing.");
+    if (!String(dataUrl || '').startsWith('data:image/')) {
+      throw new Error('Image data is missing.');
     }
-    
-    // ALTERNATIVE WAY: Bypass Firebase Storage entirely!
-    // Since Expo/React Native is fundamentally crashing when trying to upload binary files,
-    // we can use the Base64 string (which is compressed) and just save it directly 
-    // into the Firestore message document as the image URL.
-    const dataUrl = `data:image/jpeg;base64,${base64Data}`;
-    
+
     // Pass the base64 data URL directly into the chat message
     return await sendMessage(chatId, senderId, senderName, '', dataUrl, null);
   } catch (error) {
@@ -133,27 +164,32 @@ export const sendImageMessage = async (chatId, senderId, senderName, imageUri, b
   }
 };
 
+// Listen live to show when admin is typing
 export const subscribeToTypingStatus = (chatId, callback) => {
   try {
     const chatRef = doc(db, 'chats', chatId);
-    const unsubscribe = onSnapshot(chatRef, (docSnap) => {
-      if (docSnap.exists()) {
-        const data = docSnap.data();
-        callback(data.adminTyping || false);
-      }
-    });
+    const unsubscribe = onSnapshot(
+      chatRef,
+      (docSnap) => {
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          callback(data.adminTyping || false);
+        }
+      },
+      () => { }
+    );
     return unsubscribe;
   } catch (error) {
-    console.error('Error subscribing to typing status:', error);
-    throw error;
+    return () => { };
   }
 };
 
+// Tell Firestore when customer starts or stops typing
 export const setUserTyping = async (chatId, isTyping) => {
   try {
     const chatRef = doc(db, 'chats', chatId);
     await updateDoc(chatRef, { userTyping: isTyping });
   } catch (error) {
-    console.error('Error setting typing status:', error);
+    // Ignore transient offline typing indicator errors
   }
 };

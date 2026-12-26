@@ -1,5 +1,8 @@
-// src/constants/colors.js
+// stores the app's colors in one place
+// Other screens use these colors for buttons, text, backgrounds
+// cards to keep the same design throughout the app.
 
+// Brand, text, alert, and card colors
 export const COLORS = {
   primary: '#db7093',       // Rose pink from the cake frosting & flower
   primaryDark: '#b24c6e',   // Deep rose pink for text & headers
@@ -16,4 +19,5 @@ export const COLORS = {
   glassBorder: 'rgba(255,255,255,0.5)',
 };
 
+// Export color palette
 export default COLORS;

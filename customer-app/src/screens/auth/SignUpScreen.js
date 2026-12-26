@@ -1,11 +1,11 @@
-// src/screens/auth/SignUpScreen.js
+// sign up -first time create account 
 import React, { useState } from 'react';
-import { 
-  StyleSheet, 
-  View, 
-  Text, 
-  TextInput, 
-  TouchableOpacity, 
+import {
+  StyleSheet,
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
@@ -15,9 +15,12 @@ import { Ionicons } from '@expo/vector-icons';
 import Toast from 'react-native-toast-message';
 import { COLORS } from '../../constants/colors';
 import GlassCard from '../../components/GlassCard';
-import { registerUser } from '../../firebase/authService';
+import { normalizePhone, PHONE_ERROR } from '../../utils/validation';
+import { registerUser, normalizeEmail, isValidEmail } from '../../firebase/authService';
 
+// Main SignUpScreen component
 const SignUpScreen = ({ navigation }) => {
+  // Sign up form input states
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -29,64 +32,84 @@ const SignUpScreen = ({ navigation }) => {
   // Error states for inline validation
   const [errors, setErrors] = useState({});
 
+  // Validate registration form inputs
   const validate = () => {
     let newErrors = {};
-    if (!name.trim() || name.length < 3) newErrors.name = 'Name must be at least 3 characters';
-    if (!email.trim() || !/\S+@\S+\.\S+/.test(email)) newErrors.email = 'Enter a valid email';
-    if (!phone.trim() || phone.length < 10) newErrors.phone = 'Enter a valid phone number';
-    if (password.length < 6) newErrors.password = 'Password must be at least 6 characters';
-    if (password !== confirmPassword) newErrors.confirmPassword = 'Passwords do not match';
-    
+    const trimmedName = name.trim();
+    const trimmedEmail = normalizeEmail(email);
+
+    if (!trimmedName || trimmedName.length < 3 || !/^[\p{L}\p{M}\s.'-]+$/u.test(trimmedName)) {
+      newErrors.name = 'Enter a valid name (at least 3 letters)';
+    }
+    if (!trimmedEmail || !isValidEmail(trimmedEmail)) {
+      newErrors.email = 'Enter a valid email address';
+    }
+    if (!normalizePhone(phone)) {
+      newErrors.phone = PHONE_ERROR;
+    }
+    if (!password || password.length < 6) {
+      newErrors.password = 'Password must be at least 6 characters';
+    }
+    if (password !== confirmPassword) {
+      newErrors.confirmPassword = 'Passwords do not match';
+    }
+
+    // Saves the errors to show them on the screen.
     setErrors(newErrors);
+    // Checks if there are no errors.
     return Object.keys(newErrors).length === 0;
   };
 
+  // Create new customer account and go to Login screen
   const handleSignUp = async () => {
-    if (!validate()) return;
+    if (loading || !validate()) return;
 
+    const cleanEmail = normalizeEmail(email);
     setLoading(true);
     try {
-      await registerUser(email, password, name, phone);
-      Toast.show({ 
-        type: 'success', 
-        text1: 'Success!', 
-        text2: 'Account created! Welcome 🎂' 
+      await registerUser(cleanEmail, password, name.trim(), normalizePhone(phone));
+      Toast.show({
+        type: 'success',
+        text1: 'Account Created!',
+        text2: 'Please login with your email and password.'
       });
-      navigation.navigate('Login');
+      navigation.replace('Login', { registeredEmail: cleanEmail });
     } catch (error) {
-      Toast.show({ 
-        type: 'error', 
-        text1: 'Registration Failed', 
-        text2: error.message 
+      Toast.show({
+        type: 'error',
+        text1: 'Registration Failed',
+        text2: error.message
       });
     } finally {
       setLoading(false);
     }
   };
 
+  // Creates a reusable function for input fields.
   const renderInput = (label, value, onChange, placeholder, options = {}) => (
+    //  Creates input boxes and handles typing, icons, errors, and password visibility.
     <View style={styles.inputGroup}>
       <Text style={styles.label}>{label}</Text>
       <View style={[styles.inputWrapper, errors[options.field] && styles.inputError]}>
         {options.icon && <Ionicons name={options.icon} size={20} color={COLORS.gray} style={styles.inputIcon} />}
-        <TextInput 
+        <TextInput
           style={styles.input}
           placeholder={placeholder}
           value={value}
           onChangeText={(text) => {
             onChange(text);
             if (errors[options.field]) {
-              setErrors({...errors, [options.field]: null});
+              setErrors({ ...errors, [options.field]: null });
             }
           }}
           {...options.props}
         />
         {options.togglePassword && (
           <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-            <Ionicons 
-              name={showPassword ? "eye-off-outline" : "eye-outline"} 
-              size={20} 
-              color={COLORS.gray} 
+            <Ionicons
+              name={showPassword ? "eye-off-outline" : "eye-outline"}
+              size={20}
+              color={COLORS.gray}
             />
           </TouchableOpacity>
         )}
@@ -95,31 +118,37 @@ const SignUpScreen = ({ navigation }) => {
     </View>
   );
 
+  // UI
+  // TEXT
   return (
-    <KeyboardAvoidingView 
+    <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.container}
     >
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Top header with back button */}
         <View style={styles.header}>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.backBtn}
             onPress={() => navigation.goBack()}
           >
             <Ionicons name="arrow-back" size={24} color={COLORS.black} />
           </TouchableOpacity>
+          {/* TEXT */}
           <Text style={styles.headerTitle}>Create Account</Text>
         </View>
 
+        {/* Registration form card */}
         <View style={styles.formContainer}>
           <GlassCard style={styles.card}>
             {renderInput('Full Name', name, setName, 'John Doe', { field: 'name', icon: 'person-outline' })}
-            {renderInput('Email Address', email, setEmail, 'john@example.com', { field: 'email', icon: 'mail-outline', props: { keyboardType: 'email-address', autoCapitalize: 'none' } })}
+            {renderInput('Email Address', email, (text) => setEmail(text.replace(/[\s\u200B-\u200D\uFEFF]+/g, '')), 'john@example.com', { field: 'email', icon: 'mail-outline', props: { keyboardType: 'email-address', autoCapitalize: 'none', autoCorrect: false } })}
             {renderInput('Phone Number', phone, setPhone, '03xx-xxxxxxx', { field: 'phone', icon: 'call-outline', props: { keyboardType: 'phone-pad' } })}
             {renderInput('Password', password, setPassword, '••••••••', { field: 'password', icon: 'lock-closed-outline', togglePassword: true, props: { secureTextEntry: !showPassword } })}
             {renderInput('Confirm Password', confirmPassword, setConfirmPassword, '••••••••', { field: 'confirmPassword', icon: 'lock-closed-outline', props: { secureTextEntry: !showPassword } })}
 
-            <TouchableOpacity 
+            {/* Create account submit button */}
+            <TouchableOpacity
               style={styles.signUpBtn}
               onPress={handleSignUp}
               disabled={loading}
@@ -131,6 +160,7 @@ const SignUpScreen = ({ navigation }) => {
               )}
             </TouchableOpacity>
 
+            {/* Login screen link */}
             <View style={styles.footer}>
               <Text style={styles.footerText}>Already have an account? </Text>
               <TouchableOpacity onPress={() => navigation.navigate('Login')}>
@@ -144,6 +174,7 @@ const SignUpScreen = ({ navigation }) => {
   );
 };
 
+// Sign up screen UI styles
 const styles = StyleSheet.create({
   container: {
     flex: 1,

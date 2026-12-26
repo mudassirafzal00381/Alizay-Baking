@@ -1,4 +1,8 @@
-// src/navigation/AppNavigator.js
+// after login , all screens ,parts navigation
+// App Navigator can include Bottom Tab Navigation.
+// APP navigation system 
+// ADDS screens to  stack navigation 
+
 import React from 'react';
 import { createStackNavigator } from '@react-navigation/stack';
 import BottomTabNavigator from './BottomTabNavigator';
@@ -7,12 +11,12 @@ import ProductDetailScreen from '../screens/products/ProductDetailScreen';
 import CustomCakeBuilderScreen from '../screens/products/CustomCakeBuilderScreen';
 import AllCategoriesScreen from '../screens/products/AllCategoriesScreen';
 
-// Phase 3 Screens
+// Checkout and order screens
 import CheckoutScreen from '../screens/cart/CheckoutScreen';
 import OrderConfirmationScreen from '../screens/orders/OrderConfirmationScreen';
 import OrderTrackingScreen from '../screens/orders/OrderTrackingScreen';
 
-// Phase 4 Screens
+// Chat, notifications, account, and help screens
 import MessageScreen from '../screens/chat/MessageScreen';
 import NotificationsScreen from '../screens/notifications/NotificationsScreen';
 import OrderHistoryScreen from '../screens/auth/account/OrderHistoryScreen';
@@ -23,35 +27,37 @@ import FAQScreen from '../screens/misc/FAQScreen';
 import TermsScreen from '../screens/misc/TermsScreen';
 import PrivacyScreen from '../screens/misc/PrivacyScreen';
 
+// Create stack navigator
 const Stack = createStackNavigator();
 
+// Main app screen stack
 const AppNavigator = () => {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
-      {/* Main tabs */}
+      {/* Bottom tab bar (Home, Messages, Cart, Account) */}
       <Stack.Screen name="MainTabs" component={BottomTabNavigator} />
 
-      {/* Product Screens */}
+      {/* Product & category screens */}
       <Stack.Screen name="ProductList" component={ProductListScreen} />
       <Stack.Screen name="ProductDetail" component={ProductDetailScreen} />
       <Stack.Screen name="AllCategoriesScreen" component={AllCategoriesScreen} />
       <Stack.Screen name="CustomCakeBuilder" component={CustomCakeBuilderScreen} />
-      
-      {/* Checkout and Order Screens */}
+
+      {/* Checkout & order tracking screens */}
       <Stack.Screen name="CheckoutScreen" component={CheckoutScreen} />
-      <Stack.Screen 
-        name="OrderConfirmationScreen" 
-        component={OrderConfirmationScreen} 
+      <Stack.Screen
+        name="OrderConfirmationScreen"
+        component={OrderConfirmationScreen}
         options={{ gestureEnabled: false }} // Prevent swipe back on iOS
       />
       <Stack.Screen name="OrderTrackingScreen" component={OrderTrackingScreen} />
 
-      {/* Favorites & History Screens */}
+      {/* Account favorites, history & address screens */}
       <Stack.Screen name="FavoritesScreen" component={FavoritesScreen} />
       <Stack.Screen name="RecentlyViewedScreen" component={RecentlyViewedScreen} />
       <Stack.Screen name="SavedAddressesScreen" component={SavedAddressesScreen} />
 
-      {/* Phase 4 Misc & Chat Screens */}
+      {/* Chat, notifications, orders & legal screens */}
       <Stack.Screen name="MessageScreen" component={MessageScreen} />
       <Stack.Screen name="NotificationsScreen" component={NotificationsScreen} />
       <Stack.Screen name="OrderHistoryScreen" component={OrderHistoryScreen} />
@@ -62,4 +68,6 @@ const AppNavigator = () => {
   );
 };
 
+// Export main navigator
 export default AppNavigator;
+

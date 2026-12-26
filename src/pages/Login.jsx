@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../firebase/config';
 import { Lock, Mail, AlertCircle, Eye, EyeOff } from 'lucide-react';
@@ -16,11 +16,17 @@ export default function Login({ onLoginSuccess }) {
     setError('');
     setIsLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      await signInWithEmailAndPassword(auth, email.trim(), password);
       if (onLoginSuccess) onLoginSuccess();
     } catch (err) {
       console.error(err);
-      setError('Invalid email or password. Please try again.');
+      if (err.code === 'auth/network-request-failed') {
+        setError('No connection. Please check your internet and try again.');
+      } else if (err.code === 'auth/too-many-requests') {
+        setError('Too many attempts. Please wait a few minutes and try again.');
+      } else {
+        setError('Invalid email or password. Please try again.');
+      }
     } finally {
       setIsLoading(false);
     }

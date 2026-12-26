@@ -1,28 +1,52 @@
-// src/firebase/notificationService.js
+// manages all notifications in the Alizay Baking app.
+//  It asks permission to send notifications
+// saves the phone's notification ID, 
+// creates and displays notifications, 
+// counts unread notifications, marks them as seen,
+//  and opens the related screen when a customer taps a notification.
+
+
+// Firebase apps.
+import { isRunningInExpoGo } from 'expo';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
-import { collection, doc, addDoc, updateDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, getDocs } from 'firebase/firestore';
+import { collection, doc, addDoc, updateDoc, onSnapshot, setDoc, arrayUnion, query, where, serverTimestamp } from 'firebase/firestore';
 import { db } from './config';
 
+// Cached Expo notifications module
 let notificationsModule = null;
 
+// Check if app is running inside Expo Go
+const checkIsExpoGo = () => {
+  try {
+    if (typeof isRunningInExpoGo === 'function' && isRunningInExpoGo()) {
+      return true;
+    }
+  } catch (e) { }
+  return (
+    Constants.executionEnvironment === 'storeClient' ||
+    Constants.appOwnership === 'expo'
+  );
+};
+
+// Safely load expo-notifications on real builds (skip in Expo Go)
 const getNotificationsModule = async () => {
   if (notificationsModule) return notificationsModule;
 
-  if (!Device.isDevice || Constants.executionEnvironment === 'storeClient') {
+  if (!Device.isDevice || checkIsExpoGo()) {
     return null;
   }
 
   try {
     notificationsModule = await import('expo-notifications');
   } catch (error) {
-    console.warn('Unable to load expo-notifications:', error?.message || error);
     notificationsModule = null;
   }
 
   return notificationsModule;
 };
 
+// Save a new notification alert in Firestore
 export const createNotification = async (userId, title, body, type = 'order', orderId = '') => {
   if (!userId || userId === 'guest') return null;
   try {
@@ -42,16 +66,15 @@ export const createNotification = async (userId, title, body, type = 'order', or
   }
 };
 
+// Ask customer for phone push notification permission
 export const requestNotificationPermission = async () => {
   try {
-    if (!Device.isDevice) {
-      console.log('Must use a physical device for push notifications');
+    if (!Device.isDevice || checkIsExpoGo()) {
       return false;
     }
 
     const Notifications = await getNotificationsModule();
     if (!Notifications) {
-      console.log('Push notifications are unavailable in Expo Go or simulator mode.');
       return false;
     }
 
@@ -65,15 +88,14 @@ export const requestNotificationPermission = async () => {
 
     return finalStatus === 'granted';
   } catch (error) {
-    console.error('Error requesting notification permission:', error);
     return false;
   }
 };
 
+// Get phone push token and save it to user's profile
 export const registerPushToken = async (userId) => {
   try {
-    if (!Device.isDevice || Constants.executionEnvironment === 'storeClient') {
-      console.log('Skipping push token registration in Expo Go or Simulator.');
+    if (!Device.isDevice || checkIsExpoGo()) {
       return null;
     }
 
@@ -82,45 +104,48 @@ export const registerPushToken = async (userId) => {
       return null;
     }
 
-    // Get token (passing a dummy projectId to prevent errors in Expo Go without EAS configured)
-    const tokenData = await Notifications.getExpoPushTokenAsync({
-      projectId: 'alizay-baking-dev'
-    });
+    // The EAS project ID is written to app.json by `eas init`
+    const projectId = Constants.expoConfig?.extra?.eas?.projectId || Constants.easConfig?.projectId;
+    if (!projectId) {
+      console.warn('Push notifications are off: run "eas init" so that app.json contains extra.eas.projectId.');
+      return null;
+    }
+
+    const tokenData = await Notifications.getExpoPushTokenAsync({ projectId });
     const token = tokenData.data;
 
-    // Save to Firestore users/{userId}
+    // Save token to Firestore user doc
     const userRef = doc(db, 'users', userId);
-    await updateDoc(userRef, { 
-      pushToken: token, 
-      tokenUpdatedAt: serverTimestamp() 
+    await updateDoc(userRef, {
+      pushToken: token,
+      tokenUpdatedAt: serverTimestamp()
     });
 
     return token;
   } catch (error) {
-    console.error('Error registering push token:', error);
-    // Don't throw to prevent app crash if token fails
+    console.warn('Could not register for push notifications:', error?.message);
     return null;
   }
 };
 
+// Clear saved push token when notifications are turned off
 export const removePushToken = async (userId) => {
   try {
     const userRef = doc(db, 'users', userId);
-    await updateDoc(userRef, { 
+    await updateDoc(userRef, {
       pushToken: null,
-      tokenUpdatedAt: serverTimestamp() 
+      tokenUpdatedAt: serverTimestamp()
     });
   } catch (error) {
     console.error('Error removing push token:', error);
   }
 };
 
+// Listen live to personal + broadcast ("all") notifications
 export const subscribeToUserNotifications = (userId, callback) => {
   try {
     const notificationsRef = collection(db, 'notifications');
-    
-    // Using separate simple equality queries because IN queries or compound queries 
-    // might fail or require specific indexes that are missing.
+
     const qUser = query(notificationsRef, where('userId', '==', userId));
     const qAll = query(notificationsRef, where('userId', '==', 'all'));
 
@@ -129,40 +154,51 @@ export const subscribeToUserNotifications = (userId, callback) => {
 
     const updateCallback = () => {
       const combined = [...userNotifs, ...allNotifs];
-      
-      // Sort locally (newest first)
+
+      // Combine both lists and sort newest first
       combined.sort((a, b) => {
         const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
         const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
         return timeB - timeA;
       });
 
-      // Limit locally to top 50
+      // Keep latest 50 notifications
       callback(combined.slice(0, 50));
     };
 
-    const unsubUser = onSnapshot(qUser, (snapshot) => {
-      userNotifs = [];
-      snapshot.forEach((doc) => userNotifs.push({ id: doc.id, ...doc.data() }));
-      updateCallback();
-    });
+    // Listen to personal notifications
+    const unsubUser = onSnapshot(
+      qUser,
+      (snapshot) => {
+        userNotifs = [];
+        snapshot.forEach((doc) => userNotifs.push({ id: doc.id, ...doc.data() }));
+        updateCallback();
+      },
+      () => { }
+    );
 
-    const unsubAll = onSnapshot(qAll, (snapshot) => {
-      allNotifs = [];
-      snapshot.forEach((doc) => allNotifs.push({ id: doc.id, ...doc.data() }));
-      updateCallback();
-    });
+    // Listen to broadcast notifications
+    const unsubAll = onSnapshot(
+      qAll,
+      (snapshot) => {
+        allNotifs = [];
+        snapshot.forEach((doc) => allNotifs.push({ id: doc.id, ...doc.data() }));
+        updateCallback();
+      },
+      () => { }
+    );
 
+    // Stop both listeners on unmount
     return () => {
       unsubUser();
       unsubAll();
     };
   } catch (error) {
-    console.error('Error subscribing to notifications:', error);
-    throw error;
+    return () => { };
   }
 };
 
+// Mark one notification as read in Firestore
 export const markNotificationRead = async (notificationId) => {
   try {
     const notifRef = doc(db, 'notifications', notificationId);
@@ -172,44 +208,30 @@ export const markNotificationRead = async (notificationId) => {
   }
 };
 
-export const getUnreadCount = async (userId) => {
+// Broadcasts are one shared document for every customer, so remember who has
+// read them in the customer's own profile instead of on the broadcast
+export const markBroadcastsRead = async (userId, notificationIds) => {
+  if (!userId || userId === 'guest' || notificationIds.length === 0) return;
   try {
-    const notificationsRef = collection(db, 'notifications');
-    
-    // Separate queries to avoid IN combined with == requiring composite index
-    const qUser = query(
-      notificationsRef,
-      where('userId', '==', userId),
-      where('isRead', '==', false)
-    );
-    const qAll = query(
-      notificationsRef,
-      where('userId', '==', 'all'),
-      where('isRead', '==', false)
-    );
-    
-    const [snapUser, snapAll] = await Promise.all([
-      getDocs(qUser),
-      getDocs(qAll)
-    ]);
-    
-    return snapUser.size + snapAll.size;
+    await setDoc(doc(db, 'users', userId), { readBroadcasts: arrayUnion(...notificationIds) }, { merge: true });
   } catch (error) {
-    console.error('Error getting unread count:', error);
-    return 0;
+    console.error('Error marking broadcast as read:', error);
   }
 };
 
+// Show foreground alerts and open matching screen when tapped
 export const setupNotificationHandler = (navigation) => {
-  if (!Device.isDevice || Constants.executionEnvironment === 'storeClient') {
-    return () => {};
+  if (!Device.isDevice || checkIsExpoGo()) {
+    return () => { };
   }
 
   let subscription = null;
+  let closed = false;
 
   getNotificationsModule().then((Notifications) => {
-    if (!Notifications) return;
+    if (!Notifications || closed) return;
 
+    // Show banner and sound when alert arrives
     Notifications.setNotificationHandler({
       handleNotification: async () => ({
         shouldShowAlert: true,
@@ -218,6 +240,7 @@ export const setupNotificationHandler = (navigation) => {
       }),
     });
 
+    // Open Order, Chat, or Home screen when user taps alert
     subscription = Notifications.addNotificationResponseReceivedListener(response => {
       const data = response.notification.request.content.data;
 
@@ -233,7 +256,9 @@ export const setupNotificationHandler = (navigation) => {
     });
   });
 
+  // Remove listener on unmount
   return () => {
+    closed = true;
     if (subscription) {
       subscription.remove();
     }

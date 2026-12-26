@@ -1,0 +1,48 @@
+// Price helpers shared by the product, cart, checkout and order screens.
+// Keep the rules in step with functions/orderTotals.js, which re-checks totals.
+
+import { DELIVERY_CHARGES } from '../constants/orderConstants';
+
+// Turn any saved price value into a safe number (missing or bad values become 0)
+export const toNumber = (value) => {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+};
+
+// Cakes are priced per pound; cupcakes ("cup cake" too) are priced per item
+export const isCake = (category) => {
+  const name = String(category || '').toLowerCase();
+  return name.includes('cake') && !name.includes('cup');
+};
+
+// Read the pound number from a size like "2lb"
+export const getMultiplier = (size) => {
+  const parsed = parseFloat(size);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+};
+
+// Discount is a percentage; anything outside 0-100 is ignored
+export const getDiscount = (discount) => {
+  const value = toNumber(discount);
+  return value > 0 && value <= 100 ? value : 0;
+};
+
+// Price of one unit of a cart/order item after weight and discount
+export const getItemUnitPrice = (item) => {
+  const hasMultiplier = item.sizeMultiplier !== undefined && item.sizeMultiplier !== null;
+  const base = toNumber(item.productPrice) * (hasMultiplier ? toNumber(item.sizeMultiplier) : 1);
+  const upcharge = hasMultiplier ? 0 : toNumber(item.customization?.sizeUpcharge);
+  return (base + upcharge) * (1 - getDiscount(item.discount) / 100);
+};
+
+// Price of a full cart/order line, in whole rupees
+export const getItemTotal = (item) => Math.round(getItemUnitPrice(item) * toNumber(item.quantity));
+
+// Subtotal, delivery fee and total. Each line is rounded first so that the
+// lines shown to the customer always add up to the bill.
+export const calculateCartTotals = (items) => {
+  const subtotal = items.reduce((sum, item) => sum + getItemTotal(item), 0);
+  const itemCount = items.reduce((sum, item) => sum + toNumber(item.quantity), 0);
+  const deliveryFee = itemCount === 0 || subtotal >= DELIVERY_CHARGES.freeAbove ? 0 : DELIVERY_CHARGES.base;
+  return { subtotal, deliveryFee, discount: 0, total: subtotal + deliveryFee, itemCount };
+};

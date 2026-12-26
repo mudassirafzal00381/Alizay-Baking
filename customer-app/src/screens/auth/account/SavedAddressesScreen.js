@@ -1,31 +1,38 @@
-// src/screens/account/SavedAddressesScreen.js
+// Saved Address , back ,
+// name, phone ,adress 
+// edit ,del
+
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert, RefreshControl, Modal, TextInput, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl, Modal, TextInput, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import COLORS from '../../../constants/colors';
 import { SIZES, SHADOWS } from '../../../constants/theme';
 import GlassCard from '../../../components/GlassCard';
 import Toast from 'react-native-toast-message';
+import { useAuth } from '../../../context/AuthContext';
+import { STORAGE_KEYS, loadUserList, saveUserList } from '../../../utils/userStorage';
+import { normalizePhone, PHONE_ERROR } from '../../../utils/validation';
+import { confirmAction } from '../../../utils/dialog';
+
 
 export default function SavedAddressesScreen() {
+
   const navigation = useNavigation();
+  const { currentUser } = useAuth();
+  const uid = currentUser?.uid || null;
   const [addresses, setAddresses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
   const [editingAddress, setEditingAddress] = useState(null);
 
+  // Load or display  saved addresses 
+  // handle error ,stop reload 
   const loadAddresses = async () => {
     try {
-      const stored = await AsyncStorage.getItem('@saved_addresses');
-      if (stored) {
-        setAddresses(JSON.parse(stored));
-      } else {
-        setAddresses([]);
-      }
+      setAddresses(await loadUserList(STORAGE_KEYS.addresses, uid));
     } catch (e) {
       console.error('Failed to load addresses', e);
       Toast.show({ type: 'error', text1: 'Error loading addresses' });
@@ -35,63 +42,67 @@ export default function SavedAddressesScreen() {
     }
   };
 
+  // Reload addresses when screen opens
   useFocusEffect(
     useCallback(() => {
       loadAddresses();
-    }, [])
+    }, [uid])
   );
 
+  // Pull to refresh addresses list
   const onRefresh = () => {
     setRefreshing(true);
     loadAddresses();
   };
 
+  //ask for Confirm and delete ,saved address ,screen update
   const handleDelete = (id) => {
-    Alert.alert(
-      "Delete Address",
-      "Are you sure you want to remove this saved address?",
-      [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Delete", 
-          style: "destructive",
-          onPress: async () => {
-            const updated = addresses.filter(addr => addr.id !== id);
-            setAddresses(updated);
-            try {
-              await AsyncStorage.setItem('@saved_addresses', JSON.stringify(updated));
-              Toast.show({ type: 'success', text1: 'Address removed' });
-            } catch (e) {
-              console.error('Failed to save addresses', e);
-              Toast.show({ type: 'error', text1: 'Failed to delete address' });
-            }
-          }
+    confirmAction({
+      title: 'Delete Address',
+      message: 'Are you sure you want to remove this saved address?',
+      confirmLabel: 'Delete',
+      onConfirm: async () => {
+        const updated = addresses.filter(addr => addr.id !== id);
+        try {
+          await saveUserList(STORAGE_KEYS.addresses, uid, updated);
+          setAddresses(updated);
+          Toast.show({ type: 'success', text1: 'Address removed' });
+        } catch (e) {
+          console.error('Failed to save addresses', e);
+          Toast.show({ type: 'error', text1: 'Failed to delete address' });
         }
-      ]
-    );
+      }
+    });
   };
 
+  // Open edit address popup modal
   const handleEditPress = (addr) => {
     setEditingAddress({ ...addr });
     setIsEditModalVisible(true);
   };
 
+  // Validate and save edited address
   const handleSaveEdit = async () => {
-    if (!editingAddress.fullName || !editingAddress.phone || !editingAddress.address || !editingAddress.city) {
+    const clean = {
+      ...editingAddress,
+      fullName: (editingAddress.fullName || '').trim(),
+      address: (editingAddress.address || '').trim(),
+      city: (editingAddress.city || '').trim(),
+      phone: normalizePhone(editingAddress.phone)
+    };
+    if (!clean.fullName || !clean.address || !clean.city) {
       Toast.show({ type: 'error', text1: 'All fields are required' });
       return;
     }
-
-    const cleanPhone = editingAddress.phone.trim();
-    if (cleanPhone.length !== 11 || !/^\d+$/.test(cleanPhone)) {
-      Toast.show({ type: 'error', text1: 'Invalid Phone Number', text2: 'Please enter a correct phone number' });
+    if (!clean.phone) {
+      Toast.show({ type: 'error', text1: 'Invalid Phone Number', text2: PHONE_ERROR });
       return;
     }
 
     try {
-      const updated = addresses.map(addr => addr.id === editingAddress.id ? editingAddress : addr);
+      const updated = addresses.map(addr => addr.id === clean.id ? clean : addr);
       setAddresses(updated);
-      await AsyncStorage.setItem('@saved_addresses', JSON.stringify(updated));
+      await saveUserList(STORAGE_KEYS.addresses, uid, updated);
       setIsEditModalVisible(false);
       setEditingAddress(null);
       Toast.show({ type: 'success', text1: 'Address updated' });
@@ -101,6 +112,7 @@ export default function SavedAddressesScreen() {
     }
   };
 
+  // displays the details of one saved address
   const renderAddressCard = ({ item }) => (
     <GlassCard style={styles.addressCard}>
       <View style={styles.addressHeader}>
@@ -117,7 +129,7 @@ export default function SavedAddressesScreen() {
           </TouchableOpacity>
         </View>
       </View>
-      
+
       <View style={styles.addressDivider} />
 
       <View style={styles.addressRow}>
@@ -135,6 +147,7 @@ export default function SavedAddressesScreen() {
     </GlassCard>
   );
 
+  // Show message when no addresses
   const renderEmptyComponent = () => (
     <View style={styles.emptyContainer}>
       <Ionicons name="location-outline" size={80} color={COLORS.lightGray} />
@@ -143,8 +156,13 @@ export default function SavedAddressesScreen() {
     </View>
   );
 
+  // UI
+  // TEXT
+  // back
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      {/* Top header with back button */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={COLORS.primaryDark} />
@@ -153,6 +171,8 @@ export default function SavedAddressesScreen() {
         <View style={{ width: 40 }} />
       </View>
 
+      {/* Saved addresses list /records*/}
+      {/* not chanhe here  */}
       <FlatList
         data={addresses}
         keyExtractor={(item) => item.id}
@@ -165,33 +185,34 @@ export default function SavedAddressesScreen() {
         }
       />
 
+      {/* Edit address popup modal form */}
       <Modal
         visible={isEditModalVisible}
         animationType="slide"
         transparent={true}
         onRequestClose={() => setIsEditModalVisible(false)}
       >
-        <KeyboardAvoidingView 
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.modalOverlay}
         >
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Edit Address</Text>
-            
+
             <ScrollView showsVerticalScrollIndicator={false}>
               <Text style={styles.inputLabel}>Full Name</Text>
               <TextInput
                 style={styles.input}
-                value={editingAddress?.fullName}
-                onChangeText={(text) => setEditingAddress({...editingAddress, fullName: text})}
+                value={editingAddress?.fullName || ''}
+                onChangeText={(text) => setEditingAddress({ ...editingAddress, fullName: text })}
                 placeholder="John Doe"
               />
 
               <Text style={styles.inputLabel}>Phone Number</Text>
               <TextInput
                 style={styles.input}
-                value={editingAddress?.phone}
-                onChangeText={(text) => setEditingAddress({...editingAddress, phone: text})}
+                value={editingAddress?.phone || ''}
+                onChangeText={(text) => setEditingAddress({ ...editingAddress, phone: text })}
                 placeholder="03001234567"
                 keyboardType="phone-pad"
               />
@@ -199,8 +220,8 @@ export default function SavedAddressesScreen() {
               <Text style={styles.inputLabel}>Street Address</Text>
               <TextInput
                 style={styles.input}
-                value={editingAddress?.address}
-                onChangeText={(text) => setEditingAddress({...editingAddress, address: text})}
+                value={editingAddress?.address || ''}
+                onChangeText={(text) => setEditingAddress({ ...editingAddress, address: text })}
                 placeholder="House 1, Street 2"
                 multiline
               />
@@ -208,8 +229,8 @@ export default function SavedAddressesScreen() {
               <Text style={styles.inputLabel}>City</Text>
               <TextInput
                 style={styles.input}
-                value={editingAddress?.city}
-                onChangeText={(text) => setEditingAddress({...editingAddress, city: text})}
+                value={editingAddress?.city || ''}
+                onChangeText={(text) => setEditingAddress({ ...editingAddress, city: text })}
                 placeholder="Lahore"
               />
             </ScrollView>
@@ -228,7 +249,7 @@ export default function SavedAddressesScreen() {
     </SafeAreaView>
   );
 }
-
+// css
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.white },
   header: {
@@ -237,18 +258,18 @@ const styles = StyleSheet.create({
   },
   backBtn: { padding: 8 },
   headerTitle: { fontSize: 20, fontWeight: 'bold', color: COLORS.primaryDark },
-  
+
   listContainer: { padding: SIZES.spacingLg, paddingBottom: SIZES.spacingXl, flexGrow: 1 },
-  
+
   addressCard: { marginBottom: SIZES.spacingLg, padding: SIZES.spacingMd },
   addressHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: SIZES.spacingSm },
   addressIconBg: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(178, 76, 110, 0.1)', justifyContent: 'center', alignItems: 'center', marginRight: SIZES.spacingMd },
   addressName: { flex: 1, fontSize: 16, fontWeight: 'bold', color: COLORS.black },
   actionButtons: { flexDirection: 'row', alignItems: 'center' },
   iconBtn: { padding: 8, marginLeft: 4 },
-  
+
   addressDivider: { height: 1, backgroundColor: COLORS.lightGray, marginVertical: SIZES.spacingSm, opacity: 0.5 },
-  
+
   addressRow: { flexDirection: 'row', alignItems: 'flex-start', marginTop: SIZES.spacingSm },
   infoIcon: { marginRight: SIZES.spacingSm, marginTop: 2 },
   addressText: { flex: 1, fontSize: 14, color: COLORS.black, lineHeight: 20 },
@@ -259,20 +280,20 @@ const styles = StyleSheet.create({
 
   // Modal styles
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { 
-    backgroundColor: COLORS.white, 
-    borderTopLeftRadius: SIZES.radiusXl, 
+  modalContent: {
+    backgroundColor: COLORS.white,
+    borderTopLeftRadius: SIZES.radiusXl,
     borderTopRightRadius: SIZES.radiusXl,
     padding: SIZES.spacingLg,
     maxHeight: '80%'
   },
   modalTitle: { fontSize: 20, fontWeight: 'bold', color: COLORS.primaryDark, marginBottom: SIZES.spacingLg, textAlign: 'center' },
   inputLabel: { fontSize: 14, fontWeight: '600', color: COLORS.gray, marginBottom: 6 },
-  input: { 
-    borderWidth: 1, 
-    borderColor: COLORS.lightGray, 
-    borderRadius: SIZES.radiusMd, 
-    padding: 12, 
+  input: {
+    borderWidth: 1,
+    borderColor: COLORS.lightGray,
+    borderRadius: SIZES.radiusMd,
+    padding: 12,
     fontSize: 16,
     color: COLORS.black,
     marginBottom: SIZES.spacingMd,

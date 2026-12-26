@@ -1,50 +1,103 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { collection, getDocs } from 'firebase/firestore';
+import { useSearchParams } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { collection, doc, getDocs, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
-import { UserPlus, MoreVertical, Loader2 } from 'lucide-react';
+import { useSaveMutation } from '../utils/useSaveMutation';
+import { Loader2, Search, X } from 'lucide-react';
+import { getRole, useAccess } from '../context/access';
+import { formatDay } from '../utils/format';
 
 const fetchUsersAndOrderCounts = async () => {
-  const usersSnapshot = await getDocs(collection(db, 'users'));
-  const ordersSnapshot = await getDocs(collection(db, 'orders'));
-
-  const users = usersSnapshot.docs
-    .map(doc => ({ id: doc.id, ...doc.data() }))
-    .filter(user => {
-      const name = (user.name || user.displayName || '').toLowerCase();
-      return name !== 'documentation demo' && name !== 'ayesha';
-    });
-  const orders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-
+  const [usersSnapshot, ordersSnapshot] = await Promise.all([
+    getDocs(collection(db, 'users')),
+    getDocs(collection(db, 'orders'))
+  ]);
   const orderCounts = {};
-  orders.forEach(order => {
-    if (order.userId && order.userId !== 'guest') {
-      orderCounts[order.userId] = (orderCounts[order.userId] || 0) + 1;
-    }
+  ordersSnapshot.docs.forEach(item => {
+    const { userId } = item.data();
+    if (userId && userId !== 'guest') orderCounts[userId] = (orderCounts[userId] || 0) + 1;
   });
-
-  return users.map(user => ({
-    ...user,
-    totalOrders: orderCounts[user.id] || 0
-  }));
+  return usersSnapshot.docs
+    .map(item => ({ id: item.id, ...item.data(), totalOrders: orderCounts[item.id] || 0 }))
+    .filter(user => (user.name || user.displayName || '').toLowerCase() !== 'documentation demo');
 };
 
+const roleOf = (user) => getRole({ role: user.role }) || 'customer';
+
 const Users = () => {
+  const { user: me } = useAccess();
+  const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
+  const urlTerm = searchParams.get('search');
+  const [searchTerm, setSearchTerm] = useState(urlTerm || '');
+  const [lastUrlTerm, setLastUrlTerm] = useState(urlTerm);
+  if (urlTerm !== lastUrlTerm) {
+    setLastUrlTerm(urlTerm);
+    if (urlTerm !== null) setSearchTerm(urlTerm);
+  }
+
   const { data: users = [], isLoading, isError } = useQuery({
     queryKey: ['users'],
     queryFn: fetchUsersAndOrderCounts
   });
 
+  const mutation = useSaveMutation({
+    mutationFn: ({ id, changes }) => {
+      // An owner who removes their own access could lock everyone out
+      if (id === me.uid) throw new Error('You cannot change your own access.');
+      return updateDoc(doc(db, 'users', id), changes);
+    },
+    onError: (error) => {
+      console.error('Error updating user:', error);
+      alert(error.code ? 'Failed to update the user. Please try again.' : error.message);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['users'] })
+  });
+
+  const nameOf = (user) => user.name || user.displayName || user.email || 'this user';
+
+  const changeRole = (user, role) => {
+    const question = role === 'customer'
+      ? `Remove admin panel access from ${nameOf(user)}?`
+      : `Give ${nameOf(user)} ${role} access to the admin panel?`;
+    if (window.confirm(question)) mutation.mutate({ id: user.id, changes: { role } });
+  };
+
+  const toggleBlocked = (user) => {
+    const question = user.isBlocked
+      ? `Unblock ${nameOf(user)}?`
+      : `Block ${nameOf(user)}? They will be signed out of the app.`;
+    if (window.confirm(question)) mutation.mutate({ id: user.id, changes: { isBlocked: !user.isBlocked } });
+  };
+
+  const term = searchTerm.trim().toLowerCase();
+  const filteredUsers = users.filter(user =>
+    [user.id, user.name, user.displayName, user.email, user.phone].some(value => String(value || '').toLowerCase().includes(term)));
+
   return (
     <div className="animate-fade-in">
-      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2rem' }}>
-        <div>
-          <h1 style={{ fontSize: '1.75rem' }}>Customer Management</h1>
-          <p style={{ color: 'var(--color-text-muted)' }}>Manage registered users and view order histories.</p>
+      <div className="page-header" style={{ marginBottom: '2rem' }}>
+        <h1 style={{ fontSize: '1.75rem' }}>User Management</h1>
+        <p style={{ color: 'var(--color-text-muted)' }}>Manage registered customers and staff access.</p>
+      </div>
+
+      <div className="glass-panel" style={{ padding: '1rem', borderRadius: 'var(--radius-md)', marginBottom: '2rem', background: 'rgba(255, 255, 255, 0.4)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', background: 'white', padding: '0.5rem 1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--glass-border)' }}>
+          <Search size={18} style={{ color: 'var(--color-text-muted)', marginRight: '0.5rem' }} />
+          <input
+            type="text"
+            placeholder="Search by name, email or phone..."
+            style={{ border: 'none', outline: 'none', width: '100%', fontFamily: 'Outfit' }}
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+          {searchTerm && (
+            <button onClick={() => setSearchTerm('')} title="Clear search" style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}>
+              <X size={16} color="var(--color-text-muted)" />
+            </button>
+          )}
         </div>
-        <button className="btn btn-primary">
-          <UserPlus size={18} /> Add Customer
-        </button>
       </div>
 
       <div className="glass" style={{ padding: '1rem', overflowX: 'auto' }}>
@@ -57,44 +110,66 @@ const Users = () => {
             Failed to load users from database.
           </div>
         ) : (
-          <table className="custom-table" style={{ minWidth: '800px' }}>
+          <table className="custom-table" style={{ minWidth: '1000px' }}>
             <thead>
               <tr>
                 <th>ID</th>
-                <th>Customer Name</th>
+                <th>Name</th>
                 <th>Email</th>
                 <th>Phone</th>
                 <th>Role</th>
                 <th>Total Orders</th>
                 <th>Joined Date</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {users.map((user, i) => (
-                <tr key={user.id || i}>
-                  <td>{user.id.slice(0, 8)}</td>
-                  <td style={{ fontWeight: '600' }}>{user.name || user.displayName || 'N/A'}</td>
-                  <td>{user.email}</td>
-                  <td>{user.phone || 'N/A'}</td>
-                  <td>{user.role || 'customer'}</td>
-                  <td>
-                    <span style={{ 
-                      background: 'rgba(59, 130, 246, 0.15)', 
-                      color: '#1d4ed8', 
-                      padding: '4px 10px', 
-                      borderRadius: '12px', 
-                      fontWeight: 'bold', 
-                      fontSize: '0.85rem' 
-                    }}>
-                      {user.totalOrders} {user.totalOrders === 1 ? 'Order' : 'Orders'}
-                    </span>
-                  </td>
-                  <td>{user.createdAt?.toDate ? user.createdAt.toDate().toLocaleDateString() : 'N/A'}</td>
-                </tr>
-              ))}
-              {users.length === 0 && (
+              {filteredUsers.map((user) => {
+                const isMe = user.id === me.uid;
+                return (
+                  <tr key={user.id}>
+                    <td>{user.id.slice(0, 8)}</td>
+                    <td style={{ fontWeight: '600' }}>
+                      {user.name || user.displayName || 'N/A'}{isMe && ' (you)'}
+                      {user.isBlocked && <div style={{ color: '#b91c1c', fontSize: '0.75rem' }}>Blocked</div>}
+                    </td>
+                    <td>{user.email || 'N/A'}</td>
+                    <td>{user.phone || 'N/A'}</td>
+                    <td>
+                      <select
+                        aria-label={`Role of ${nameOf(user)}`}
+                        value={roleOf(user)}
+                        disabled={isMe || mutation.isPending}
+                        onChange={(e) => changeRole(user, e.target.value)}
+                        style={{ padding: '0.3rem 0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--glass-border)' }}
+                      >
+                        <option value="customer">Customer</option>
+                        <option value="staff">Staff</option>
+                        <option value="owner">Owner</option>
+                      </select>
+                    </td>
+                    <td>
+                      <span style={{ background: 'rgba(59, 130, 246, 0.15)', color: '#1d4ed8', padding: '4px 10px', borderRadius: '12px', fontWeight: 'bold', fontSize: '0.85rem' }}>
+                        {user.totalOrders} {user.totalOrders === 1 ? 'Order' : 'Orders'}
+                      </span>
+                    </td>
+                    <td>{formatDay(user.createdAt)}</td>
+                    <td>
+                      <button
+                        className="btn btn-glass"
+                        style={{ padding: '0.25rem 0.75rem', fontSize: '0.85rem', color: user.isBlocked ? '#15803d' : '#b91c1c' }}
+                        disabled={isMe || mutation.isPending}
+                        onClick={() => toggleBlocked(user)}
+                      >
+                        {user.isBlocked ? 'Unblock' : 'Block'}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+              {filteredUsers.length === 0 && (
                 <tr>
-                  <td colSpan="7" style={{ textAlign: 'center', padding: '2rem', color: 'var(--color-text-muted)' }}>
+                  <td colSpan="8" style={{ textAlign: 'center', padding: '2rem', color: 'var(--color-text-muted)' }}>
                     No users found.
                   </td>
                 </tr>

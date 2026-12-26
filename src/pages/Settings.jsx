@@ -1,7 +1,9 @@
-import { useState, useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { collection, getDocs, doc, setDoc } from 'firebase/firestore';
-import { db } from '../firebase/config';
+import { signOut } from 'firebase/auth';
+import { auth, db } from '../firebase/config';
+import { parsePrice } from '../utils/format';
 import { Save, Loader2, Plus, Trash2, LogOut } from 'lucide-react';
 
 const fetchSettings = async () => {
@@ -10,41 +12,77 @@ const fetchSettings = async () => {
   return globalSettings ? globalSettings.data() : { storeName: 'Alizay Baking', currency: 'PKR' };
 };
 
+const DEFAULT_SETTINGS = {
+  storeName: '',
+  email: '',
+  phone: '',
+  whatsapp: '',
+  instagram: '',
+  facebook: '',
+  currency: 'PKR',
+  openTime: '09:00',
+  closeTime: '21:00',
+  customPricingTiers: []
+};
+
+const getInitialSettings = (saved) => ({
+  ...DEFAULT_SETTINGS,
+  ...saved,
+  // Fallback to legacy fields if pricing tiers aren't set up yet
+  customPricingTiers: Array.isArray(saved?.customPricingTiers) ? saved.customPricingTiers : [
+    { id: 'sponge', name: 'Standard Sponge/Cream', price: Number(saved?.customSpongePrice) || 1200 },
+    { id: 'premium', name: 'Premium Flavors (Lotus, Velvet)', price: Number(saved?.customPremiumPrice) || 1500 },
+    { id: 'fondant', name: 'Fondant Art Customization', price: Number(saved?.customFondantPrice) || 2000 },
+    { id: 'sculpted', name: '3D / Sculpted Cakes', price: Number(saved?.customSculptedPrice) || 2500 }
+  ]
+});
+
+const isWebLink = (value) => {
+  try {
+    return ['http:', 'https:'].includes(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+};
+
+// Check the form and prepare the values to save
+const prepareSettings = (form) => {
+  const text = (key) => String(form[key] || '').trim();
+  if (!text('storeName')) return { problem: 'Please enter a store name.' };
+  if (text('email') && !/^\S+@\S+\.\S+$/.test(text('email'))) return { problem: 'Please enter a valid contact email.' };
+  for (const [key, label] of [['phone', 'phone'], ['whatsapp', 'WhatsApp']]) {
+    if (text(key) && !/^\+?\d{10,15}$/.test(text(key).replace(/[\s()-]/g, ''))) return { problem: `Please enter a valid ${label} number.` };
+  }
+  for (const [key, label] of [['instagram', 'Instagram'], ['facebook', 'Facebook']]) {
+    if (text(key) && !isWebLink(text(key))) return { problem: `The ${label} link must start with https://` };
+  }
+  const tiers = [];
+  for (const tier of form.customPricingTiers) {
+    const name = String(tier.name || '').trim();
+    const price = parsePrice(tier.price);
+    if (!name) return { problem: 'Every pricing option needs a name.' };
+    if (price === null) return { problem: `Please enter a price above 0 for "${name}".` };
+    tiers.push({ ...tier, name, price });
+  }
+  const cleaned = Object.fromEntries(['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook'].map(key => [key, text(key)]));
+  return { data: { ...form, ...cleaned, customPricingTiers: tiers } };
+};
+
 const Settings = () => {
-  const { data: settingsData, isLoading } = useQuery({
+  const queryClient = useQueryClient();
+  const { data: settingsData, isLoading, isError } = useQuery({
     queryKey: ['settings'],
     queryFn: fetchSettings
   });
 
-  const [settings, setSettings] = useState({
-    storeName: '',
-    email: '',
-    phone: '',
-    whatsapp: '',
-    instagram: '',
-    facebook: '',
-    currency: 'PKR',
-    openTime: '09:00',
-    closeTime: '21:00',
-    customPricingTiers: []
-  });
-  const [isSaving, setIsSaving] = useState(false);
+  // What the admin has changed; until then the saved settings are shown
+  const [edited, setEdited] = useState(null);
+  const settings = edited || getInitialSettings(settingsData);
+  const setSettings = (change) => setEdited(prev => (
+    typeof change === 'function' ? change(prev || getInitialSettings(settingsData)) : change
+  ));
 
-  useEffect(() => {
-    if (settingsData) {
-      let tiers = settingsData.customPricingTiers;
-      if (!tiers || !Array.isArray(tiers)) {
-        // Fallback to legacy fields if pricing tiers aren't set up yet
-        tiers = [
-          { id: 'sponge', name: 'Standard Sponge/Cream', price: Number(settingsData.customSpongePrice) || 1200 },
-          { id: 'premium', name: 'Premium Flavors (Lotus, Velvet)', price: Number(settingsData.customPremiumPrice) || 1500 },
-          { id: 'fondant', name: 'Fondant Art Customization', price: Number(settingsData.customFondantPrice) || 2000 },
-          { id: 'sculpted', name: '3D / Sculpted Cakes', price: Number(settingsData.customSculptedPrice) || 2500 }
-        ];
-      }
-      setSettings(prev => ({ ...prev, ...settingsData, customPricingTiers: tiers }));
-    }
-  }, [settingsData]);
+  const [isSaving, setIsSaving] = useState(false);
 
   const handleUpdateTier = (id, field, value) => {
     setSettings(prev => {
@@ -77,9 +115,17 @@ const Settings = () => {
   };
 
   const handleSave = async () => {
+    if (isSaving) return;
+    const { problem, data } = prepareSettings(settings);
+    if (problem) {
+      alert(problem);
+      return;
+    }
     setIsSaving(true);
     try {
-      await setDoc(doc(db, 'settings', 'global'), settings);
+      await setDoc(doc(db, 'settings', 'global'), data, { merge: true });
+      queryClient.setQueryData(['settings'], data);
+      setEdited(null);
       alert('Settings saved successfully!');
     } catch (err) {
       console.error(err);
@@ -100,6 +146,11 @@ const Settings = () => {
         <div style={{ display: 'flex', justifyContent: 'center', padding: '3rem' }}>
           <Loader2 className="animate-spin" size={40} color="var(--color-primary)" />
         </div>
+      ) : isError ? (
+        // no form: saving empty fields would erase the real settings
+        <div className="glass" style={{ padding: '2rem', textAlign: 'center', color: '#ef4444' }}>
+          Failed to load settings from database.
+        </div>
       ) : (
         <div className="glass" style={{ padding: '2rem', maxWidth: '800px' }}>
           <div style={{ marginBottom: '1.5rem' }}>
@@ -109,6 +160,7 @@ const Settings = () => {
                 <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>Store Name</label>
                 <input 
                   type="text" 
+                  aria-label="Store Name"
                   value={settings.storeName || ''} 
                   onChange={(e) => setSettings({...settings, storeName: e.target.value})}
                   className="glass" 
@@ -119,6 +171,7 @@ const Settings = () => {
                 <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>Contact Email</label>
                 <input 
                   type="email" 
+                  aria-label="Contact Email"
                   value={settings.email || ''} 
                   onChange={(e) => setSettings({...settings, email: e.target.value})}
                   className="glass" 
@@ -129,6 +182,7 @@ const Settings = () => {
                 <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>Phone Number</label>
                 <input 
                   type="text" 
+                  aria-label="Phone Number"
                   value={settings.phone || ''} 
                   onChange={(e) => setSettings({...settings, phone: e.target.value})}
                   className="glass" 
@@ -139,6 +193,7 @@ const Settings = () => {
                 <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>Currency</label>
                 <select 
                   className="glass" 
+                  aria-label="Currency"
                   value={settings.currency || 'PKR'}
                   onChange={(e) => setSettings({...settings, currency: e.target.value})}
                   style={{ width: '100%', padding: '0.75rem', border: '1px solid var(--glass-border)', borderRadius: '8px', outline: 'none' }}
@@ -162,6 +217,7 @@ const Settings = () => {
                 <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>WhatsApp Number</label>
                 <input 
                   type="text" 
+                  aria-label="WhatsApp Number"
                   value={settings.whatsapp || ''} 
                   onChange={(e) => setSettings({...settings, whatsapp: e.target.value})}
                   className="glass" 
@@ -173,6 +229,7 @@ const Settings = () => {
                 <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>Instagram Link</label>
                 <input 
                   type="text" 
+                  aria-label="Instagram Link"
                   value={settings.instagram || ''} 
                   onChange={(e) => setSettings({...settings, instagram: e.target.value})}
                   className="glass" 
@@ -184,6 +241,7 @@ const Settings = () => {
                 <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>Facebook Link</label>
                 <input 
                   type="text" 
+                  aria-label="Facebook Link"
                   value={settings.facebook || ''} 
                   onChange={(e) => setSettings({...settings, facebook: e.target.value})}
                   className="glass" 
@@ -200,6 +258,7 @@ const Settings = () => {
               <span style={{ width: '120px' }}>Monday - Sunday</span>
               <input 
                 type="time" 
+                aria-label="Opening time"
                 value={settings.openTime || '09:00'} 
                 onChange={(e) => setSettings({...settings, openTime: e.target.value})}
                 className="glass" 
@@ -208,6 +267,7 @@ const Settings = () => {
               <span>to</span>
               <input 
                 type="time" 
+                aria-label="Closing time"
                 value={settings.closeTime || '21:00'} 
                 onChange={(e) => setSettings({...settings, closeTime: e.target.value})}
                 className="glass" 
@@ -230,7 +290,7 @@ const Settings = () => {
             </div>
             
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              {settings.customPricingTiers && settings.customPricingTiers.map((tier, index) => (
+              {settings.customPricingTiers && settings.customPricingTiers.map((tier) => (
                 <div 
                   key={tier.id} 
                   style={{ 
@@ -248,6 +308,7 @@ const Settings = () => {
                     <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>Option Name</label>
                     <input 
                       type="text" 
+                      aria-label="Option Name"
                       value={tier.name} 
                       onChange={(e) => handleUpdateTier(tier.id, 'name', e.target.value)}
                       className="glass" 
@@ -259,8 +320,10 @@ const Settings = () => {
                     <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>Price (PKR/lb)</label>
                     <input 
                       type="number" 
+                      min="1"
+                      aria-label="Option Price"
                       value={tier.price} 
-                      onChange={(e) => handleUpdateTier(tier.id, 'price', Number(e.target.value))}
+                      onChange={(e) => handleUpdateTier(tier.id, 'price', e.target.value)}
                       className="glass" 
                       style={{ width: '100%', padding: '0.75rem', border: '1px solid var(--glass-border)', borderRadius: '8px', outline: 'none' }} 
                       placeholder="Price"
@@ -304,8 +367,6 @@ const Settings = () => {
             <button 
               onClick={async () => {
                 try {
-                  const { signOut } = await import('firebase/auth');
-                  const { auth } = await import('../firebase/config');
                   await signOut(auth);
                 } catch (err) {
                   console.error('Logout error', err);

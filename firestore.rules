@@ -1,0 +1,118 @@
+rules_version = '2';
+
+// Roles are stored in users/{uid}.role: "owner" (or the older "admin") and "staff".
+// Before deploying, make sure at least one account has role "owner"; without it
+// nobody can open the admin panel. Keep in step with src/context/access.js.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function active() { return signedIn() && profile().get('isBlocked', false) != true; }
+    function isOwner() { return active() && profile().get('role', '') in ['owner', 'admin']; }
+    function isStaff() { return active() && profile().get('role', '') in ['owner', 'admin', 'staff']; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    match /users/{uid} {
+      allow get: if isMe(uid) || isStaff();
+      allow list: if isStaff();
+      // Customers may not give themselves a role or unblock themselves
+      allow create: if isMe(uid)
+        && !('role' in request.resource.data)
+        && request.resource.data.get('isBlocked', false) == false;
+      allow update: if (isMe(uid) && !changed().hasAny(['role', 'isBlocked', 'uid'])) || isOwner();
+      allow delete: if isOwner();
+    }
+
+    // The menu: everyone can look, only the owner can change it
+    match /products/{id}      { allow read: if true; allow write: if isOwner(); }
+    match /categories/{id}    { allow read: if true; allow write: if isOwner(); }
+    match /quick_actions/{id} { allow read: if true; allow write: if isOwner(); }
+    match /homeSliders/{id}   { allow read: if true; allow write: if isOwner(); }
+    match /banners/{id}       { allow read: if true; allow write: if isOwner(); }
+    match /settings/{id}      { allow read: if true; allow write: if isOwner(); }
+    match /builderConfig/{id} { allow read: if true; allow write: if isOwner(); }
+
+    match /inventory/{id} {
+      allow read, create, update: if isStaff();
+      allow delete: if isOwner();
+    }
+
+    match /orders/{id} {
+      allow read: if isStaff() || (signedIn() && (resource == null || resource.data.userId == request.auth.uid));
+      allow create: if isStaff() || (active()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status in ['placed', 'waiting_for_approval']
+        && request.resource.data.get('advancePaid', 0) == 0
+        && request.resource.data.products.size() > 0
+        && request.resource.data.totalAmount is number
+        && request.resource.data.totalAmount >= 0
+        && !request.resource.data.keys().hasAny(['totalMismatch', 'expectedTotal', 'bakeryNotes', 'customOrderId']));
+      // Customers may only cancel, and only before the bakery has accepted the order
+      allow update: if isStaff() || (active()
+        && resource.data.userId == request.auth.uid
+        && resource.data.status in ['placed', 'pending', 'waiting_for_approval']
+        && request.resource.data.status == 'cancelled'
+        && changed().hasOnly(['status', 'updatedAt']));
+      allow delete: if isOwner();
+    }
+
+    match /customOrders/{id} {
+      allow read: if isStaff() || (signedIn() && (resource == null || resource.data.userId == request.auth.uid));
+      allow create: if active()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'pending_review'
+        && request.resource.data.get('quotePrice', 0) == 0
+        && !('convertedOrderId' in request.resource.data);
+      allow update: if isStaff();
+      allow delete: if isOwner();
+    }
+
+    match /chats/{chatId} {
+      function isMyChat() { return signedIn() && chatId == 'chat_' + request.auth.uid; }
+
+      allow read: if isStaff() || isMyChat();
+      allow create, update: if isStaff()
+        || (active() && isMyChat() && request.resource.data.get('userId', request.auth.uid) == request.auth.uid);
+      allow delete: if isOwner();
+
+      match /messages/{messageId} {
+        allow read: if isStaff() || isMyChat();
+        // The app itself adds the bakery's welcome message to a new chat
+        allow create: if isStaff() || (active() && isMyChat()
+          && (request.resource.data.senderId == request.auth.uid
+            || (request.resource.data.senderId == 'admin' && request.resource.data.text.matches('^Welcome .*'))));
+        allow update, delete: if isStaff();
+      }
+    }
+
+    match /notifications/{id} {
+      allow read: if isStaff() || (signedIn() && resource.data.userId in [request.auth.uid, 'all']);
+      // Staff may message one customer; only the owner may message everyone
+      allow create: if isOwner()
+        || (isStaff() && request.resource.data.userId != 'all')
+        || (active() && request.resource.data.userId in [request.auth.uid, 'admin']);
+      allow update: if isOwner() || (signedIn()
+        && resource.data.userId == request.auth.uid
+        && changed().hasOnly(['isRead']));
+      allow delete: if isOwner();
+    }
+
+    match /reviews/{id} {
+      allow read: if resource.data.isApproved == true || isStaff();
+      allow create: if active()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.isApproved == false;
+      allow update: if isStaff();
+      allow delete: if isOwner();
+    }
+
+    match /favorites/{id} {
+      allow read, delete: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+    }
+
+    // Everything else stays closed
+  }
+}

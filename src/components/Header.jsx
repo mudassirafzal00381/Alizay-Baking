@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Bell, Search, Menu, X } from 'lucide-react';
+import { useAccess } from '../context/access';
 import './Header.css';
 
-const Header = () => {
+const Header = ({ onMenuClick }) => {
+  const { isOwner } = useAccess();
   const [searchTerm, setSearchTerm] = useState('');
   const navigate = useNavigate();
 
@@ -16,7 +18,7 @@ const Header = () => {
   return (
     <header className="header glass">
       <div className="header-left">
-        <button className="mobile-menu-btn">
+        <button className="mobile-menu-btn" aria-label="Open menu" onClick={onMenuClick}>
           <Menu size={24} />
         </button>
         <div className="search-bar">
@@ -40,9 +42,11 @@ const Header = () => {
       </div>
       
       <div className="header-right">
-        <Link to="/notifications" className="notification-btn" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Bell size={20} />
-        </Link>
+        {isOwner && (
+          <Link to="/notifications" className="notification-btn" aria-label="Notifications" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Bell size={20} />
+          </Link>
+        )}
         <div className="date-display">
           {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
         </div>

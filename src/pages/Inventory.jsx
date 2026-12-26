@@ -1,29 +1,22 @@
+// Import React, Firebase, and icons
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
 import { db } from '../firebase/config';
+import { useSaveMutation } from '../utils/useSaveMutation';
+import { useAccess } from '../context/access';
+import { changeQuantity, checkItem, isLow } from '../utils/inventory';
 import { AlertTriangle, Loader2, Plus, Trash2, Edit, X, Search } from 'lucide-react';
 
+// Get all inventory from Firestore
 const fetchInventory = async () => {
   const querySnapshot = await getDocs(collection(db, 'inventory'));
   return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 };
 
-const getStatus = (qty, thres) => {
-  const qVal = parseFloat(qty.replace(/[^0-9.]/g, '')) || 0;
-  const tVal = parseFloat(thres.replace(/[^0-9.]/g, '')) || 0;
-  return qVal >= tVal ? 'Optimal' : 'Low Stock';
-};
-
-const changeQuantity = (qtyStr, delta) => {
-  const cleanStr = qtyStr?.toString() || '';
-  const num = parseFloat(cleanStr) || 0;
-  const unit = cleanStr.replace(/[0-9.]/g, '').trim();
-  const nextNum = Math.max(0, num + delta);
-  return unit ? `${nextNum} ${unit}` : `${nextNum}`;
-};
-
+// Main Inventory page component
 const Inventory = () => {
+  // Search input state
   const [searchTerm, setSearchTerm] = useState('');
 
   // Add Item Modal states
@@ -35,17 +28,25 @@ const Inventory = () => {
   const [editingItem, setEditingItem] = useState(null);
 
   const queryClient = useQueryClient();
+  const { isOwner } = useAccess();
+  const showError = (error) => {
+    console.error('Inventory error:', error);
+    alert(error.code ? 'Failed to save the change. Please try again.' : error.message);
+  };
 
+  // Fetch inventory items using ReactQuery
   const { data: inventory = [], isLoading, isError } = useQuery({
     queryKey: ['inventory'],
     queryFn: fetchInventory
   });
 
-  const addMutation = useMutation({
+  // Add new ingredient to Firestore
+  const addMutation = useSaveMutation({
+    onError: showError,
     mutationFn: async (itemData) => {
       const finalData = {
         ...itemData,
-        status: getStatus(itemData.quantity, itemData.threshold),
+        status: isLow(itemData) ? 'Low Stock' : 'Optimal',
         updatedAt: new Date()
       };
       const docRef = await addDoc(collection(db, 'inventory'), finalData);
@@ -58,12 +59,14 @@ const Inventory = () => {
     }
   });
 
-  const editMutation = useMutation({
+  // Update existing ingredient in Firestore
+  const editMutation = useSaveMutation({
+    onError: showError,
     mutationFn: async (itemData) => {
       const { id, ...data } = itemData;
       const finalData = {
         ...data,
-        status: getStatus(data.quantity, data.threshold),
+        status: isLow(data) ? 'Low Stock' : 'Optimal',
         updatedAt: new Date()
       };
       await updateDoc(doc(db, 'inventory', id), finalData);
@@ -76,8 +79,11 @@ const Inventory = () => {
     }
   });
 
-  const deleteMutation = useMutation({
+  // Delete ingredient from Firestore database
+  const deleteMutation = useSaveMutation({
+    onError: showError,
     mutationFn: async (id) => {
+      if (!isOwner) throw new Error('Only the owner can delete ingredients.');
       await deleteDoc(doc(db, 'inventory', id));
       return id;
     },
@@ -86,37 +92,50 @@ const Inventory = () => {
     }
   });
 
+  // Submit new ingredient form
   const handleAddSubmit = (e) => {
     e.preventDefault();
-    if (!newItem.item || !newItem.quantity || !newItem.threshold) return;
-    addMutation.mutate(newItem);
+    if (addMutation.isPending) return;
+    const { problem, data } = checkItem(newItem);
+    if (problem) {
+      alert(problem);
+      return;
+    }
+    addMutation.mutate(data);
   };
 
+  // Submit updated ingredient form
   const handleEditSubmit = (e) => {
     e.preventDefault();
-    if (!editingItem.item || !editingItem.quantity || !editingItem.threshold) return;
-    editMutation.mutate(editingItem);
+    if (editMutation.isPending) return;
+    const { problem, data } = checkItem(editingItem);
+    if (problem) {
+      alert(problem);
+      return;
+    }
+    editMutation.mutate(data);
   };
 
+  // Confirm before deleting ingredient
   const handleDelete = (item) => {
     if (window.confirm(`Are you sure you want to delete "${item.item}" from inventory?`)) {
       deleteMutation.mutate(item.id);
     }
   };
 
-  const filteredInventory = inventory.filter(item => 
-    item.item?.toLowerCase().includes(searchTerm.toLowerCase())
+  // Filter ingredients by search text
+  const filteredInventory = inventory.filter(item =>
+    String(item.item || '').toLowerCase().includes(searchTerm.trim().toLowerCase())
   );
-  
-  // check low stock count
-  const lowStockCount = inventory.filter(i => {
-    const qVal = parseFloat(i.quantity?.toString().replace(/[^0-9.]/g, '')) || 0;
-    const tVal = parseFloat(i.threshold?.toString().replace(/[^0-9.]/g, '')) || 0;
-    return qVal < tVal;
-  }).length;
 
+  // Count low stock ingredients
+  const lowStockItems = inventory.filter(isLow);
+  // UI
+  // TEXT
+  // button
   return (
     <div className="animate-fade-in">
+      {/* Page title and add button */}
       <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2rem' }}>
         <div>
           <h1 style={{ fontSize: '1.75rem' }}>Inventory Tracking</h1>
@@ -127,19 +146,19 @@ const Inventory = () => {
         </button>
       </div>
 
-      {/* Controls / Search Bar */}
+      {/* Ingredient search input bar */}
       <div className="glass-panel controls-bar" style={{ padding: '1rem', borderRadius: 'var(--radius-md)', marginBottom: '2rem', display: 'flex', gap: '1rem', background: 'rgba(255, 255, 255, 0.4)' }}>
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', background: 'white', padding: '0.5rem 1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--glass-border)' }}>
           <Search size={18} style={{ color: 'var(--color-text-muted)', marginRight: '0.5rem' }} />
-          <input 
-            type="text" 
-            placeholder="Search ingredients..." 
+          <input
+            type="text"
+            placeholder="Search ingredients..."
             style={{ border: 'none', outline: 'none', width: '100%', fontFamily: 'Outfit' }}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
           {searchTerm.length > 0 && (
-            <button 
+            <button
               onClick={() => setSearchTerm('')}
               style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '0 0 0 8px' }}
               title="Clear search"
@@ -150,6 +169,7 @@ const Inventory = () => {
         </div>
       </div>
 
+      {/* Show loading, error, or content */}
       {isLoading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '3rem' }}>
           <Loader2 className="animate-spin" size={40} color="var(--color-primary)" />
@@ -160,14 +180,10 @@ const Inventory = () => {
         </div>
       ) : (
         <>
-          {/* Low Stock Alerts */}
-          {lowStockCount > 0 && (
+          {/* Low stock warning cards */}
+          {lowStockItems.length > 0 && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
-              {inventory.filter(i => {
-                const qVal = parseFloat(i.quantity?.toString().replace(/[^0-9.]/g, '')) || 0;
-                const tVal = parseFloat(i.threshold?.toString().replace(/[^0-9.]/g, '')) || 0;
-                return qVal < tVal;
-              }).map((item, idx) => (
+              {lowStockItems.map((item, idx) => (
                 <div key={idx} className="glass" style={{ padding: '1rem', borderLeft: '4px solid #ef4444', display: 'flex', alignItems: 'center', gap: '1rem' }}>
                   <AlertTriangle color="#ef4444" size={24} />
                   <div>
@@ -179,8 +195,10 @@ const Inventory = () => {
             </div>
           )}
 
+          {/* Inventory data table */}
           <div className="glass" style={{ padding: '1rem', overflowX: 'auto' }}>
             <table className="custom-table" style={{ minWidth: '800px' }}>
+              {/* Table column headers */}
               <thead>
                 <tr>
                   <th>Ingredient</th>
@@ -190,23 +208,24 @@ const Inventory = () => {
                   <th>Actions</th>
                 </tr>
               </thead>
+              {/* Table rows for each ingredient */}
               <tbody>
                 {filteredInventory.map((inv, i) => {
-                  const qVal = parseFloat(inv.quantity?.toString().replace(/[^0-9.]/g, '')) || 0;
-                  const tVal = parseFloat(inv.threshold?.toString().replace(/[^0-9.]/g, '')) || 0;
-                  const isOptimal = qVal >= tVal;
-                  
+                  const isOptimal = !isLow(inv);
                   return (
                     <tr key={inv.id || i}>
+                      {/* Ingredient name column */}
                       <td style={{ fontWeight: '500' }}>{inv.item}</td>
+                      {/* Quantity with plus minus buttons */}
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <button 
+                          <button
                             onClick={() => {
                               const nextQty = changeQuantity(inv.quantity, -1);
                               editMutation.mutate({ ...inv, quantity: nextQty });
                             }}
                             disabled={editMutation.isPending}
+                            aria-label={`Decrease ${inv.item}`}
                             style={{
                               padding: '2px 8px',
                               borderRadius: '4px',
@@ -221,12 +240,13 @@ const Inventory = () => {
                             −
                           </button>
                           <span style={{ fontWeight: '600', minWidth: '45px', textAlign: 'center' }}>{inv.quantity}</span>
-                          <button 
+                          <button
                             onClick={() => {
                               const nextQty = changeQuantity(inv.quantity, 1);
                               editMutation.mutate({ ...inv, quantity: nextQty });
                             }}
                             disabled={editMutation.isPending}
+                            aria-label={`Increase ${inv.item}`}
                             style={{
                               padding: '2px 8px',
                               borderRadius: '4px',
@@ -242,9 +262,11 @@ const Inventory = () => {
                           </button>
                         </div>
                       </td>
+                      {/* Minimum threshold column */}
                       <td style={{ color: 'var(--color-text-muted)' }}>{inv.threshold}</td>
+                      {/* Optimal or low stock badge */}
                       <td>
-                        <span style={{ 
+                        <span style={{
                           padding: '4px 8px', borderRadius: '4px', fontSize: '0.85rem',
                           background: isOptimal ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)',
                           color: isOptimal ? '#15803d' : '#b91c1c',
@@ -253,10 +275,11 @@ const Inventory = () => {
                           {isOptimal ? 'Optimal' : 'Low Stock'}
                         </span>
                       </td>
+                      {/* Update and delete action buttons */}
                       <td>
                         <div style={{ display: 'flex', gap: '0.5rem' }}>
-                          <button 
-                            className="btn btn-glass" 
+                          <button
+                            className="btn btn-glass"
                             style={{ padding: '0.25rem 0.75rem', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '4px' }}
                             onClick={() => {
                               setEditingItem(inv);
@@ -265,18 +288,22 @@ const Inventory = () => {
                           >
                             <Edit size={14} /> Update
                           </button>
-                          <button 
-                            style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '4px' }}
-                            onClick={() => handleDelete(inv)}
-                            title="Delete Item"
-                          >
-                            <Trash2 size={16} />
-                          </button>
+                          {isOwner && (
+                            <button
+                              style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '4px' }}
+                              onClick={() => handleDelete(inv)}
+                              disabled={deleteMutation.isPending}
+                              title="Delete Item"
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
                   );
                 })}
+                {/* Show message when inventory empty */}
                 {filteredInventory.length === 0 && (
                   <tr>
                     <td colSpan="5" style={{ textAlign: 'center', padding: '2rem', color: 'var(--color-text-muted)' }}>
@@ -290,23 +317,26 @@ const Inventory = () => {
         </>
       )}
 
-      {/* Add Item Modal */}
+      {/* Add new ingredient popup modal */}
       {isAddModalOpen && (
         <div className="modal-overlay" onClick={() => setIsAddModalOpen(false)}>
           <div className="modal-content" onClick={e => e.stopPropagation()}>
+            {/* Add modal title and close */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
               <h2>Add New Ingredient</h2>
               <button style={{ background: 'none', border: 'none', cursor: 'pointer' }} onClick={() => setIsAddModalOpen(false)}>
                 <X size={20} />
               </button>
             </div>
+            {/* Add ingredient form fields */}
             <form onSubmit={handleAddSubmit}>
               <div className="form-group">
                 <label>Ingredient Name *</label>
                 <input
                   type="text"
                   required
-                  value={newItem.item}
+                  aria-label="Ingredient Name"
+                  value={newItem.item ?? ''}
                   onChange={(e) => setNewItem({ ...newItem, item: e.target.value })}
                   placeholder="e.g. Flour, Sugar"
                 />
@@ -317,7 +347,8 @@ const Inventory = () => {
                 <input
                   type="text"
                   required
-                  value={newItem.quantity}
+                  aria-label="Current Quantity"
+                  value={newItem.quantity ?? ''}
                   onChange={(e) => setNewItem({ ...newItem, quantity: e.target.value })}
                   placeholder="e.g. 10 kg, 5 liters, 20 pcs"
                 />
@@ -328,12 +359,14 @@ const Inventory = () => {
                 <input
                   type="text"
                   required
-                  value={newItem.threshold}
+                  aria-label="Low Stock Threshold"
+                  value={newItem.threshold ?? ''}
                   onChange={(e) => setNewItem({ ...newItem, threshold: e.target.value })}
                   placeholder="e.g. 2 kg, 1 liter, 5 pcs"
                 />
               </div>
 
+              {/* Cancel and add form buttons */}
               <div className="form-actions" style={{ borderTop: '1px solid #f1f5f9', paddingTop: '1rem', marginTop: '1.5rem' }}>
                 <button type="button" className="btn btn-secondary" onClick={() => setIsAddModalOpen(false)}>
                   Cancel
@@ -347,13 +380,14 @@ const Inventory = () => {
         </div>
       )}
 
-      {/* Edit Item Modal */}
+      {/* Edit existing ingredient popup modal */}
       {isEditModalOpen && editingItem && (
         <div className="modal-overlay" onClick={() => {
           setIsEditModalOpen(false);
           setEditingItem(null);
         }}>
           <div className="modal-content" onClick={e => e.stopPropagation()}>
+            {/* Edit modal title and close */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
               <h2>Update Stock / Threshold</h2>
               <button style={{ background: 'none', border: 'none', cursor: 'pointer' }} onClick={() => {
@@ -363,13 +397,15 @@ const Inventory = () => {
                 <X size={20} />
               </button>
             </div>
+            {/* Edit ingredient form fields */}
             <form onSubmit={handleEditSubmit}>
               <div className="form-group">
                 <label>Ingredient Name *</label>
                 <input
                   type="text"
                   required
-                  value={editingItem.item}
+                  aria-label="Ingredient Name"
+                  value={editingItem.item ?? ''}
                   onChange={(e) => setEditingItem({ ...editingItem, item: e.target.value })}
                   placeholder="e.g. Flour, Sugar"
                 />
@@ -380,7 +416,8 @@ const Inventory = () => {
                 <input
                   type="text"
                   required
-                  value={editingItem.quantity}
+                  aria-label="Current Quantity"
+                  value={editingItem.quantity ?? ''}
                   onChange={(e) => setEditingItem({ ...editingItem, quantity: e.target.value })}
                   placeholder="e.g. 10 kg, 5 liters"
                 />
@@ -391,12 +428,14 @@ const Inventory = () => {
                 <input
                   type="text"
                   required
-                  value={editingItem.threshold}
+                  aria-label="Low Stock Threshold"
+                  value={editingItem.threshold ?? ''}
                   onChange={(e) => setEditingItem({ ...editingItem, threshold: e.target.value })}
                   placeholder="e.g. 2 kg, 1 liter"
                 />
               </div>
 
+              {/* Cancel and save form buttons */}
               <div className="form-actions" style={{ borderTop: '1px solid #f1f5f9', paddingTop: '1rem', marginTop: '1.5rem' }}>
                 <button type="button" className="btn btn-secondary" onClick={() => {
                   setIsEditModalOpen(false);
@@ -415,5 +454,6 @@ const Inventory = () => {
     </div>
   );
 };
+
 
 export default Inventory;

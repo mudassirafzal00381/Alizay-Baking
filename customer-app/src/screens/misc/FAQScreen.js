@@ -1,4 +1,6 @@
-// src/screens/misc/FAQScreen.js
+// FAQs & Support, questions and answers , customer taps 
+
+
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, LayoutAnimation, UIManager, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,42 +10,51 @@ import { LinearGradient } from 'expo-linear-gradient';
 import COLORS from '../../constants/colors';
 import { SIZES, SHADOWS } from '../../constants/theme';
 
-// Enable LayoutAnimation for Android
+// Turn on smooth expand/collapse animation support for Android phones
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
+// List of common bakery questions, answers,
+//  and icons shown on the Help Center screen
 const FAQS = [
+  // Question 1: How to place a custom order
   {
     icon: 'color-palette-outline',
     q: 'How do I place a custom order?',
     a: 'Go to Home and click on the "Create Your Dream Order" banner under "Design Custom Cakes". You can build custom cakes, cupcakes, donuts, and more. Submit your request, and our admin will provide a custom quote!'
   },
+  // Question 2: Advance booking time
   {
     icon: 'time-outline',
     q: 'How early should I order?',
     a: 'Standard items require a few hours notice. Custom orders require at least 24-48 hours advance booking so our baker has enough time to perfect your design.'
   },
+  // Question 3: Delivery options
   {
     icon: 'bicycle-outline',
     q: 'What are the delivery options?',
     a: 'We offer standard delivery within the city. The delivery fee is calculated at checkout based on your location and order size.'
   },
+  // Question 4: Cash on Delivery payment
   {
     icon: 'card-outline',
     q: 'What payment methods do you accept?',
-    a: 'We accept Cash on Delivery as well as secure online bank transfers. Simply upload a screenshot of your payment receipt at checkout for instant processing.'
+    a: 'We accept Cash on Delivery (COD). You can pay in cash when you receive your order.'
   },
+  // Question 5: Cancelling an order
   {
     icon: 'close-circle-outline',
     q: 'Can I cancel my order?',
     a: 'Orders can only be cancelled while they are in the "Pending" status. Once our baker starts working on it and the status updates, cancellation is no longer possible.'
   },
+  // Question 6: Tracking an order
   {
     icon: 'location-outline',
     q: 'How do I track my order?',
     a: 'Go to Account → Orders. Here you can view the real-time status of your order (e.g., Pending, Confirmed, Delivered).'
   },
+  // Question 7: Reordering favorite items
   {
     icon: 'refresh-outline',
     q: 'Can I reorder something I loved?',
@@ -51,28 +62,38 @@ const FAQS = [
   }
 ];
 
+
 export default function FAQScreen() {
   const navigation = useNavigation();
   const [expandedIndex, setExpandedIndex] = useState(null);
 
+  // Smoothly open the tapped question card, or close it if already open
   const toggleExpand = (index) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setExpandedIndex(expandedIndex === index ? null : index);
   };
 
+  // UI
+  // TEXT
+  // Help Center screen layout
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      {/* Top header bar with Back button and screen title */}
       <View style={styles.header}>
+        {/* Go back to previous screen */}
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={COLORS.primaryDark} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Help Center</Text>
+        {/* Empty spacer to keep title centered */}
         <View style={{ width: 40 }} />
       </View>
 
+      {/* Scrollable Help Center page content */}
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        
-        <LinearGradient 
+
+        {/* Top welcome banner with chat icon and subtitle */}
+        <LinearGradient
           colors={['rgba(255, 107, 107, 0.1)', 'rgba(255, 107, 107, 0.0)']}
           style={styles.heroSection}
         >
@@ -83,32 +104,41 @@ export default function FAQScreen() {
           <Text style={styles.heroSubtitle}>Find answers to our most frequently asked questions below.</Text>
         </LinearGradient>
 
+        {/* display all FAQ questions in a styled list on the screen */}
         <View style={styles.faqList}>
           {FAQS.map((faq, index) => {
+
+            // Check if this question card is currently open
             const isExpanded = expandedIndex === index;
             return (
-              <View 
-                key={index} 
+              <View
+                key={index}
                 style={[styles.faqCard, isExpanded && styles.faqCardExpanded]}
               >
-                <TouchableOpacity 
-                  style={styles.questionRow} 
+                {/* user taps an FAQ question,arrow 
+                its answer opens or closes. */}
+                <TouchableOpacity
+                  style={styles.questionRow}
                   onPress={() => toggleExpand(index)}
                   activeOpacity={0.7}
                 >
+                  {/* Round icon badge for this question */}
                   <View style={[styles.iconContainer, isExpanded && { backgroundColor: COLORS.primary }]}>
-                     <Ionicons name={faq.icon} size={20} color={isExpanded ? COLORS.white : COLORS.primary} />
+                    <Ionicons name={faq.icon} size={20} color={isExpanded ? COLORS.white : COLORS.primary} />
                   </View>
                   <Text style={[styles.questionText, isExpanded && styles.questionTextExpanded]}>
                     {faq.q}
                   </Text>
-                  <Ionicons 
-                    name={isExpanded ? "chevron-up" : "chevron-down"} 
-                    size={20} 
-                    color={isExpanded ? COLORS.primary : COLORS.gray} 
+
+                  {/* Arrow icon pointing up  down  */}
+                  <Ionicons
+                    name={isExpanded ? "chevron-up" : "chevron-down"}
+                    size={20}
+                    color={isExpanded ? COLORS.primary : COLORS.gray}
                   />
                 </TouchableOpacity>
-                
+
+                {/* Answer text box shown only when this question card is open */}
                 {isExpanded && (
                   <View style={styles.answerContainer}>
                     <View style={styles.answerLine} />
@@ -125,7 +155,9 @@ export default function FAQScreen() {
   );
 }
 
+// FAQ screen styles
 const styles = StyleSheet.create({
+  // Main container and top header bar styles
   container: { flex: 1, backgroundColor: COLORS.background },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -136,9 +168,10 @@ const styles = StyleSheet.create({
   },
   backBtn: { padding: 8 },
   headerTitle: { fontSize: 20, fontWeight: '800', color: COLORS.primaryDark },
-  
+
+  // Scroll view padding and top welcome banner styles
   scrollContent: { paddingBottom: SIZES.spacingXl },
-  
+
   heroSection: {
     padding: SIZES.spacingXl,
     alignItems: 'center',
@@ -157,11 +190,12 @@ const styles = StyleSheet.create({
   heroTitle: { fontSize: 26, fontWeight: '900', color: COLORS.primaryDark, marginBottom: 8 },
   heroSubtitle: { fontSize: 15, color: COLORS.gray, textAlign: 'center', paddingHorizontal: 20, lineHeight: 22 },
 
+  // FAQ card, question row, icon badge, and answer box styles
   faqList: {
     paddingHorizontal: SIZES.spacingLg,
   },
-  faqCard: { 
-    marginBottom: SIZES.spacingMd, 
+  faqCard: {
+    marginBottom: SIZES.spacingMd,
     backgroundColor: COLORS.white,
     borderRadius: SIZES.radiusLg,
     ...SHADOWS.light,
@@ -169,15 +203,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(0,0,0,0.03)',
   },
-  faqCardExpanded: { 
+  faqCardExpanded: {
     borderColor: COLORS.primary,
     ...SHADOWS.medium,
   },
-  questionRow: { 
-    flexDirection: 'row', 
-    justifyContent: 'space-between', 
-    alignItems: 'center', 
-    padding: SIZES.spacingLg 
+  questionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: SIZES.spacingLg
   },
   iconContainer: {
     width: 36, height: 36,
@@ -188,8 +222,8 @@ const styles = StyleSheet.create({
   },
   questionText: { flex: 1, fontSize: 16, fontWeight: '700', color: COLORS.black, paddingRight: SIZES.spacingSm, lineHeight: 22 },
   questionTextExpanded: { color: COLORS.primaryDark },
-  answerContainer: { 
-    paddingHorizontal: SIZES.spacingLg, 
+  answerContainer: {
+    paddingHorizontal: SIZES.spacingLg,
     paddingBottom: SIZES.spacingLg,
     paddingTop: 0,
     flexDirection: 'row',

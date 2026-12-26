@@ -1,149 +1,139 @@
-// src/context/CartContext.js
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+// manages  shopping cart of the Alizay Baking app.
+//  allows users to add products, remove items,
+//  change quantities, customize cakes, 
+// save cart items in phone storage
+// calculate the subtotal, delivery fee , final bill
+//  shares cart information with all app screens.
+
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import Toast from 'react-native-toast-message';
+import { useAuth } from './AuthContext';
+import { isCake, getMultiplier, calculateCartTotals } from '../utils/pricing';
+import { STORAGE_KEYS, loadUserList, saveUserList } from '../utils/userStorage';
 
+// Cart context
 const CartContext = createContext();
-const CART_STORAGE_KEY = '@bakery_cart';
 
-const isCake = (category) => {
-  return (
-    category &&
-    category.toLowerCase().includes('cake') &&
-    !category.toLowerCase().includes('cupcake') &&
-    !category.toLowerCase().includes('cup')
-  );
-};
+// Two cart lines are the same only if every customer choice matches
+const sameCustomization = (a = {}, b = {}) =>
+  ['size', 'flavor', 'message', 'themeColor', 'specialInstructions', 'designImageUrl']
+    .every(key => (a[key] || '') === (b[key] || ''));
 
-const getMultiplier = (size) => {
-  if (!size) return 1;
-  const parsed = parseFloat(size);
-  return isNaN(parsed) ? 1 : parsed;
-};
-
+// Provider managing cart items, edits, and totals
 export const CartProvider = ({ children }) => {
+  // Cart items list and initial loading flag
   const [cartItems, setCartItems] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
+  // The cart belongs to the signed-in customer
+  const { currentUser } = useAuth();
+  const uid = currentUser?.uid || null;
+  const loadedFor = useRef(undefined);
+
+  // Load this customer's saved cart when the app starts or the account changes
   useEffect(() => {
-    const loadCart = async () => {
-      try {
-        const stored = await AsyncStorage.getItem(CART_STORAGE_KEY);
-        if (stored) {
-          setCartItems(JSON.parse(stored));
-        }
-      } catch (error) {
-        console.error('Error loading cart:', error);
-      } finally {
+    let active = true;
+    loadedFor.current = undefined;
+    setIsLoading(true);
+    setCartItems([]);
+    loadUserList(STORAGE_KEYS.cart, uid)
+      .then(stored => {
+        // Keep anything added while the saved cart was still loading
+        if (active) setCartItems(prev => [...stored, ...prev]);
+      })
+      .catch(error => console.error('Error loading cart:', error))
+      .finally(() => {
+        if (!active) return;
+        loadedFor.current = uid;
         setIsLoading(false);
-      }
-    };
-    loadCart();
-  }, []);
-
-  const saveCart = async (items) => {
-    try {
-      await AsyncStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
-    } catch (error) {
-      console.error('Error saving cart:', error);
-    }
-  };
-
-  const addToCart = (product, customization = {}, quantity = 1) => {
-    setCartItems(prev => {
-      const isItemCake = isCake(product.category);
-      const selectedSize = isItemCake ? (customization.size || '1lb') : '1pc';
-      const sizeMultiplier = isItemCake ? getMultiplier(selectedSize) : 1;
-
-      // Ensure customization object matches expected structure
-      const fullCustomization = {
-        size: selectedSize,
-        flavor: customization.flavor || 'Standard',
-        message: isItemCake ? (customization.message || '') : '',
-        themeColor: customization.themeColor || '',
-        specialInstructions: isItemCake ? (customization.specialInstructions || '') : '',
-        designImageUrl: isItemCake ? (customization.designImageUrl || customization.designImage || null) : null
-      };
-
-      // Check if exact same product + configuration exists
-      const existingIndex = prev.findIndex(
-        item => item.productId === product.id && 
-                item.customization.size === fullCustomization.size
-      );
-
-      let updated;
-      if (existingIndex >= 0) {
-        updated = [...prev];
-        updated[existingIndex].quantity += quantity;
-        updated[existingIndex].customization = fullCustomization;
-        updated[existingIndex].weight = selectedSize;
-        updated[existingIndex].sizeMultiplier = sizeMultiplier;
-        Toast.show({ type: 'success', text1: 'Cart Updated', text2: isItemCake ? 'Cake added! Qty increased 🎂' : 'Quantity increased 🛒' });
-      } else {
-        const newItem = {
-          cartItemId: `cart_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-          productId: product.id,
-          productName: product.name || product.productName,
-          productPrice: product.price,
-          originalPrice: product.originalPrice || product.price,
-          discount: product.discount || 0,
-          image: product.image || (product.images ? product.images[0] : null),
-          quantity: quantity,
-          customization: fullCustomization,
-          isCake: isItemCake,
-          weight: isItemCake ? selectedSize : null,
-          sizeMultiplier: sizeMultiplier,
-          unitPrice: product.price
-        };
-        updated = [...prev, newItem];
-        Toast.show({ type: 'success', text1: 'Added to Cart', text2: 'Added to cart! 🛒' });
-      }
-      
-      saveCart(updated);
-      return updated;
-    });
-  };
-
-  const removeFromCart = (cartItemId) => {
-    setCartItems(prev => {
-      const updated = prev.filter(item => item.cartItemId !== cartItemId);
-      saveCart(updated);
-      Toast.show({ 
-        type: 'error', 
-        text1: 'Removed from Cart', 
-        text2: 'The item has been cleared from your cart.',
-        position: 'top',
-        topOffset: 60
       });
-      return updated;
+    return () => { active = false; };
+  }, [uid]);
+
+  // Save every cart change to phone storage
+  useEffect(() => {
+    if (isLoading || loadedFor.current !== uid) return;
+    saveUserList(STORAGE_KEYS.cart, uid, cartItems)
+      .catch(error => console.error('Error saving cart:', error));
+  }, [cartItems, isLoading, uid]);
+
+  // Add product to cart, or increase the quantity of an identical item
+  const addToCart = (product, customization = {}, quantity = 1) => {
+    const isItemCake = isCake(product.category);
+    const selectedSize = isItemCake ? (customization.size || '1lb') : '1pc';
+    const sizeMultiplier = isItemCake ? getMultiplier(selectedSize) : 1;
+
+    // Build complete customization fields
+    const fullCustomization = {
+      size: selectedSize,
+      flavor: customization.flavor || 'Standard',
+      message: isItemCake ? (customization.message || '') : '',
+      themeColor: customization.themeColor || '',
+      specialInstructions: isItemCake ? (customization.specialInstructions || '') : '',
+      designImageUrl: isItemCake ? (customization.designImageUrl || customization.designImage || null) : null
+    };
+
+    setCartItems(prev => {
+      const isSame = item => item.productId === product.id &&
+        sameCustomization(item.customization, fullCustomization);
+
+      if (prev.some(isSame)) {
+        return prev.map(item => (isSame(item) ? { ...item, quantity: item.quantity + quantity } : item));
+      }
+
+      return [...prev, {
+        cartItemId: `cart_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`,
+        productId: product.id,
+        productName: product.name || product.productName || 'Item',
+        productPrice: product.price || 0,
+        originalPrice: product.originalPrice || product.price || 0,
+        discount: product.discount || 0,
+        image: product.image || product.images?.[0] || null,
+        quantity,
+        customization: fullCustomization,
+        isCake: isItemCake,
+        weight: isItemCake ? selectedSize : null,
+        sizeMultiplier,
+        unitPrice: product.price || 0
+      }];
+    });
+    Toast.show({ type: 'success', text1: 'Added to Cart', text2: `${product.name || 'Item'} is in your cart 🛒` });
+  };
+
+  // Remove one item from cart and show notice
+  const removeFromCart = (cartItemId) => {
+    setCartItems(prev => prev.filter(item => item.cartItemId !== cartItemId));
+    Toast.show({
+      type: 'info',
+      text1: 'Removed from Cart',
+      text2: 'The item has been cleared from your cart.',
+      position: 'top',
+      topOffset: 60
     });
   };
 
+  // Change item quantity (removes item if 0 or less)
   const updateQuantity = (cartItemId, newQuantity) => {
     if (newQuantity <= 0) {
       removeFromCart(cartItemId);
       return;
     }
-    setCartItems(prev => {
-      const updated = prev.map(item =>
-        item.cartItemId === cartItemId ? { ...item, quantity: newQuantity } : item
-      );
-      saveCart(updated);
-      return updated;
-    });
+    setCartItems(prev => prev.map(item =>
+      item.cartItemId === cartItemId ? { ...item, quantity: newQuantity } : item
+    ));
   };
 
+  // Update saved cake options or quantity for a cart item
   const updateCartItem = (cartItemId, customization, quantity) => {
-    setCartItems(prev => {
-      const updated = prev.map(item => {
+    setCartItems(prev => prev.map(item => {
         if (item.cartItemId === cartItemId) {
           const isItemCake = item.isCake;
           const selectedSize = isItemCake ? (customization.size || '1lb') : '1pc';
           const sizeMultiplier = isItemCake ? getMultiplier(selectedSize) : 1;
-          
+
           return {
             ...item,
-            quantity: isItemCake ? 1 : quantity,
+            quantity: isItemCake ? item.quantity : quantity,
             customization: {
               ...item.customization,
               size: selectedSize,
@@ -156,41 +146,27 @@ export const CartProvider = ({ children }) => {
           };
         }
         return item;
-      });
-      saveCart(updated);
-      Toast.show({ type: 'success', text1: 'Cart Updated', text2: 'Cart item details updated! 🛒' });
-      return updated;
-    });
+      }));
+    Toast.show({ type: 'success', text1: 'Cart Updated', text2: 'Cart item details updated! 🛒' });
   };
 
-  const clearCart = () => {
-    setCartItems([]);
-    AsyncStorage.removeItem(CART_STORAGE_KEY);
+  // Replace saved prices with the current menu prices (used at checkout)
+  const updatePrices = (priceByProductId) => {
+    setCartItems(prev => prev.map(item => {
+      const current = priceByProductId[item.productId];
+      return current
+        ? { ...item, productPrice: current.price, unitPrice: current.price, originalPrice: current.price, discount: current.discount }
+        : item;
+    }));
   };
 
-  const getCartTotal = () => {
-    const subtotal = cartItems.reduce((total, item) => {
-      const multiplier = item.sizeMultiplier !== undefined ? item.sizeMultiplier : 1;
-      const upcharge = item.sizeMultiplier !== undefined ? 0 : (item.customization.sizeUpcharge || 0);
-      const basePrice = (item.productPrice * multiplier) + upcharge;
-      const discountAmount = item.discount > 0 ? (basePrice * item.discount / 100) : 0;
-      const finalPrice = basePrice - discountAmount;
-      return total + (finalPrice * item.quantity);
-    }, 0);
+  // Empty the cart
+  const clearCart = () => setCartItems([]);
 
-    const itemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
-    const deliveryFee = (subtotal >= 3000 || itemCount === 0) ? 0 : 150;
-    const total = subtotal + deliveryFee;
+  // Calculate subtotal, delivery fee (free over PKR 3,000), and final total
+  const getCartTotal = () => calculateCartTotals(cartItems);
 
-    return {
-      subtotal,
-      deliveryFee,
-      discount: 0,
-      total,
-      itemCount
-    };
-  };
-
+  // Shared cart data, functions, and total item count
   const value = {
     cartItems,
     isLoading,
@@ -198,11 +174,13 @@ export const CartProvider = ({ children }) => {
     removeFromCart,
     updateQuantity,
     updateCartItem,
+    updatePrices,
     clearCart,
     getCartTotal,
     cartCount: cartItems.reduce((sum, item) => sum + item.quantity, 0)
   };
 
+  // Provide cart state to all screens
   return (
     <CartContext.Provider value={value}>
       {children}
@@ -210,6 +188,7 @@ export const CartProvider = ({ children }) => {
   );
 };
 
+// Hook to use cart data and actions in any screen
 export const useCart = () => {
   const context = useContext(CartContext);
   if (!context) {
@@ -218,4 +197,5 @@ export const useCart = () => {
   return context;
 };
 
+// Export cart context
 export default CartContext;

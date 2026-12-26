@@ -1,5 +1,10 @@
-// src/screens/cart/CartScreen.js
-import React, { useState } from 'react';
+//  Bottom Bar Cart
+// Shows items added to cart, 
+// plus/minus quantity buttons, 
+// total price, and Checkout button
+
+
+import React from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, Image } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,19 +13,29 @@ import { useCart } from '../../context/CartContext';
 import COLORS from '../../constants/colors';
 import { SIZES, SHADOWS } from '../../constants/theme';
 import GlassCard from '../../components/GlassCard';
+import { getItemTotal, isCake } from '../../utils/pricing';
 
+// Main CartScreen component
 export default function CartScreen() {
+  // Navigation and cart actions
   const navigation = useNavigation();
-  const { 
-    cartItems, 
-    updateQuantity, 
-    removeFromCart, 
-    getCartTotal 
+  const {
+    cartItems,
+    updateQuantity,
+    removeFromCart,
+    getCartTotal
   } = useCart();
 
+  // Calculate cart totals and counts
   const { subtotal, deliveryFee, total, itemCount } = getCartTotal();
 
+  // Format currency amount in PKR
+  // .toLocaleString() = Adds commas to the number.PKR 5,000.
   const formatPrice = (price) => `PKR ${Math.round(price).toLocaleString()}`;
+
+  // UI
+  // TEXT
+  // Show empty cart state screen
 
   if (cartItems.length === 0) {
     return (
@@ -28,7 +43,7 @@ export default function CartScreen() {
         <Text style={styles.emptyEmoji}>🛒</Text>
         <Text style={styles.emptyTitle}>Your cart is empty</Text>
         <Text style={styles.emptySubtext}>Add some delicious cakes!</Text>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.browseButton}
           onPress={() => navigation.navigate('ProductList', { category: null, title: 'All Products' })}
         >
@@ -38,31 +53,30 @@ export default function CartScreen() {
     );
   }
 
+  // Render individual cart item card
   const renderItem = ({ item }) => {
-    const multiplier = item.sizeMultiplier !== undefined ? item.sizeMultiplier : 1;
-    const upcharge = item.sizeMultiplier !== undefined ? 0 : (item.customization?.sizeUpcharge || 0);
-    const basePrice = (item.productPrice * multiplier) + upcharge;
-    const itemFinalPrice = basePrice * (1 - (item.discount || 0)/100);
-    const isCakeItem = item.isCake !== undefined 
-      ? item.isCake 
-      : (item.productName || '').toLowerCase().includes('cake') && !(item.productName || '').toLowerCase().includes('cupcake');
-    
+
+    const isCakeItem = item.isCake !== undefined ? item.isCake : isCake(item.productName);
+
     return (
       <GlassCard style={styles.cartItemCard}>
+        {/* Remove item from cart button */}
         <TouchableOpacity style={styles.deleteButtonAbsolute} onPress={() => removeFromCart(item.cartItemId)}>
           <Ionicons name="close-circle" size={22} color={COLORS.gray} />
         </TouchableOpacity>
 
+        {/* Product image and customization info */}
         <View style={styles.cardTopRow}>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.itemLeft}
             onPress={() => navigation.navigate('ProductDetail', { editCartItem: item })}
           >
+            {/*  Displays the correct product image. */}
             {item.image ? (
-              <Image 
+              <Image
                 source={
-                  item.image.startsWith('http') 
-                    ? { uri: item.image } 
+                  item.image.startsWith('http')
+                    ? { uri: item.image }
                     : item.image.includes('chocolate_truffle')
                       ? require('../../../assets/products/chocolate_truffle.png')
                       : item.image.includes('rose_velvet_cupcake')
@@ -72,8 +86,8 @@ export default function CartScreen() {
                           : item.image.includes('royal_wedding_cake')
                             ? require('../../../assets/products/royal_wedding_cake.png')
                             : { uri: item.image }
-                } 
-                style={styles.itemImage} 
+                }
+                style={styles.itemImage}
               />
             ) : (
               <View style={styles.itemImagePlaceholder}>
@@ -81,13 +95,15 @@ export default function CartScreen() {
               </View>
             )}
           </TouchableOpacity>
-          
+
+          {/* Displays the cart item's name, 
+        weight or price, customer message, and Edit button. */}
           <View style={styles.itemCenter}>
             <TouchableOpacity onPress={() => navigation.navigate('ProductDetail', { editCartItem: item })}>
               <Text style={styles.itemName} numberOfLines={2}>{item.productName}</Text>
             </TouchableOpacity>
             <Text style={styles.itemCustomization}>
-              {isCakeItem 
+              {isCakeItem
                 ? `Weight: ${item.customization?.size || '1lb'}`
                 : `Unit Price: Rs. ${item.productPrice?.toLocaleString()}`
               }
@@ -101,17 +117,18 @@ export default function CartScreen() {
           </View>
         </View>
 
+        {/* Item price and quantity buttons */}
         <View style={styles.cardBottomRow}>
-          <Text style={styles.itemPrice}>{formatPrice(itemFinalPrice * item.quantity)}</Text>
+          <Text style={styles.itemPrice}>{formatPrice(getItemTotal(item))}</Text>
           <View style={styles.quantityRow}>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.qtyBtnMinus}
               onPress={() => updateQuantity(item.cartItemId, item.quantity - 1)}
             >
               <Ionicons name="remove" size={16} color={COLORS.primary} />
             </TouchableOpacity>
             <Text style={styles.qtyNumber}>{item.quantity}</Text>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.qtyBtnPlus}
               onPress={() => updateQuantity(item.cartItemId, item.quantity + 1)}
             >
@@ -123,6 +140,10 @@ export default function CartScreen() {
     );
   };
 
+  // UI
+  // TEXT
+
+  // cart total ,SECOND CART
   const renderFooter = () => (
     <View style={styles.footerContainer}>
       <GlassCard style={styles.priceCard}>
@@ -130,25 +151,23 @@ export default function CartScreen() {
           <Ionicons name="receipt-outline" size={20} color={COLORS.primary} style={{ marginRight: 8 }} />
           <Text style={styles.priceTitle}>Order Price</Text>
         </View>
-        
+
         <View style={styles.summaryRow}>
           <Text style={styles.summaryLabel}>Total Items</Text>
           <Text style={styles.summaryValue}>{itemCount}</Text>
         </View>
-
         <View style={styles.summaryDivider} />
-        
         <View style={styles.summaryRow}>
           <Text style={styles.summaryTotalLabel}>Cart Total</Text>
           <Text style={styles.summaryTotalValue}>{formatPrice(subtotal)}</Text>
         </View>
-
         <View style={styles.infoBadge}>
           <Ionicons name="information-circle" size={16} color={COLORS.primary} style={{ marginRight: 6 }} />
           <Text style={styles.infoBadgeText}>Delivery fee calculated after checkout</Text>
         </View>
       </GlassCard>
 
+      {/* red message */}
       <View style={styles.policyCard}>
         <Text style={styles.policyText}>
           ⚠️ No Return Policy — All orders are final after confirmation. Please review before placing.
@@ -156,9 +175,10 @@ export default function CartScreen() {
       </View>
     </View>
   );
-
+  // top bar 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      {/* Top cart title and item badge */}
       <View style={styles.header}>
         <View style={styles.headerTitleRow}>
           <Text style={styles.headerTitle}>My Cart</Text>
@@ -169,6 +189,8 @@ export default function CartScreen() {
         <Text style={styles.headerSubtitle}>Review your selected treats before checkout</Text>
       </View>
 
+      {/* Displays all cart products in a scrollable list 
+      with product details, proper spacing, and a footer. */}
       <FlatList
         data={cartItems}
         keyExtractor={(item) => item.cartItemId}
@@ -179,8 +201,9 @@ export default function CartScreen() {
         ItemSeparatorComponent={() => <View style={{ height: SIZES.spacingSm }} />}
       />
 
+      {/*  checkout button */}
       <View style={styles.bottomBar}>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.checkoutButton}
           onPress={() => navigation.navigate('CheckoutScreen')}
         >
@@ -193,6 +216,7 @@ export default function CartScreen() {
   );
 }
 
+// Cart screen UI styles
 const styles = StyleSheet.create({
   container: {
     flex: 1,

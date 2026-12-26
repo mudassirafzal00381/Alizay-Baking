@@ -1,0 +1,228 @@
+import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import CheckoutScreen from '../../customer-app/src/screens/cart/CheckoutScreen';
+import CartScreen from '../../customer-app/src/screens/cart/CartScreen';
+import OrderConfirmationScreen from '../../customer-app/src/screens/orders/OrderConfirmationScreen';
+import { useCart } from '../../customer-app/src/context/CartContext';
+import { placeOrder } from '../../customer-app/src/firebase/orderService';
+import { toLocalDateString } from '../../customer-app/src/utils/date';
+import { failNext, getData, listData, seed, state } from '../fakes/store.js';
+import { toasts } from '../stubs/toast.js';
+import { storage } from '../stubs/async-storage.js';
+import { navigation, route } from '../stubs/navigation.js';
+import { CAKE, COOKIE, cartItem, renderApp, saveCart, signedIn } from './helpers';
+
+const CartProbe = ({ run }) => { run(useCart()); return null; };
+const lastToast = () => toasts.at(-1);
+const fill = (placeholder, value) => fireEvent.change(screen.getByPlaceholderText(placeholder), { target: { value } });
+const press = async (text) => { await act(async () => { fireEvent.click(screen.getByText(text)); }); };
+
+const openCheckout = async (items = [cartItem('p1', COOKIE, { quantity: 2 })]) => {
+  signedIn();
+  seed({ 'products/p1': COOKIE, 'products/p2': CAKE });
+  saveCart(items);
+  renderApp(<CheckoutScreen />);
+  await screen.findByText('Continue');
+};
+
+const fillAddress = (phone = '0300-1234567') => {
+  const inputs = [...document.querySelectorAll('input, textarea')];
+  const byPlaceholder = (re) => inputs.find((i) => re.test(i.placeholder));
+  fireEvent.change(byPlaceholder(/name|doe/i), { target: { value: 'Test Customer' } });
+  fireEvent.change(byPlaceholder(/03/), { target: { value: phone } });
+  fireEvent.change(byPlaceholder(/street|house|address/i), { target: { value: 'House 1, Street 2' } });
+  fireEvent.change(byPlaceholder(/city|lahore|karachi/i) || inputs.at(-1), { target: { value: 'Lahore' } });
+};
+
+const goToPayment = async (day = /Tomorrow/) => {
+  fillAddress();
+  await press('Continue');
+  await press(day);
+  fill('e.g. 05:30 PM', '05:30 PM');
+  await press('Continue');
+  await press('Cash on Delivery');
+};
+
+describe('checkout', () => {
+  it('sends an empty cart back instead of showing the form', async () => {
+    signedIn();
+    renderApp(<CheckoutScreen />);
+    await waitFor(() => expect(navigation.goBack).toHaveBeenCalled());
+    expect(lastToast().text1).toBe('Your cart is empty');
+  });
+
+  it.each(['abcdefghijk', '12345', '04212345678'])('refuses the phone number %s and marks the field', async (phone) => {
+    await openCheckout();
+    fillAddress(phone);
+    await press('Continue');
+    expect(lastToast().text1).toBe('Invalid Phone Number');
+    expect(screen.queryByText('When should we deliver?')).toBeNull();
+  });
+
+  it('asks for a time', async () => {
+    await openCheckout();
+    fillAddress();
+    await press('Continue');
+    await press(/Tomorrow/);
+    await press('Continue');
+    expect(lastToast().text1).toBe('Time Required');
+  });
+
+  it('places one order with a clean phone number and the right total', async () => {
+    await openCheckout();
+    await goToPayment();
+    await press(/Place Order/);
+    await waitFor(() => expect(listData('orders')).toHaveLength(1));
+    expect(listData('orders')[0]).toMatchObject({ userPhone: '03001234567', totalAmount: 550, deliveryFee: 150, status: 'placed' });
+    expect(getData('users/u1').orderCount).toBe(1);
+  });
+
+  it('creates a single order when Place Order is tapped twice quickly', async () => {
+    await openCheckout();
+    await goToPayment();
+    const button = screen.getByText(/Place Order/);
+    await act(async () => { fireEvent.click(button); fireEvent.click(button); fireEvent.click(button); });
+    await waitFor(() => expect(listData('orders').length).toBeGreaterThan(0));
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(listData('orders')).toHaveLength(1);
+  });
+
+  it('stops when a product sold out during checkout', async () => {
+    await openCheckout();
+    await goToPayment();
+    seed({ 'products/p1': { ...COOKIE, stock: 0 } });
+    await press(/Place Order/);
+    await waitFor(() => expect(lastToast().text2).toMatch(/Out of stock: Choco Cookie/));
+    expect(listData('orders')).toHaveLength(0);
+  });
+
+  it('stops when a product was deleted during checkout', async () => {
+    await openCheckout();
+    await goToPayment();
+    state().docs.delete('products/p1');
+    await press(/Place Order/);
+    await waitFor(() => expect(lastToast().text2).toMatch(/Out of stock/));
+    expect(listData('orders')).toHaveLength(0);
+  });
+
+  it('shows the new total when a price changed, then accepts the order', async () => {
+    await openCheckout();
+    await goToPayment();
+    seed({ 'products/p1': { ...COOKIE, price: 300 } });
+    await press(/Place Order/);
+    await waitFor(() => expect(lastToast().text2).toMatch(/prices have changed/));
+    expect(listData('orders')).toHaveLength(0);
+    await press(/Place Order/);
+    await waitFor(() => expect(listData('orders')).toHaveLength(1));
+    expect(listData('orders')[0].totalAmount).toBe(750);
+  });
+
+  it('lets the customer try again after a failed order', async () => {
+    await openCheckout();
+    await goToPayment();
+    failNext('add', 'orders');
+    await press(/Place Order/);
+    await waitFor(() => expect(lastToast().text2).toMatch(/Failed to place order/));
+    await press(/Place Order/);
+    await waitFor(() => expect(listData('orders')).toHaveLength(1));
+  });
+
+  it('sends same-day orders for approval, using the local day', async () => {
+    await openCheckout();
+    await goToPayment(/Today/);
+    await press(/Place Order/);
+    await waitFor(() => expect(listData('orders')).toHaveLength(1));
+    expect(listData('orders')[0]).toMatchObject({ status: 'waiting_for_approval', deliveryDate: toLocalDateString(new Date()) });
+  });
+});
+
+describe('placeOrder', () => {
+  it('does not report failure when only the order counter failed', async () => {
+    seed({ 'users/u1': {} });
+    failNext('update', 'users/u1');
+    await expect(placeOrder({ userId: 'u1', products: [] })).resolves.toBeTruthy();
+    expect(listData('orders')).toHaveLength(1);
+  });
+  it('drops large menu photos so that the order fits, but never the design photo', async () => {
+    const photo = `data:image/jpeg;base64,${'A'.repeat(500000)}`;
+    await placeOrder({ products: [{ image: photo }, { image: photo, customization: { designImageUrl: 'data:mine' } }] });
+    const [order] = listData('orders');
+    expect(order.products[0].image).toBeNull();
+    expect(order.products[1].customization.designImageUrl).toBe('data:mine');
+  });
+  it('explains when design photos are too large', async () => {
+    const products = [{ customization: { designImageUrl: 'A'.repeat(950000) } }];
+    await expect(placeOrder({ products })).rejects.toThrow('design photos');
+  });
+});
+
+describe('cart', () => {
+
+  it('shows the price of a discounted cake by weight', async () => {
+    signedIn();
+    saveCart([cartItem('p2', CAKE, { sizeMultiplier: 2, discount: 10, customization: { size: '2lb' } })]);
+    renderApp(<CartScreen />);
+    expect((await screen.findAllByText('PKR 1,800')).length).toBeGreaterThan(0);
+  });
+  it('keeps items apart when the customer choices differ and adds up identical ones', async () => {
+    signedIn();
+    let cart;
+    renderApp(<CartProbe run={(c) => { cart = c; }} />);
+    await waitFor(() => expect(cart.isLoading).toBe(false));
+    const add = (custom) => act(async () => cart.addToCart({ id: 'p2', ...CAKE }, custom, 1));
+    await add({ size: '1lb', specialInstructions: 'No nuts' });
+    await add({ size: '1lb', specialInstructions: 'Extra nuts' });
+    await add({ size: '1lb', specialInstructions: 'No nuts' });
+    expect(cart.cartItems.map((i) => [i.customization.specialInstructions, i.quantity])).toEqual([['No nuts', 2], ['Extra nuts', 1]]);
+  });
+  it('does not show one customer the cart of another', async () => {
+    signedIn('u1');
+    saveCart([cartItem('p1', COOKIE)], 'u1');
+    let cart;
+    renderApp(<CartProbe run={(c) => { cart = c; }} />);
+    await waitFor(() => expect(cart.cartItems).toHaveLength(1));
+    await act(async () => signedIn('u2'));
+    await waitFor(() => expect(cart.isLoading).toBe(false));
+    expect(cart.cartItems).toHaveLength(0);
+    expect(JSON.parse(storage.get('@bakery_cart:u1'))).toHaveLength(1);
+  });
+  it('keeps the cart saved by the previous app version', async () => {
+    signedIn();
+    storage.set('@bakery_cart', JSON.stringify([cartItem('p1', COOKIE)]));
+    let cart;
+    renderApp(<CartProbe run={(c) => { cart = c; }} />);
+    await waitFor(() => expect(cart.cartItems).toHaveLength(1));
+  });
+  it('opens with an empty cart when the saved cart is damaged', async () => {
+    signedIn();
+    storage.set('@bakery_cart:u1', '{broken');
+    let cart;
+    renderApp(<CartProbe run={(c) => { cart = c; }} />);
+    await waitFor(() => expect(cart.isLoading).toBe(false));
+    expect(cart.cartItems).toEqual([]);
+  });
+});
+
+describe('order confirmation', () => {
+  const show = async (status) => {
+    signedIn();
+    route.params = { orderId: 'order123456', orderData: { status, products: [], totalAmount: 100 } };
+    renderApp(<OrderConfirmationScreen />);
+    await act(async () => {});
+  };
+  it('does not call an order confirmed while it waits for approval', async () => {
+    await show('waiting_for_approval');
+    expect(screen.queryByText(/Order Confirmed/)).toBeNull();
+    expect(screen.getByText(/need our approval/)).toBeInTheDocument();
+  });
+  it('sends Back to Home, and lets other actions through', async () => {
+    await show('placed');
+    const back = { data: { action: { type: 'GO_BACK' } }, preventDefault: vi.fn() };
+    navigation.listeners.beforeRemove(back);
+    expect(back.preventDefault).toHaveBeenCalled();
+    expect(navigation.reset).toHaveBeenCalled();
+    const reset = { data: { action: { type: 'RESET' } }, preventDefault: vi.fn() };
+    navigation.listeners.beforeRemove(reset);
+    expect(reset.preventDefault).not.toHaveBeenCalled();
+  });
+});

@@ -1,14 +1,11 @@
-// src/firebase/productService.js
-// Service for fetching products, banners, and reviews from Firestore
-// Falls back to dummy data when Firebase collections are empty
-
+// gets products, categories, featured products, banners,
+//  customer reviews, quick actions, and home sliders from Firebase. 
+// saves new customer reviews for admin approval.
+// only w 
 import { collection, getDocs, query, where, doc, getDoc, limit as fbLimit, orderBy, addDoc } from 'firebase/firestore';
 import { db } from './config';
 
-/**
- * Fetch all products from Firestore
- * Falls back to dummy data if collection is empty
- */
+// Load all bakery products
 export const getAllProducts = async () => {
   try {
     const querySnapshot = await getDocs(collection(db, 'products'));
@@ -22,9 +19,7 @@ export const getAllProducts = async () => {
   }
 };
 
-/**
- * Fetch products filtered by category
- */
+// Load products in one category
 export const getProductsByCategory = async (category) => {
   try {
     const q = query(collection(db, 'products'), where('category', '==', category));
@@ -39,9 +34,7 @@ export const getProductsByCategory = async (category) => {
   }
 };
 
-/**
- * Fetch only featured products
- */
+// Load only featured products
 export const getFeaturedProducts = async () => {
   try {
     const q = query(collection(db, 'products'), where('featured', '==', true));
@@ -56,9 +49,7 @@ export const getFeaturedProducts = async () => {
   }
 };
 
-/**
- * Fetch a single product by its ID
- */
+// Load one product by ID
 export const getProductById = async (productId) => {
   try {
     const docRef = doc(db, 'products', productId);
@@ -73,9 +64,7 @@ export const getProductById = async (productId) => {
   }
 };
 
-/**
- * Fetch active banners for the homepage slider
- */
+// Load active home promo banners
 export const getBanners = async () => {
   try {
     const q = query(collection(db, 'banners'), where('isActive', '==', true));
@@ -90,9 +79,7 @@ export const getBanners = async () => {
   }
 };
 
-/**
- * Fetch approved reviews with optional limit
- */
+// Load approved customer reviews (default max 5)
 export const getReviews = async (limitCount = 5) => {
   try {
     const q = query(
@@ -111,9 +98,7 @@ export const getReviews = async (limitCount = 5) => {
   }
 };
 
-/**
- * Add a new customer review (Pending Approval)
- */
+// Save a new customer review (waits for admin approval)
 export const addReview = async (reviewData) => {
   try {
     const newReview = {
@@ -121,8 +106,7 @@ export const addReview = async (reviewData) => {
       isApproved: false,
       status: 'Pending',
       createdAt: new Date(),
-      date: 'Just now',
-      userInitials: reviewData.userName ? reviewData.userName.substring(0, 2).toUpperCase() : 'U',
+      userInitials: reviewData.userName?.trim() ? reviewData.userName.trim().substring(0, 2).toUpperCase() : 'U',
     };
     const docRef = await addDoc(collection(db, 'reviews'), newReview);
     return { success: true, id: docRef.id };
@@ -132,9 +116,7 @@ export const addReview = async (reviewData) => {
   }
 };
 
-/**
- * Fetch all categories from Firestore
- */
+// Load all product categories
 export const getAllCategories = async () => {
   try {
     const querySnapshot = await getDocs(collection(db, 'categories'));
@@ -148,9 +130,7 @@ export const getAllCategories = async () => {
   }
 };
 
-/**
- * Fetch all quick actions from Firestore
- */
+// Load all occasion quick actions
 export const getAllQuickActions = async () => {
   try {
     const querySnapshot = await getDocs(collection(db, 'quick_actions'));
@@ -164,19 +144,17 @@ export const getAllQuickActions = async () => {
   }
 };
 
-/**
- * Fetch active image sliders for the home screen gallery
- */
+// Load home gallery sliders sorted newest first
 export const getHomeSliders = async () => {
   try {
-    // Fetch without orderBy to avoid Firebase Index errors, sort locally
+    // Fetch all sliders
     const querySnapshot = await getDocs(collection(db, 'homeSliders'));
     if (querySnapshot.empty) {
       return [];
     }
     const sliders = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-    
-    // Sort locally by createdAt descending
+
+    // Sort newest first locally
     return sliders.sort((a, b) => {
       const timeA = a.createdAt?.seconds || 0;
       const timeB = b.createdAt?.seconds || 0;

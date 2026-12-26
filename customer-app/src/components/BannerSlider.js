@@ -1,19 +1,27 @@
-// src/components/BannerSlider.js
-// Auto-scrolling horizontal banner carousel with dot indicators
+// creates automatic promotional banner slider in the Alizay Baking app.
+//  displays different promotional banners horizontally, automatically 
+// moves to the next banner every 3 seconds
+//  allows users to swipe banners manually. 
+// Each banner displays an offer title or subtitle with gradient background.
+//  Small dots below the banners show which banner is currently active.
 
+// Imports
 import React, { useRef, useState, useEffect } from 'react';
 import { StyleSheet, View, Text, FlatList, Dimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS } from '../constants/colors';
 
+// Screen and banner card width
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const BANNER_WIDTH = SCREEN_WIDTH - 32;
 
+// Banner slider component
 const BannerSlider = ({ banners = [] }) => {
+  // List ref and active slide index
   const flatListRef = useRef(null);
   const [activeIndex, setActiveIndex] = useState(0);
 
-  // ─── Auto-scroll every 3 seconds ───
+  // Move to next banner every 3 seconds
   useEffect(() => {
     if (banners.length <= 1) return;
 
@@ -28,7 +36,7 @@ const BannerSlider = ({ banners = [] }) => {
     return () => clearInterval(interval);
   }, [banners.length]);
 
-  // ─── Track visible slide ───
+  // Update active dot when user swipes manually
   const onViewableItemsChanged = useRef(({ viewableItems }) => {
     if (viewableItems.length > 0) {
       setActiveIndex(viewableItems[0].index || 0);
@@ -37,7 +45,7 @@ const BannerSlider = ({ banners = [] }) => {
 
   const viewConfig = useRef({ viewAreaCoveragePercentThreshold: 50 }).current;
 
-  // ─── Render each banner ───
+  // Render one gradient offer banner card
   const renderBanner = ({ item }) => (
     <LinearGradient
       colors={[item.backgroundColor || COLORS.primary, '#E8F4FD']}
@@ -50,8 +58,10 @@ const BannerSlider = ({ banners = [] }) => {
     </LinearGradient>
   );
 
+  // Slider and dots layout
   return (
     <View style={styles.container}>
+      {/* Horizontal paging banner list */}
       <FlatList
         ref={flatListRef}
         data={banners}
@@ -72,7 +82,7 @@ const BannerSlider = ({ banners = [] }) => {
         })}
       />
 
-      {/* Dot indicators */}
+      {/* Slide dot indicators */}
       <View style={styles.dotContainer}>
         {banners.map((_, index) => (
           <View
@@ -88,7 +98,9 @@ const BannerSlider = ({ banners = [] }) => {
   );
 };
 
+// Banner slider styles
 const styles = StyleSheet.create({
+  // Banner card styles
   container: {
     marginBottom: 8,
   },
@@ -114,6 +126,7 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     opacity: 0.9,
   },
+  // Dot indicator styles
   dotContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -135,4 +148,5 @@ const styles = StyleSheet.create({
   },
 });
 
+// Export slider
 export default BannerSlider;

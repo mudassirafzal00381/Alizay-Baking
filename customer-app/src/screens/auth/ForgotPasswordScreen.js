@@ -1,59 +1,67 @@
-// src/screens/auth/ForgotPasswordScreen.js
+// Forgot Password?" button 
+// (Customer enters email to get a password reset link)
+
 import React, { useState } from 'react';
-import { 
-  StyleSheet, 
-  View, 
-  Text, 
-  TextInput, 
-  TouchableOpacity, 
+import {
+  StyleSheet,
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
   ActivityIndicator,
   KeyboardAvoidingView,
-  Platform 
+  Platform
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Toast from 'react-native-toast-message';
 import { COLORS } from '../../constants/colors';
 import GlassCard from '../../components/GlassCard';
-import { resetPassword } from '../../firebase/authService';
+import { resetPassword, isValidEmail } from '../../firebase/authService';
+
 
 const ForgotPasswordScreen = ({ navigation }) => {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
+  // mesage sent or not
   const [sent, setSent] = useState(false);
 
+  // trim empty ,s+ email format valid?
   const handleReset = async () => {
-    if (!email.trim() || !/\S+@\S+\.\S+/.test(email)) {
+    if (!isValidEmail(email)) {
       Toast.show({ type: 'error', text1: 'Error', text2: 'Enter a valid email' });
       return;
     }
 
+    // sends a password reset email to the user
     setLoading(true);
     try {
       await resetPassword(email);
       setSent(true);
-      Toast.show({ 
-        type: 'success', 
-        text1: 'Email Sent', 
-        text2: 'Reset link sent to your inbox!' 
+      Toast.show({
+        type: 'success',
+        text1: 'Email Sent',
+        text2: 'Reset link sent to your inbox!'
       });
     } catch (error) {
-      Toast.show({ 
-        type: 'error', 
-        text1: 'Error', 
-        text2: error.message 
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: error.message
       });
     } finally {
       setLoading(false);
     }
   };
 
+  // UI
   return (
-    <KeyboardAvoidingView 
+    <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.container}
     >
+      {/* Top back button header */}
       <View style={styles.header}>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.backBtn}
           onPress={() => navigation.goBack()}
         >
@@ -61,17 +69,22 @@ const ForgotPasswordScreen = ({ navigation }) => {
         </TouchableOpacity>
       </View>
 
+      {/* Password reset card container */}
       <View style={styles.content}>
         <GlassCard style={styles.card}>
           <View style={styles.iconCircle}>
             <Ionicons name="key-outline" size={30} color={COLORS.primary} />
           </View>
-          
+
+
+          {/* TEXT */}
+
           <Text style={styles.title}>Reset Password 🔑</Text>
           <Text style={styles.subtitle}>
             Enter your email and we'll send a reset link to your registered email address.
           </Text>
 
+          {/* Show success message or email form */}
           {sent ? (
             <View style={styles.successBox}>
               <Ionicons name="checkmark-circle" size={20} color={COLORS.success} />
@@ -80,7 +93,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
           ) : (
             <>
               <View style={styles.inputGroup}>
-                <TextInput 
+                <TextInput
                   style={styles.input}
                   placeholder="name@example.com"
                   keyboardType="email-address"
@@ -90,7 +103,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
                 />
               </View>
 
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={styles.resetBtn}
                 onPress={handleReset}
                 disabled={loading}
@@ -104,7 +117,8 @@ const ForgotPasswordScreen = ({ navigation }) => {
             </>
           )}
 
-          <TouchableOpacity 
+          {/* Navigate back to Login screen */}
+          <TouchableOpacity
             style={styles.backToLogin}
             onPress={() => navigation.navigate('Login')}
           >
@@ -116,6 +130,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
   );
 };
 
+// Forgot password screen UI styles
 const styles = StyleSheet.create({
   container: {
     flex: 1,

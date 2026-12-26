@@ -1,0 +1,103 @@
+import { collection, doc, getDoc, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore';
+import { db } from '../firebase/config';
+import { buildCustomOrderProduct, getRequestDisplayData } from '../utils/customOrder';
+import { parsePrice, todayString } from '../utils/format';
+import { notifyCustomer, sendBakeryMessage } from './chat';
+
+const shortId = (id) => `#${id.slice(0, 8).toUpperCase()}`;
+
+// Returns the first problem with the form, or null when it can be submitted
+export const checkConversion = (form) => {
+  if (parsePrice(form.price) === null) return 'Please enter a final price above 0.';
+  if (!form.date) return 'Please select a delivery date.';
+  if (form.date < todayString()) return 'The delivery date cannot be in the past.';
+  if (form.fulfillment === 'delivery') {
+    if (!form.address.trim()) return 'Please enter a delivery address.';
+    const fee = Number(form.deliveryCharges || 0);
+    if (!Number.isFinite(fee) || fee < 0) return 'Please enter a valid delivery charge.';
+  }
+  return null;
+};
+
+// Turn a custom request into an order. Returns the new order ID.
+export const convertRequest = async (request, form) => {
+  const problem = checkConversion(form);
+  if (problem) throw new Error(problem);
+
+  const requestRef = doc(db, 'customOrders', request.id);
+  const latest = await getDoc(requestRef);
+  if (!latest.exists()) throw new Error('This request no longer exists.');
+  if (latest.data().convertedOrderId) {
+    throw new Error(`This request has already been converted to order ${shortId(latest.data().convertedOrderId)}.`);
+  }
+
+  const isPickup = form.fulfillment === 'pickup';
+  const price = parsePrice(form.price);
+  const deliveryFee = isPickup ? 0 : Math.round(Number(form.deliveryCharges || 0));
+  const orderRef = doc(collection(db, 'orders'));
+
+  // Both changes are saved together, so a request can never lose its order
+  const batch = writeBatch(db);
+  batch.set(orderRef, {
+    userId: request.userId || 'guest',
+    userName: request.userName || 'Customer',
+    userPhone: request.userPhone || '',
+    products: [buildCustomOrderProduct(request, price, form.weight)],
+    fulfillmentType: form.fulfillment,
+    deliveryAddress: isPickup ? 'Bakery Pickup' : form.address.trim(),
+    deliveryCity: isPickup ? 'Bakery Pickup' : form.city.trim(),
+    deliveryDate: form.date,
+    deliveryTime: form.timeSlot.trim(),
+    deliveryFee,
+    totalAmount: price + deliveryFee,
+    advancePaid: 0,
+    paymentMethod: form.paymentMethod,
+    status: 'confirmed',
+    isCustom: true,
+    customOrderId: request.id,
+    bakeryNotes: form.notes.trim(),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+  batch.update(requestRef, { status: 'confirmed', convertedOrderId: orderRef.id });
+  await batch.commit();
+
+  if (request.userId) {
+    // The order exists from here on: a failed message must not look like a failed order
+    const results = await Promise.allSettled([
+      sendBakeryMessage(
+        request.userId,
+        `🎉 Custom cake request has been approved and confirmed as Order ${shortId(orderRef.id)}!\nDelivery/Collection Date: ${form.date} (${form.timeSlot})`,
+        { preview: '🎉 Custom order confirmed!', userName: request.userName }
+      ),
+      notifyCustomer(request.userId, {
+        title: 'Custom Cake Order Confirmed! 🎉',
+        body: `Your custom cake request ${shortId(request.id)} has been converted into a confirmed order. Delivery date: ${form.date}.`,
+        type: 'order',
+        orderId: orderRef.id
+      })
+    ]);
+    results.filter(r => r.status === 'rejected').forEach(r => console.error('Order created, but the customer was not told:', r.reason));
+  }
+  return orderRef.id;
+};
+
+// Send a price to the customer. Returns the whole-rupee price that was saved.
+export const sendQuote = async (request, value) => {
+  const price = parsePrice(value);
+  if (price === null) throw new Error('Please enter a valid price above 0.');
+  const { weight, flavor } = getRequestDisplayData(request);
+
+  await updateDoc(doc(db, 'customOrders', request.id), { quotePrice: price, status: 'quote_sent' });
+  await sendBakeryMessage(
+    request.userId,
+    `💰 Custom Cake Quotation:\n- Weight: ${weight}\n- Flavor: ${flavor}\n- Quote Price: PKR ${price.toLocaleString()}\nLet me know if you would like to proceed!`,
+    { preview: `💰 Quote: PKR ${price.toLocaleString()}`, userName: request.userName }
+  );
+  await notifyCustomer(request.userId, {
+    title: 'Custom Cake Quote Sent! 💰',
+    body: `We have sent a quotation of PKR ${price.toLocaleString()} for request ${shortId(request.id)}. Check details in chat!`,
+    type: 'chat'
+  }).catch((error) => console.error('Quote sent, but not the notification:', error));
+  return price;
+};
