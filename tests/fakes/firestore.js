@@ -4,6 +4,7 @@ export { Timestamp };
 export const getFirestore = () => ({ type: 'firestore' });
 export const initializeFirestore = getFirestore;
 export const setLogLevel = () => {};
+export const connectFirestoreEmulator = () => {};
 export const serverTimestamp = () => new FieldOp('serverTimestamp');
 export const increment = (n) => new FieldOp('increment', n);
 export const arrayUnion = (...v) => new FieldOp('arrayUnion', v);

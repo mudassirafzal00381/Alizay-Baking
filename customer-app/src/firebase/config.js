@@ -4,21 +4,17 @@
 // keeps users logged in even after closing the app.
 
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { initializeAuth, getAuth, getReactNativePersistence } from 'firebase/auth';
-import { initializeFirestore, getFirestore, setLogLevel } from 'firebase/firestore';
+import { connectAuthEmulator, initializeAuth, getAuth, getReactNativePersistence } from 'firebase/auth';
+import { connectFirestoreEmulator, initializeFirestore, getFirestore, setLogLevel } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
+import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { chooseProject, PORTS } from './environments';
 
-// Alizay Baking Firebase project keys
-const firebaseConfig = {
-  apiKey: "AIzaSyBvYSQlx1v0gv58WenX44sLskITr44CkqQ",
-  authDomain: "alizay-baking.firebaseapp.com",
-  projectId: "alizay-baking",
-  storageBucket: "alizay-baking.firebasestorage.app",
-  messagingSenderId: "248332314974",
-  appId: "1:248332314974:web:54463403be70bca228c7cf",
-  measurementId: "G-3EQHW15VNV"
-};
+// "production", "staging" or "local". The start scripts and eas.json set EXPO_PUBLIC_DATABASE;
+// without it a finished app uses the real bakery and development uses the test database.
+export const database = process.env.EXPO_PUBLIC_DATABASE || (__DEV__ ? 'local' : 'production');
+const firebaseConfig = chooseProject(database);
 
 // Start Firebase app once (safe on reload)
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
@@ -41,6 +37,17 @@ try {
   });
 } catch (e) {
   dbInstance = getFirestore(app);
+}
+
+// Local test database: runs on the computer that also serves the app to the phone
+if (database === 'local') {
+  const host = Constants.expoConfig?.hostUri?.split(':')[0] || '127.0.0.1';
+  try {
+    connectAuthEmulator(authInstance, `http://${host}:${PORTS.auth}`, { disableWarnings: true });
+    connectFirestoreEmulator(dbInstance, host, PORTS.firestore);
+  } catch (e) {
+    // already connected after a reload
+  }
 }
 
 // Silence extra Firestore logs

@@ -1,26 +1,24 @@
 // src/firebase/config.js
 import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { connectAuthEmulator, getAuth } from 'firebase/auth';
+import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
+import { chooseProject, PORTS } from './environments';
 
-// Your web app's Firebase configuration
-const firebaseConfig = {
-  apiKey: "AIzaSyBvYSQlx1v0gv58WenX44sLskITr44CkqQ",
-  authDomain: "alizay-baking.firebaseapp.com",
-  projectId: "alizay-baking",
-  storageBucket: "alizay-baking.firebasestorage.app",
-  messagingSenderId: "248332314974",
-  appId: "1:248332314974:web:54463403be70bca228c7cf",
-  measurementId: "G-3EQHW15VNV"
-};
+// Set by vite.config.js: "production", "staging" or "local"
+export const database = import.meta.env.VITE_DATABASE;
 
 // Initialize Firebase
-const app = initializeApp(firebaseConfig);
+const app = initializeApp(chooseProject(database));
 
 // Initialize Services
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 export const storage = getStorage(app);
+
+if (database === 'local') {
+  connectAuthEmulator(auth, `http://127.0.0.1:${PORTS.auth}`, { disableWarnings: true });
+  connectFirestoreEmulator(db, '127.0.0.1', PORTS.firestore);
+}
 
 export default app;

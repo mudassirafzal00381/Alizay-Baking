@@ -23,7 +23,7 @@ export default defineConfig([
     files: ['customer-app/App.js', 'customer-app/src/**/*.js'],
     plugins: { 'react-hooks': reactHooks },
     languageOptions: {
-      globals: { ...globals.browser, __DEV__: 'readonly', require: 'readonly' },
+      globals: { ...globals.browser, __DEV__: 'readonly', require: 'readonly', process: 'readonly' },
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
     rules: {

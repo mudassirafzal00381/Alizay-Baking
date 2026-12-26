@@ -14,7 +14,7 @@ const order = (status, extra = {}) => ({
 export const PRODUCT = { id: 'cake', name: 'Truffle Cake', category: 'Birthday Cakes', price: 1000, discount: 10, stock: 99, isAvailable: true, featured: true, isFeatured: true, image: PIXEL, description: 'Chocolate', occasion: 'Birthday' };
 
 const { id: _id, ...cake } = PRODUCT;
-const DOCS = {
+export const DOCS = {
   'users/customer': { uid: 'customer', name: 'Sara Khan', email: 'sara@example.test', phone: '03001234567', address: 'House 1', createdAt: ago(20) },
   'users/older': { displayName: 'Older Account' },
   'users/owner': { name: 'Olivia Owner', email: 'owner@example.test', role: 'owner', createdAt: ago(100) },

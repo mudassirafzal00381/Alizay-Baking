@@ -1,3 +1,4 @@
+require('./seed_guard'); // stops here: this script deletes and rewrites live data
 const { initializeApp } = require('firebase/app');
 const { getFirestore, collection, addDoc, getDocs, doc, deleteDoc, updateDoc } = require('firebase/firestore');
 

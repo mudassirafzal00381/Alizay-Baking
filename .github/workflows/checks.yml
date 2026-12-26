@@ -1,0 +1,96 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Unit tests, lint and the admin panel build
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            customer-app/package-lock.json
+            functions/package-lock.json
+      - run: npm ci
+      - run: npm --prefix customer-app ci
+      - run: npm --prefix functions ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  # Security rules in the real Firestore emulator
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            customer-app/package-lock.json
+            tools/firebase/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: npm ci
+      - run: npm --prefix customer-app ci
+      - run: npm run tools:install
+      - run: npm run test:rules
+
+  # The customer app can be bundled for Android and iOS
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: customer-app/package-lock.json
+      - run: npm ci
+        working-directory: customer-app
+      - run: npx expo export --platform android --platform ios
+        working-directory: customer-app
+
+  # Opens every page in a browser, in parts at the same time
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [admin, mobile]
+        part: [1/2, 2/2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            customer-app/package-lock.json
+      - run: npm ci
+      - run: npm --prefix customer-app ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run crawl ${{ matrix.app }} ${{ matrix.part }}

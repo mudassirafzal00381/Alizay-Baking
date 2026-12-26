@@ -38,6 +38,7 @@ import AuthNavigator from './src/navigation/AuthNavigator';
 import AppNavigator from './src/navigation/AppNavigator';
 import NetworkBanner from './src/components/NetworkBanner';
 import ErrorBoundary from './src/components/ErrorBoundary';
+import TestBanner from './src/components/TestBanner';
 
 // Check if running inside ExpoGo
 const checkIsExpoGo = () => {
@@ -121,6 +122,7 @@ export default function App() {
                 <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
                 <NetworkBanner />
                 <RootNavigator />
+                <TestBanner />
                 <Toast position="top" topOffset={60} />
               </FavoritesProvider>
             </CartProvider>

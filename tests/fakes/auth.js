@@ -30,3 +30,4 @@ export const createUserWithEmailAndPassword = async (_auth, email, password) => 
 };
 export const signOut = async () => { state().currentUser = null; emit(); };
 export const sendPasswordResetEmail = async () => {};
+export const connectAuthEmulator = () => {};

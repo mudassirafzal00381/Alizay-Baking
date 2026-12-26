@@ -11,6 +11,7 @@ export default defineConfig({
     projects: [
       {
         plugins: [react()],
+        define: { 'import.meta.env.VITE_DATABASE': '"local"' },
         resolve: { alias: fakeFirebase },
         test: {
           name: 'admin',

@@ -4,6 +4,7 @@
   "main": "index.js",
   "scripts": {
     "start": "expo start --lan",
+    "live": "node -e \"process.env.EXPO_PUBLIC_DATABASE='production';require('child_process').spawnSync('npx expo start --lan --clear',{stdio:'inherit',shell:true})\"",
     "lan": "expo start --lan",
     "tunnel": "expo start --tunnel ngrok",
     "android": "expo start --android",

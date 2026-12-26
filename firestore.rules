@@ -9,8 +9,13 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
     function active() { return signedIn() && profile().get('isBlocked', false) != true; }
-    function isOwner() { return active() && profile().get('role', '') in ['owner', 'admin']; }
-    function isStaff() { return active() && profile().get('role', '') in ['owner', 'admin', 'staff']; }
+    // Capitals and spaces around the role do not matter, the same as in the admin panel
+    function hasRole(roles) {
+      let role = profile().get('role', '');
+      return role is string && role.trim().lower() in roles;
+    }
+    function isOwner() { return active() && hasRole(['owner', 'admin']); }
+    function isStaff() { return active() && hasRole(['owner', 'admin', 'staff']); }
     function isMe(uid) { return signedIn() && request.auth.uid == uid; }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
@@ -45,7 +50,9 @@ service cloud.firestore {
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.status in ['placed', 'waiting_for_approval']
         && request.resource.data.get('advancePaid', 0) == 0
+        && request.resource.data.products is list
         && request.resource.data.products.size() > 0
+        && request.resource.data.products.size() <= 100
         && request.resource.data.totalAmount is number
         && request.resource.data.totalAmount >= 0
         && !request.resource.data.keys().hasAny(['totalMismatch', 'expectedTotal', 'bakeryNotes', 'customOrderId']));
@@ -79,10 +86,14 @@ service cloud.firestore {
 
       match /messages/{messageId} {
         allow read: if isStaff() || isMyChat();
-        // The app itself adds the bakery's welcome message to a new chat
+        // The app itself adds the bakery's welcome message to a new chat. Only this text (any
+        // emoji): otherwise a customer could write a promise in the bakery's name.
+        // Keep in step with customer-app/src/firebase/chatService.js
         allow create: if isStaff() || (active() && isMyChat()
           && (request.resource.data.senderId == request.auth.uid
-            || (request.resource.data.senderId == 'admin' && request.resource.data.text.matches('^Welcome .*'))));
+            || (request.resource.data.senderId == 'admin'
+              && request.resource.data.get('imageUrl', null) == null
+              && request.resource.data.text.matches("^Welcome [^ a-zA-Z0-9]{1,4} Thank you for your trust[.] We're here to help you anytime!$"))));
         allow update, delete: if isStaff();
       }
     }
@@ -103,7 +114,11 @@ service cloud.firestore {
       allow read: if resource.data.isApproved == true || isStaff();
       allow create: if active()
         && request.resource.data.userId == request.auth.uid
-        && request.resource.data.isApproved == false;
+        && request.resource.data.isApproved == false
+        && request.resource.data.get('status', 'Pending') == 'Pending'
+        && request.resource.data.rating is number
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5;
       allow update: if isStaff();
       allow delete: if isOwner();
     }

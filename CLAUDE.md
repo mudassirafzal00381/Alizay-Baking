@@ -1,0 +1,50 @@
+# Alizay Baking
+
+Bakery system: admin panel, customer app and (planned) website on one Firebase project.
+The full plan is in `Alizay_Baking_Master_Prompt.pdf`. The owner is not technical: explain in simple Roman Urdu.
+
+## Rules for every stage
+
+1. Read the existing code first. Reuse what works; do not rewrite the app or admin panel. Keep their look and wording.
+2. One git branch per stage. Never push, merge, deploy, publish, delete data, change live settings or spend money without the owner's clear yes.
+3. Use the Firebase emulator or a separate test project. Never use live customer data in tests.
+4. Never ask for passwords or secret keys in chat. Secrets go into Secret Manager or the host's settings, never into git, the app or the website. (The Firebase web config is public by design.)
+5. The server decides price, discount, delivery fee, stock, payment status, role and order source. Treat everything from a browser or phone as untrusted.
+6. Every fixed bug and important feature gets an automated test. Show that the test fails without the fix.
+7. Before saying "done": run the checks below. Say honestly what was not tested. Never claim "100% bug free" or "unhackable".
+8. Check store policies, laws, prices and library versions on official websites, with the date.
+9. No fake reviews, fake discounts, fake countdowns, bought ratings, hidden charges or misleading claims.
+10. Ask only for real decisions, with a recommendation. End each stage with a short Roman Urdu report: what changed, how to check it, what the owner must do, what is next.
+
+## Stages
+
+Work on one stage at a time, only when the owner asks for it.
+
+1. Safe foundation: rules tests, separate databases, automatic checks, backup plan (see `docs/`)
+2. One order system: server `placeOrder`, order `source`, admin badge, filter and report
+3. Customer website in `website/` (Next.js)
+4. Complete the mobile app: account deletion, browsing without login, store IDs, permissions
+5. Security and fraud protection
+6. Payments for Pakistan (COD and advance first)
+7. Pakistani features and marketing
+8. Complete testing
+9. Play Store and App Store
+10. Launch and monitoring
+
+## Where things are
+
+- Admin panel: `src/` (React 19, Vite, React Query). Hosted on Vercel.
+- Customer app: `customer-app/` (Expo SDK 58, React Native).
+- Cloud Functions: `functions/`. Database rules: `firestore.rules`.
+- Roles: Owner and Staff in `users/{uid}.role`. Keep `src/context/access.js` and `firestore.rules` in step.
+- Which database is used: `environments.js` next to each `firebase/config.js`. See `docs/DATABASES.md`.
+
+## Checks
+
+```
+npm run lint
+npm test              # unit tests with an in-memory Firebase
+npm run test:rules    # security rules in the real Firestore emulator (needs Java 25)
+npm run build
+npm run crawl         # opens every page; heavy, run "admin" and "mobile" separately on a small computer
+```

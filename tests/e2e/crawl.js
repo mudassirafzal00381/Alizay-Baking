@@ -38,6 +38,7 @@ const serve = async (name, config) => {
 
 const serveAdmin = () => serve('admin', {
   root,
+  define: { 'import.meta.env.VITE_DATABASE': '"local"' },
   resolve: { alias: fakeFirebase },
   plugins: [react(), {
     name: 'seed-first',
@@ -47,7 +48,7 @@ const serveAdmin = () => serve('admin', {
 
 const serveMobile = () => serve('mobile', {
   root: path.join(root, 'tests/e2e/mobile'),
-  define: { __DEV__: 'true', global: 'globalThis', 'process.env.NODE_ENV': '"development"', 'process.env.EXPO_OS': '"web"' },
+  define: { __DEV__: 'true', global: 'globalThis', 'process.env.NODE_ENV': '"development"', 'process.env.EXPO_OS': '"web"', 'process.env.EXPO_PUBLIC_DATABASE': '"local"' },
   resolve: { alias: mobileAliases, extensions: ['.web.js', '.web.tsx', '.web.ts', '.mjs', '.js', '.tsx', '.ts', '.jsx', '.json'] },
   plugins: [{
     name: 'expose-navigation',

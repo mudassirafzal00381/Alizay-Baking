@@ -1,0 +1,9 @@
+{
+  "name": "alizay-firebase-tools",
+  "private": true,
+  "type": "module",
+  "description": "Firebase command line and emulators, kept apart so that the admin panel stays small. Install with: npm run tools:install",
+  "dependencies": {
+    "firebase-tools": "16.0.1"
+  }
+}
