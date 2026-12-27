@@ -32,6 +32,7 @@ Doosron ko dikhane ke liye. Menu **staging** wala hai, order nahi lagte, Google 
 1. [app.netlify.com](https://app.netlify.com) par **GitHub se login** karein, **Free** plan. Card na dein.
 2. **Add new project > Import an existing project > GitHub**, aur sirf `Alizay-Baking` repo ki ijazat dein.
 3. Branch `main`. Base directory `website`, build command `npm run build`, publish `website/.next` khud bhara hua hona chahiye. **Deploy** dabayein.
+   **Runtime** mein `Next.js` likha hona chahiye. "Not set" ho to website banti hai lekin har page "Page not found" deta hai (27 Dec 2026 ko yehi hua). Ilaj: Project configuration > Developer settings > Build settings > Configure > Runtime `Next.js`, Base directory `website`, Save, phir Deploys > Trigger deploy > Deploy project without cache.
 4. Link `https://....netlify.app` milega. Naam: Project configuration > Change project name.
 
 **Credits:** mahine ke 300 free. Har naya version 15, 1 GB data 20, 10,000 requests 2, server 1 GB-hour 10. Khatam hon to website agle mahine tak ruk jati hai. Is liye version sirf tab banta hai jab website khud badli ho. (docs.netlify.com, 27 Dec 2026)
