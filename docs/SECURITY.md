@@ -11,7 +11,7 @@ Hack ho jaye to: [`INCIDENT.md`](INCIDENT.md).
 |---|---|---|---|---|---|
 | 1 | Customer "tasveer" ki jagah chhupa program bhej sakta tha. Tasveer kholne par Owner ka login chori ho jata | High | Asli Chromium mein login wapas aa gaya | Sirf asli photo (PNG, JPG, WebP, GIF): panel, rules aur server teeno jagah | `admin/security`, `rules/attacks`, `functions/security` |
 | 2 | Sirf password chori hone par poora admin panel khul jata | High | Password se orders aur customers parhe | Do-qadmi (2-step) login. Rules aur server bhi doosra qadam maangte hain | `rules/attacks` "stolen password" |
-| 3 | Purane packages mein maloom khatre (6 critical, 23 high) | High | `npm audit` | Packages update. Ab critical/high 0 | GitHub check "security" |
+| 3 | Purane packages mein maloom khatre (7 critical, 25 high) | High | `npm audit` | Packages update. Ab critical/high 0 | GitHub check "security" |
 | 4 | Aik account hazaron orders, messages ya reviews bhej sakta tha | Medium | 11waan order bhi qabool | 10 orders aur 10 custom requests roz; ghante mein 120 se zyada likhne par aik ghanta band | `functions/security`, `rules/attacks` |
 | 5 | Naya Owner ban jaye to kisi ko khabar nahi | Medium | Database mein role badla, koi nishan nahi | Har tabdeeli par dastkhat (kis ne, kab), tamam Owners ko khabar. Nikale gaye bande ke login foran khatam | `functions/security`, `local/server` |
 | 6 | Profile, chat, review aur notification mein kuch bhi, kitna bhi bara likha ja sakta tha; kisi aur ka email bhi | Medium | 56 test purane rules par fail | Har khane ki qisam aur hadd | `rules/attacks` |
