@@ -1,23 +1,40 @@
 import { useState } from 'react';
-import { signInWithEmailAndPassword } from 'firebase/auth';
-import { auth } from '../firebase/config';
-import { Lock, Mail, AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { logIn, securityProblem } from '../services/security';
+import { KeyRound, Lock, Mail, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import './Login.css';
 
-export default function Login({ onLoginSuccess }) {
+export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [sendCode, setSendCode] = useState(null); // set when the password was right and a code is needed
+  const [code, setCode] = useState('');
+
+  const handleCode = async (e) => {
+    e.preventDefault();
+    setError('');
+    setIsLoading(true);
+    try {
+      await sendCode(code);
+    } catch (err) {
+      console.error(err);
+      setError(securityProblem(err));
+      setCode('');
+      if (err.code === 'auth/totp-challenge-timeout') setSendCode(null);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleEmailLogin = async (e) => {
     e.preventDefault();
     setError('');
     setIsLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, email.trim(), password);
-      if (onLoginSuccess) onLoginSuccess();
+      const next = await logIn(email, password);
+      if (next) setSendCode(() => next);
     } catch (err) {
       console.error(err);
       if (err.code === 'auth/network-request-failed') {
@@ -40,7 +57,16 @@ export default function Login({ onLoginSuccess }) {
           <p>Admin Dashboard</p>
         </div>
         
-        <form className="login-form" onSubmit={handleEmailLogin}>
+        {sendCode ? <form className="login-form" onSubmit={handleCode}>
+          {error && <div className="login-error" role="alert"><AlertCircle size={20} /><span>{error}</span></div>}
+          <p>Open the authenticator app on your phone and type the 6 digits for Alizay Baking Admin.</p>
+          <div className="login-input-wrapper">
+            <KeyRound className="login-icon" />
+            <input name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} className="login-input" placeholder="6-digit code" />
+          </div>
+          <button type="submit" disabled={isLoading || code.length !== 6} className="login-btn-submit">{isLoading ? 'Checking...' : 'Sign In'}</button>
+          <button type="button" className="login-btn-guest" onClick={() => { setSendCode(null); setCode(''); setError(''); }}>Back</button>
+        </form> : <form className="login-form" onSubmit={handleEmailLogin}>
           {error && (
             <div className="login-error">
               <AlertCircle size={20} />
@@ -88,7 +114,7 @@ export default function Login({ onLoginSuccess }) {
           >
             {isLoading ? 'Authenticating...' : 'Sign In'}
           </button>
-        </form>
+        </form>}
       </div>
     </div>
   );

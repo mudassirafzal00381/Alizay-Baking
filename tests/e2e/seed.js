@@ -28,7 +28,7 @@ export const DOCS = {
   'quick_actions/q1': { label: 'Birthday', emoji: '🎉', category: 'Birthday Cakes', status: 'Active' },
   'homeSliders/s1': { image: PIXEL, createdAt: ago(3) },
   'builderConfig/cookies': { categoryName: 'Cookies', fields: [{ name: 'Flavor', type: 'select', options: 'Choco, Oat' }] },
-  'settings/global': { storeName: 'Alizay Baking', email: 'shop@example.test', phone: '03001234567', whatsapp: '03001234567', instagram: 'https://instagram.com/example', facebook: 'https://facebook.com/example' },
+  'settings/global': { storeName: 'Alizay Baking', email: 'shop@example.test', phone: '03001234567', whatsapp: '03001234567', instagram: 'https://instagram.com/example', facebook: 'https://facebook.com/example', paymentAccounts: 'Example Bank, Alizay Baking, PK00EXAM0000000000000001\nJazzCash, Alizay Baking, 0300-0000000', advancePercent: 50, advanceFrom: 3000, advanceForCustom: true },
   'inventory/i1': { item: 'Flour', quantity: '5 kg', threshold: '10 kg' },
   'inventory/i2': { item: 'Eggs', quantity: 30, threshold: 12 },
   'orders/order0001aaaa': order('placed'), // from before Stage 2

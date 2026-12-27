@@ -195,7 +195,9 @@ const guestOrder = async (tab) => {
   await page.waitForURL(/order-confirmation/);
   await checkPage(tab);
   const number = await page.locator('.number b').innerText();
-  await expectOrder(tab, 'orders', number, { source: 'website', status: 'placed', totalAmount: 3240, deliveryFee: 0, fulfillmentType: 'delivery', userName: 'Nida', userPhone: '03331112222' });
+  await expectOrder(tab, 'orders', number, { source: 'website', status: 'placed', totalAmount: 3240, advanceRequired: 1620, phoneVerified: true, deliveryFee: 0, fulfillmentType: 'delivery', userName: 'Nida', userPhone: '03331112222' });
+  await page.getByRole('heading', { name: 'Please pay PKR 1,620 in advance' }).waitFor();
+  await page.getByText('We never ask for your OTP or PIN.').first().waitFor();
   const { products, attribution, campaign, client } = await saved('orders', number) || {};
   if (products?.[0]?.customization?.message !== 'Happy Birthday Sara' || !products[0].customization.designImageUrl) report(tab.place, 'The message or picture is missing in the order');
   if (!JSON.stringify([attribution, campaign, client]).includes('instagram')) report(tab.place, 'The campaign is missing in the order');

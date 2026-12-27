@@ -6,12 +6,14 @@ import { db } from '../firebase/config';
 import { useSaveMutation } from '../utils/useSaveMutation';
 import { useAccess } from '../context/access';
 import AddOrderForm from '../components/AddOrderForm';
+import OrderChecks, { RiskBadge } from '../components/OrderChecks';
 import OrderHistory from '../components/OrderHistory';
+import PaymentPanel from '../components/PaymentPanel';
 import SourceBadge, { NewBadge } from '../components/SourceBadge';
 import { changeOrderStatus, markOpened } from '../services/orders';
 import { downloadCsv, ordersToCsv } from '../utils/csv';
 import { isCake, todayString, toNumber } from '../utils/format';
-import { openImage } from '../utils/image';
+import { customerPhoto, openImage } from '../utils/image';
 import { getSourceKey, SOURCES } from '../utils/orderSource';
 import { FINAL_STATUSES, isNewOrder, ORDER_STATUSES, orderCode, paymentLabel, statusLabel } from '../utils/orderStatus';
 import { printSlip } from '../utils/slips';
@@ -71,6 +73,11 @@ const Orders = () => {
       !window.confirm(`This order is already "${statusLabel(order.status)}". Change it to "${statusLabel(status)}" and notify the customer?`)) {
       return false;
     }
+    const missing = toNumber(order.advanceRequired) - toNumber(order.advancePaid);
+    if (['confirmed', 'baking'].includes(status) && missing > 0 &&
+      !window.confirm(`The advance of PKR ${missing.toLocaleString()} has not been confirmed yet. Continue without it?`)) {
+      return false;
+    }
     try {
       // undefined: ignored, because another change is still being saved
       return Boolean(await mutation.mutateAsync({ order, status }));
@@ -90,6 +97,9 @@ const Orders = () => {
       alert('Failed to delete the order.');
     }
   });
+
+  // The open order as it is now: a payment can be confirmed while the window is open
+  const liveOrder = orders.find(order => order.id === selectedOrder?.id) || selectedOrder;
 
   // Confirm before deleting an order
   const handleDeleteOrder = (order) => {
@@ -350,7 +360,7 @@ const Orders = () => {
                       style={{ fontWeight: '600', color: 'var(--color-primary)', cursor: 'pointer' }}
                       onClick={() => openModal(order)}
                     >
-                      {orderCode(order)} {isNewOrder(order) && <NewBadge />}
+                      {orderCode(order)} {isNewOrder(order) && <NewBadge />} {!FINAL_STATUSES.includes(order.status) && <RiskBadge order={order} orders={orders} />}
                       {order.createdAt && (
                         <div style={{ fontSize: '0.75rem', fontWeight: 'normal', color: 'var(--color-text-muted)', marginTop: '4px' }}>
                           Placed: {order.createdAt.toDate ? order.createdAt.toDate().toLocaleDateString() : new Date(order.createdAt).toLocaleDateString()}
@@ -398,6 +408,8 @@ const Orders = () => {
                       <div style={{ fontWeight: '600', fontSize: '0.9rem' }}>
                         Total: PKR {Math.round(total).toLocaleString()}
                       </div>
+                      {toNumber(order.advancePaid) > 0 && <div style={{ fontSize: '0.75rem', color: '#15803d' }}>Received: PKR {toNumber(order.advancePaid).toLocaleString()}</div>}
+                      {toNumber(order.advanceRequired) > toNumber(order.advancePaid) && !FINAL_STATUSES.includes(order.status) && <div style={{ fontSize: '0.75rem', color: '#b91c1c', fontWeight: 600 }}>Advance needed</div>}
                       {order.fulfillmentType !== 'pickup' && order.deliveryFee > 0 && (
                         <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: '2px' }}>
                           Delivery Fee: PKR {Math.round(order.deliveryFee).toLocaleString()}
@@ -566,6 +578,7 @@ const Orders = () => {
                 </div>
               </div>
 
+              {!FINAL_STATUSES.includes(liveOrder.status) && <OrderChecks order={liveOrder} orders={orders} />}
               {selectedOrder.totalMismatch && (
                 <div role="alert" style={{ background: 'rgba(239, 68, 68, 0.08)', borderLeft: '3px solid #ef4444', padding: '10px', fontSize: '0.85rem', color: '#b91c1c' }}>
                   <strong>Check the price:</strong> the menu prices add up to PKR {toNumber(selectedOrder.expectedTotal).toLocaleString()}, but this order says PKR {toNumber(selectedOrder.totalAmount).toLocaleString()}.
@@ -632,7 +645,7 @@ const Orders = () => {
                               </div>
                             )}
                             {item.customization.specialInstructions && <div>• <strong>Custom request:</strong> {item.customization.specialInstructions}</div>}
-                            {item.customization.designImageUrl && (
+                            {customerPhoto(item.customization.designImageUrl) && (
                               <div style={{ marginTop: '4px' }}>
                                 • <strong>Reference Image:</strong>{' '}
                                 <button
@@ -712,11 +725,12 @@ const Orders = () => {
                   {selectedOrder.campaign && <div>Campaign: {Object.values(selectedOrder.campaign).join(' / ')}</div>}
                 </div>
               )}
+              <PaymentPanel key={selectedOrder.id} order={liveOrder} />
               <OrderHistory orderId={selectedOrder.id} />
 
               <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
                 {[['kitchen', 'Kitchen Slip'], ['delivery', 'Delivery Slip']].map(([kind, label]) => (
-                  <button key={kind} type="button" className="btn btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: '6px' }} onClick={() => printSlip(selectedOrder, kind)}>
+                  <button key={kind} type="button" className="btn btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: '6px' }} onClick={() => printSlip(liveOrder, kind)}>
                     <Printer size={16} /> {label}
                   </button>
                 ))}

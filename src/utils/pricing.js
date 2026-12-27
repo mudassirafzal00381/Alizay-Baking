@@ -16,3 +16,12 @@ export const lineTotal = (product, size, quantity) => {
 
 export const deliveryFeeFor = (subtotal, fulfillmentType) =>
   (fulfillmentType === 'pickup' || subtotal >= DELIVERY.freeAbove ? 0 : DELIVERY.base);
+
+// How much has to be paid before the bakery starts, set by the owner in Settings.
+// Keep in step with functions/orderTotals.js (a test compares them).
+export const advanceFor = (settings, total, isCustom = false) => {
+  const from = toNumber(settings?.advanceFrom);
+  const asked = (isCustom && settings?.advanceForCustom === true) || (from > 0 && total >= from);
+  const percent = toNumber(settings?.advancePercent);
+  return asked && percent > 0 && percent <= 100 ? Math.ceil(total * percent / 100) : 0;
+};

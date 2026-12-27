@@ -9,16 +9,16 @@ const collection = (name) => ({
   where: (field, _equals, value) => ({ get: async () => ({ docs: Object.entries(docs[name] || {}).filter(([, data]) => data[field] === value).map(([id]) => ({ ref: { update: async (change) => Object.assign(docs[name][id], change) } })) }) }),
   doc: (id) => ({ get: async () => ({ exists: Boolean(docs[name]?.[id]), data: () => docs[name]?.[id] }) }),
 });
-const firestore = Object.assign(() => ({ collection }), { FieldValue: { serverTimestamp: () => 'now' } });
-const trigger = () => ({ onCreate: (handler) => handler, onUpdate: (handler) => handler });
+const trigger = () => ({ onCreate: (handler) => handler, onUpdate: (handler) => handler, onWrite: (handler) => handler });
 const chain = { document: trigger, onCall: (handler) => handler, onRequest: (handler) => handler };
 const functionsModule = { firestore: chain, https: { ...chain, HttpsError: Error }, config: () => ({}), runWith: () => functionsModule, region: () => functionsModule };
 
 const originalLoad = Module._load;
 Module._load = function load(name, ...rest) {
   if (name === 'firebase-functions' || name === 'firebase-functions/v1') return functionsModule;
-  if (name === 'firebase-admin') return { initializeApp() {}, firestore, auth: () => ({}) };
-  if (name === 'stripe') return () => ({});
+  if (name === 'firebase-admin/app') return { initializeApp() {} };
+  if (name === 'firebase-admin/auth') return { getAuth: () => ({}) };
+  if (name === 'firebase-admin/firestore') return { getFirestore: () => ({ collection }), FieldValue: { serverTimestamp: () => 'now' } };
   return originalLoad.call(this, name, ...rest);
 };
 afterAll(() => { Module._load = originalLoad; });
@@ -57,6 +57,11 @@ describe('push for a new notification', () => {
     docs.users.u1 = { pushToken: 'ExponentPushToken[1]', notificationsEnabled: false };
     expect(await receivers({ userId: 'u1', type: 'order' })).toEqual([]);
   });
+  it('survives when the customer deletes the notification at that moment', async () => {
+    const gone = (code) => ({ ...created({ userId: 'u1', title: 'T' }), ref: { update: async () => { throw Object.assign(new Error('gone'), { code }); } } });
+    await expect(api.broadcastNotification(gone(5))).resolves.toBeUndefined();
+    await expect(api.broadcastNotification(gone(13))).rejects.toThrow('gone');
+  });
   it('does not answer for a deleted account', async () => expect(await receivers({ userId: 'deleted', type: 'order' })).toEqual([]));
   it('forgets phones where the app was removed', async () => {
     fetch.mockResolvedValue({ json: async () => ({ data: [{ status: 'ok' }, { status: 'error', details: { error: 'DeviceNotRegistered' } }] }) });
@@ -70,6 +75,8 @@ describe('push for a new notification', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 });
+
+it('has no door for card payments that nobody uses', () => expect(Object.keys(api)).not.toContain('createPaymentIntent'));
 
 describe('total of a new order', () => {
   const order = (totalAmount, extra) => created({ orderNumber: 'AB-1', products: [{ productId: 'p', quantity: 2 }], totalAmount, ...extra });

@@ -8,7 +8,7 @@ const NAME = 'Deleted customer';
 
 // Only what a bill needs. A list of what stays, so that a new field can never be forgotten.
 const ORDER_FIELDS = ['orderNumber', 'source', 'claimedPlatform', 'channel', 'appVersion', 'fulfillmentType', 'deliveryDate', 'paymentMethod',
-  'subtotal', 'deliveryFee', 'discount', 'totalAmount', 'expectedTotal', 'totalMismatch', 'advancePaid', 'isCustom', 'status', 'createdAt',
+  'subtotal', 'deliveryFee', 'discount', 'totalAmount', 'expectedTotal', 'totalMismatch', 'advancePaid', 'advanceRequired', 'isCustom', 'status', 'createdAt',
   'updatedAt', 'openedAt', 'openedBy', 'lastChange'];
 const LINE_FIELDS = ['productId', 'productName', 'productCategory', 'productPrice', 'originalPrice', 'unitPrice', 'discount', 'quantity', 'isCake', 'weight', 'sizeMultiplier'];
 const pick = (from, fields) => Object.fromEntries(fields.filter((key) => from?.[key] !== undefined).map((key) => [key, from[key]]));
@@ -62,6 +62,8 @@ const createAccountApi = ({ db, auth, HttpsError, clock = () => new Date() }) =>
     });
     await db.recursiveDelete(db.collection('chats').doc(`chat_${uid}`));
     for (const name of ['favorites', 'notifications', 'reviews']) await inSteps(await mine(name), (item) => item.ref.delete());
+
+    for (const name of ['writeCounts', 'muted']) await db.collection(name).doc(uid).delete();
 
     await auth.deleteUser(uid).catch((error) => { if (error.code !== 'auth/user-not-found') throw error; });
     return { deleted: true, openOrders: orders.filter((order) => !FINISHED.includes(order.data().status)).length };

@@ -26,6 +26,15 @@ const lineTotal = (product, size, quantity) => {
 const deliveryFeeFor = (subtotal, fulfillmentType) =>
   (fulfillmentType === 'pickup' || subtotal >= DELIVERY.freeAbove ? 0 : DELIVERY.base);
 
+// How much has to be paid before the bakery starts. The owner sets it in Settings (settings/global).
+// Keep in step with customer-app/src/utils/pricing.js and src/utils/pricing.js.
+const advanceFor = (settings, total, isCustom = false) => {
+  const from = toNumber(settings?.advanceFrom);
+  const asked = (isCustom && settings?.advanceForCustom === true) || (from > 0 && total >= from);
+  const percent = toNumber(settings?.advancePercent);
+  return asked && percent > 0 && percent <= 100 ? Math.ceil(total * percent / 100) : 0;
+};
+
 // `products` maps product IDs to menu products
 const checkTotal = (order, products) => {
   let subtotal = 0;
@@ -39,4 +48,4 @@ const checkTotal = (order, products) => {
   return { matches: Math.abs(toNumber(order.totalAmount) - expectedTotal) <= 1, expectedTotal };
 };
 
-module.exports = { DELIVERY, toNumber, isCake, getDiscount, lineTotal, deliveryFeeFor, checkTotal };
+module.exports = { DELIVERY, toNumber, isCake, getDiscount, lineTotal, deliveryFeeFor, advanceFor, checkTotal };

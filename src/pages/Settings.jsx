@@ -4,6 +4,7 @@ import { collection, getDocs, doc, setDoc } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { auth, db } from '../firebase/config';
 import MobileAppSettings from '../components/MobileAppSettings';
+import SecuritySettings from '../components/SecuritySettings';
 import { parsePrice } from '../utils/format';
 import { Save, Loader2, Plus, Trash2, LogOut } from 'lucide-react';
 
@@ -25,6 +26,10 @@ const DEFAULT_SETTINGS = {
   deliveryAreas: '',
   playStoreLink: '',
   appStoreLink: '',
+  paymentAccounts: '',
+  advancePercent: '',
+  advanceFrom: '',
+  advanceForCustom: false,
   currency: 'PKR',
   openTime: '09:00',
   closeTime: '21:00',
@@ -71,6 +76,13 @@ const prepareSettings = (form) => {
   for (const [key, label] of [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['playStoreLink', 'Google Play'], ['appStoreLink', 'App Store']]) {
     if (text(key) && !isWebLink(text(key))) return { problem: `The ${label} link must start with https://` };
   }
+  const percent = text('advancePercent') === '' ? 0 : Number(text('advancePercent'));
+  const from = text('advanceFrom') === '' ? 0 : Number(text('advanceFrom'));
+  if (!Number.isInteger(percent) || percent < 0 || percent > 100) return { problem: 'The advance must be a whole number from 0 to 100 percent.' };
+  if (!Number.isInteger(from) || from < 0) return { problem: 'Please enter the order amount for an advance in whole rupees.' };
+  const wantsAdvance = from > 0 || form.advanceForCustom === true;
+  if (wantsAdvance && percent === 0) return { problem: 'Please enter how many percent the advance is.' };
+  if (wantsAdvance && !text('paymentAccounts')) return { problem: 'Please enter your payment accounts first. Without them customers could not pay the advance.' };
   const tiers = [];
   for (const tier of form.customPricingTiers) {
     const name = String(tier.name || '').trim();
@@ -79,8 +91,8 @@ const prepareSettings = (form) => {
     if (price === null) return { problem: `Please enter a price above 0 for "${name}".` };
     tiers.push({ ...tier, name, price });
   }
-  const cleaned = Object.fromEntries(['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook', 'address', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink'].map(key => [key, text(key)]));
-  return { data: { ...form, ...cleaned, customPricingTiers: tiers } };
+  const cleaned = Object.fromEntries(['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook', 'address', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink', 'paymentAccounts'].map(key => [key, text(key)]));
+  return { data: { ...form, ...cleaned, advancePercent: percent, advanceFrom: from, advanceForCustom: form.advanceForCustom === true, customPricingTiers: tiers } };
 };
 
 const Settings = () => {
@@ -397,10 +409,30 @@ const Settings = () => {
             </div>
           </div>
 
+          <div style={{ marginBottom: '2rem', borderTop: '1px solid var(--glass-border)', paddingTop: '2rem' }}>
+            <h3 style={{ marginBottom: '0.5rem' }}>Advance Payment</h3>
+            <p style={{ marginBottom: '1rem', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>Protects you from fake orders. Customers see the advance before they order, and pay it to the accounts below.</p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
+              {[['advancePercent', 'Advance in Percent', 'e.g. 50'], ['advanceFrom', 'For Orders From (PKR)', 'Empty: not by amount']].map(([key, label, example]) => (
+                <label key={key} style={{ fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>{label}
+                  <input type="number" min="0" value={settings[key] || ''} placeholder={example} onChange={(e) => setSettings({ ...settings, [key]: e.target.value })} className="glass" style={{ width: '100%', marginTop: '0.5rem', padding: '0.75rem', border: '1px solid var(--glass-border)', borderRadius: '8px', outline: 'none' }} />
+                </label>
+              ))}
+            </div>
+            <label style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', marginBottom: '1rem' }}>
+              <input type="checkbox" checked={settings.advanceForCustom === true} onChange={(e) => setSettings({ ...settings, advanceForCustom: e.target.checked })} />
+              For every custom cake too
+            </label>
+            <label style={{ display: 'block', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>Official Payment Accounts (one per line)
+              <textarea rows={3} maxLength={600} value={settings.paymentAccounts || ''} placeholder={'Bank, account title, IBAN\nJazzCash or Easypaisa, account title, number'} onChange={(e) => setSettings({ ...settings, paymentAccounts: e.target.value })} className="glass" style={{ width: '100%', marginTop: '0.5rem', padding: '0.75rem', border: '1px solid var(--glass-border)', borderRadius: '8px', outline: 'none', font: 'inherit' }} />
+            </label>
+          </div>
+
           <button className="btn btn-primary" style={{ marginTop: '1rem' }} onClick={handleSave} disabled={isSaving}>
             {isSaving ? <Loader2 className="animate-spin" size={18} /> : <><Save size={18} /> Save Settings</>}
           </button>
 
+          <SecuritySettings />
           <MobileAppSettings shop={getInitialSettings(settingsData)} />
 
           <div style={{ marginTop: '3rem', paddingTop: '2rem', borderTop: '1px solid var(--glass-border)' }}>

@@ -1,42 +1,76 @@
-const functions = require('firebase-functions');
-const admin = require('firebase-admin');
-const { FieldValue } = require('firebase-admin/firestore');
+const functions = require('firebase-functions/v1');
+const { initializeApp } = require('firebase-admin/app');
+const { getAuth } = require('firebase-admin/auth');
+const { FieldValue, getFirestore } = require('firebase-admin/firestore');
 
 const { createAccountApi } = require('./account');
 const { createOrderApi } = require('./orders');
 const { checkTotal } = require('./orderTotals');
+const { createPaymentApi } = require('./payments');
 const { createProblemApi } = require('./problems');
 const { buildPushMessages, goneTokens, wantsPush } = require('./push');
+const { createSpamGuard } = require('./spam');
+const { createTeamApi } = require('./team');
 
-admin.initializeApp();
+initializeApp();
+const db = getFirestore();
+const auth = getAuth();
+const { HttpsError } = functions.https;
 
 // Mumbai, next to the database. Keep the same as FUNCTIONS_REGION in environments.js
 const here = functions.region('asia-south1');
+// App Check: only the real app, website and admin panel may call these. Off until all of them
+// send a valid proof; see docs/SECURITY.md. Set in functions/.env before deploying.
+const calls = here.runWith({ enforceAppCheck: process.env.REQUIRE_APP_CHECK === 'true', maxInstances: 20 }).https;
 
-const orders = createOrderApi({
-  db: admin.firestore(),
-  FieldValue,
-  HttpsError: functions.https.HttpsError,
-});
+const orders = createOrderApi({ db, FieldValue, HttpsError });
 
 /**
  * Orders and custom cake requests from the website, the app and the admin panel.
  * See orders.js. Direct saving from old app versions is still allowed in firestore.rules.
  */
-exports.placeOrder = here.https.onCall(orders.placeOrder);
-exports.requestCustomOrder = here.https.onCall(orders.requestCustomOrder);
-exports.trackOrder = here.https.onCall(orders.trackOrder);
+exports.placeOrder = calls.onCall(orders.placeOrder);
+exports.requestCustomOrder = calls.onCall(orders.requestCustomOrder);
+exports.trackOrder = calls.onCall(orders.trackOrder);
+
+/** Money that somebody of the bakery has seen in the real account. See payments.js. */
+const payments = createPaymentApi({ db, FieldValue, HttpsError });
+exports.confirmPayment = calls.onCall(payments.confirmPayment);
+exports.cancelPayment = calls.onCall(payments.cancelPayment);
+
+/** New roles, logins on a new device, lost phones. See team.js. */
+const team = createTeamApi({ db, auth, FieldValue, HttpsError });
+exports.reportLogin = calls.onCall(team.reportLogin);
+exports.resetTwoStep = calls.onCall(team.resetTwoStep);
+exports.watchAccess = here.firestore
+  .document('users/{uid}')
+  .onWrite((change, context) => team.watchAccess(context.eventId.replace(/\W/g, ''), context.params.uid, change.before.data(), change.after.data()));
+
+/** Stops an account that floods the chat, reviews or favourites. See spam.js. */
+const spam = createSpamGuard({
+  db,
+  tellOwners: (uid, count) => team.writeEvent(`flood_${uid}_${Date.now()}`, { type: 'flood', uid }, `A customer account wrote ${count} times in one hour and was stopped for an hour. Account: ${uid}`),
+});
+exports.countMessages = here.firestore
+  .document('chats/{chatId}/messages/{messageId}')
+  .onCreate((snap, context) => {
+    const { senderId, text } = snap.data();
+    // The welcome message is written by the app in the bakery's name
+    return senderId !== 'admin' || /^Welcome /.test(text || '') ? spam.countWrite(context.params.chatId.replace(/^chat_/, '')) : null;
+  });
+exports.countReviews = here.firestore.document('reviews/{id}').onCreate((snap) => spam.countWrite(snap.data().userId));
+exports.countFavorites = here.firestore.document('favorites/{id}').onCreate((snap) => spam.countWrite(snap.data().userId));
 
 /** "Delete my account" in the app and on the website. See account.js. */
-const accounts = createAccountApi({ db: admin.firestore(), auth: admin.auth(), HttpsError: functions.https.HttpsError });
-exports.deleteAccount = here.runWith({ timeoutSeconds: 300 }).https.onCall(accounts.deleteAccount);
+const accounts = createAccountApi({ db, auth, HttpsError });
+exports.deleteAccount = here.runWith({ timeoutSeconds: 300, enforceAppCheck: process.env.REQUIRE_APP_CHECK === 'true' }).https.onCall(accounts.deleteAccount);
 exports.finishDeletedOrder = here.firestore
   .document('orders/{orderId}')
   .onUpdate((change) => accounts.finishOrder(change.after.ref, change.after.data()));
 
 /** Crashes and errors of the app, without personal data. See problems.js. */
-const problems = createProblemApi({ db: admin.firestore(), FieldValue, HttpsError: functions.https.HttpsError });
-exports.reportProblem = here.https.onCall(problems.reportProblem);
+const problems = createProblemApi({ db, FieldValue, HttpsError });
+exports.reportProblem = calls.onCall(problems.reportProblem);
 
 /**
  * Helper to send messages via Expo Push API
@@ -75,7 +109,7 @@ async function sendExpoPushMessages(messages) {
 }
 // The app was removed from these phones
 const forgetTokens = (tokens) => Promise.all(tokens.map(async (token) => {
-  const users = await admin.firestore().collection('users').where('pushToken', '==', token).get();
+  const users = await db.collection('users').where('pushToken', '==', token).get();
   await Promise.all(users.docs.map((user) => user.ref.update({ pushToken: null })));
 }));
 
@@ -93,29 +127,31 @@ exports.broadcastNotification = here.firestore
     if (data.sent) {
       return null;
     }
+    // The customer may have deleted the notification in the meantime (code 5: not found)
+    const note = (result) => snap.ref.update(result).catch((error) => { if (error.code !== 5) throw error; });
 
     try {
       const tokens = await getPushTokens(data);
       const messages = buildPushMessages(data, tokens);
       if (messages.length === 0) {
-        return snap.ref.update({ sent: true, error: 'No tokens found' });
+        return note({ sent: true, error: 'No tokens found' });
       }
 
       const gone = await sendExpoPushMessages(messages);
       await forgetTokens(gone).catch((error) => console.error('Old push tokens were not removed:', error));
 
       // Update the document to mark it as sent
-      return snap.ref.update({ sent: true, sentAt: FieldValue.serverTimestamp() });
+      return note({ sent: true, sentAt: FieldValue.serverTimestamp() });
     } catch (error) {
       console.error('Error sending notification:', error);
-      return snap.ref.update({ sent: false, error: error.message });
+      return note({ sent: false, error: error.message });
     }
   });
 
 // 'all' means every customer; 'admin' is only shown in the admin panel
 async function getPushTokens(notification) {
   const { userId } = notification;
-  const users = admin.firestore().collection('users');
+  const users = db.collection('users');
   if (userId === 'all') {
     const snapshot = await users.get();
     return snapshot.docs.map((doc) => doc.data()).filter((user) => wantsPush(user, notification)).map((user) => user.pushToken);
@@ -136,13 +172,14 @@ exports.checkOrderTotal = here.firestore
     const order = snap.data();
     if (!order.orderNumber) await orders.numberOrder(snap.ref);
     if (order.source) return null; // priced by placeOrder
+    if (!order.customOrderId) await spam.countWrite(order.userId);
     // Orders made from a custom request have a price agreed with the bakery
     if (order.customOrderId) return null;
 
     const ids = [...new Set((order.products || []).map((item) => item.productId).filter(Boolean))];
     const products = {};
     await Promise.all(ids.map(async (id) => {
-      const doc = await admin.firestore().collection('products').doc(String(id)).get();
+      const doc = await db.collection('products').doc(String(id)).get();
       if (doc.exists) products[id] = doc.data();
     }));
 
@@ -151,38 +188,3 @@ exports.checkOrderTotal = here.firestore
     console.warn(`Order ${snap.id}: total ${order.totalAmount}, expected ${result.expectedTotal}`);
     return snap.ref.update({ totalMismatch: true, expectedTotal: result.expectedTotal });
   });
-
-/**
- * Stripe Payment Intent Creation
- */
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY || 'YOUR_STRIPE_SECRET_KEY');
-
-exports.createPaymentIntent = here.https.onCall(async (data, context) => {
-  if (!context.auth) {
-    throw new functions.https.HttpsError('unauthenticated', 'User must be logged in.');
-  }
-
-  const amount = data.amount; // amount in smallest currency unit (e.g. cents)
-  
-  if (!Number.isInteger(amount) || amount < 1) {
-    throw new functions.https.HttpsError('invalid-argument', 'Amount must be greater than 0.');
-  }
-
-  try {
-    const paymentIntent = await stripe.paymentIntents.create({
-      amount: amount,
-      currency: 'pkr',
-      automatic_payment_methods: {
-        enabled: true,
-      },
-    });
-
-    return {
-      clientSecret: paymentIntent.client_secret,
-    };
-  } catch (error) {
-    console.error('Stripe Error:', error);
-    throw new functions.https.HttpsError('internal', 'Unable to create payment intent.');
-  }
-});
-

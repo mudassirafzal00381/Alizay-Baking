@@ -38,15 +38,18 @@ export const compressImage = async (file) => {
   throw new Error('This picture is too large. Please choose a smaller one.');
 };
 
+// A picture that came from a customer. Only real photos: an SVG or a web page that calls itself a
+// picture could run a program inside the admin panel, and an https:// address could tell a
+// stranger when and where the bakery opened it.
+const PHOTO = /^data:(image\/(?:png|jpe?g|webp|gif));base64,([A-Za-z0-9+/]+={0,2})$/;
+export const customerPhoto = (source) => (typeof source === 'string' && PHOTO.test(source) ? source : null);
+
 // Browsers block opening `data:` addresses in a new tab, so convert them first
 export const openImage = (source) => {
-  if (!source) return;
-  let url = source;
-  const match = /^data:([^;,]+);base64,(.*)$/s.exec(source);
-  if (match) {
-    const bytes = Uint8Array.from(atob(match[2]), (char) => char.charCodeAt(0));
-    url = URL.createObjectURL(new Blob([bytes], { type: match[1] }));
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-  }
+  const match = PHOTO.exec(customerPhoto(source) || '');
+  if (!match) return;
+  const bytes = Uint8Array.from(atob(match[2]), (char) => char.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], { type: match[1] }));
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
   window.open(url, '_blank', 'noopener');
 };

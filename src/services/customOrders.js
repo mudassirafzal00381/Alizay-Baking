@@ -3,6 +3,7 @@ import { db } from '../firebase/config';
 import { buildCustomOrderProduct, getRequestDisplayData } from '../utils/customOrder';
 import { parsePrice, todayString } from '../utils/format';
 import { orderCode } from '../utils/orderStatus';
+import { advanceFor } from '../utils/pricing';
 import { notifyCustomer, sendBakeryMessage } from './chat';
 import { addHistory } from './orders';
 
@@ -39,6 +40,9 @@ export const convertRequest = async (request, form, person) => {
   const deliveryFee = isPickup ? 0 : Math.round(Number(form.deliveryCharges || 0));
   const orderRef = doc(collection(db, 'orders'));
 
+  const settings = (await getDoc(doc(db, 'settings', 'global'))).data();
+  const advanceRequired = advanceFor(settings, price + deliveryFee, true);
+
   // Both changes are saved together, so a request can never lose its order
   const batch = writeBatch(db);
   const lastChange = addHistory(batch, orderRef, person, { action: 'created', from: '', to: 'confirmed' });
@@ -61,6 +65,7 @@ export const convertRequest = async (request, form, person) => {
     deliveryFee,
     totalAmount: price + deliveryFee,
     advancePaid: 0,
+    advanceRequired,
     paymentMethod: form.paymentMethod,
     status: 'confirmed',
     isCustom: true,
@@ -77,7 +82,7 @@ export const convertRequest = async (request, form, person) => {
     const results = await Promise.allSettled([
       sendBakeryMessage(
         request.userId,
-        `🎉 Custom cake request has been approved and confirmed as Order ${shortId({ ...origin, id: orderRef.id })}!\nDelivery/Collection Date: ${form.date} (${form.timeSlot})`,
+        `🎉 Custom cake request has been approved and confirmed as Order ${shortId({ ...origin, id: orderRef.id })}!\nDelivery/Collection Date: ${form.date} (${form.timeSlot})${advanceRequired > 0 ? `\nAdvance to pay before we start: PKR ${advanceRequired.toLocaleString()}\n${settings.paymentAccounts || ''}` : ''}`,
         { preview: '🎉 Custom order confirmed!', userName: request.userName }
       ),
       notifyCustomer(request.userId, {

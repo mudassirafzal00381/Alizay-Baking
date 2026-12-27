@@ -21,10 +21,12 @@ const [part, parts] = (onlySizes ? '1/1' : process.argv[3] || '1/1').split('/').
 // Always the same order, so that the parts together cover everything exactly once
 const inThisPart = (jobs) => [...jobs].sort((a, b) => (a.place < b.place ? -1 : a.place > b.place ? 1 : a.index - b.index)).filter((_, i) => i % parts === part - 1);
 const out = (name) => path.join(root, 'node_modules/.cache/crawl', name);
-const serve = async (name, config) => {
+// The same limits for the browser as on Vercel: a page that breaks them shows up as an error
+const { headers: [{ headers: adminHeaders }] } = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
+const serve = async (name, config, headers = {}) => {
   const common = { configFile: false, mode: 'development', logLevel: 'error', ...config };
   await build({ ...common, build: { outDir: out(name), emptyOutDir: true, minify: false, reportCompressedSize: false, chunkSizeWarningLimit: 1e6, ...config.build } });
-  const server = await preview({ configFile: false, logLevel: 'error', root: config.root, build: { outDir: out(name) }, preview: { port: 0, host: '127.0.0.1' } });
+  const server = await preview({ configFile: false, logLevel: 'error', root: config.root, build: { outDir: out(name) }, preview: { port: 0, host: '127.0.0.1', headers } });
   return { url: `http://127.0.0.1:${server.httpServer.address().port}`, close: () => server.close() };
 };
 
@@ -36,7 +38,7 @@ const serveAdmin = () => serve('admin', {
     name: 'seed-first',
     transformIndexHtml: { order: 'pre', handler: (html) => html.replace('<script type="module"', '<script type="module" src="/tests/e2e/admin-seed.js"></script>\n    <script type="module"') },
   }],
-});
+}, Object.fromEntries(adminHeaders.map(({ key, value }) => [key, value])));
 
 const serveMobile = () => serve('mobile', {
   root: path.join(root, 'tests/e2e/mobile'),

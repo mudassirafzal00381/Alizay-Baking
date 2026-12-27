@@ -152,6 +152,7 @@ describe('custom order builder', () => {
     expect(requests).toHaveLength(1);
     expect(requests[0].deliveryDate).toBe(toLocalDateString(new Date(Date.now() + 86400000)));
     expect(requests[0].designImageUrl).toMatch(/^data:image\/jpeg/);
+    expect(listData('notifications')).toHaveLength(1); // written by the server, not a second time by the phone
     expect(screen.getByText('Request Sent!')).toBeInTheDocument();
   });
   it('still reports success when only the chat message failed', async () => {
@@ -181,6 +182,15 @@ describe('order tracking', () => {
     expect(screen.getByText('Waiting for Approval')).toBeInTheDocument();
     expect(screen.getByText('In Progress...')).toBeInTheDocument();
     expect(pageText()).not.toContain('Today,');
+  });
+  it('says what has to be paid in advance and where, until the money has arrived', async () => {
+    const due = { ...ORDER, totalAmount: 4000, advanceRequired: 2000 };
+    await open(OrderTrackingScreen, { orderId: 'o1' }, { 'orders/o1': due, 'settings/global': { paymentAccounts: 'Example Bank, PK00\nJazzCash, 0300' } });
+    expect(screen.getByText('Please pay PKR 2,000 in advance')).toBeInTheDocument();
+    expect(screen.getByText('We never ask for your OTP or PIN.')).toBeInTheDocument();
+    expect(screen.getByText('JazzCash, 0300')).toBeInTheDocument();
+    await act(async () => seed({ 'orders/o1': { ...due, advancePaid: 2000 } }));
+    expect(screen.queryByText(/in advance/)).toBeNull();
   });
   it('says "ready for pickup" for pickup orders', async () => {
     await open(OrderTrackingScreen, { orderId: 'o1' }, { 'orders/o1': { ...ORDER, fulfillmentType: 'pickup', status: 'out_for_delivery' } });

@@ -8,7 +8,7 @@ import { useAccess } from '../context/access';
 import { markOpened } from '../services/orders';
 import { getRequestDisplayData } from '../utils/customOrder';
 import { toDate } from '../utils/format';
-import { openImage } from '../utils/image';
+import { customerPhoto, openImage } from '../utils/image';
 import { getSourceKey, SOURCES } from '../utils/orderSource';
 import { isNewOrder, orderCode } from '../utils/orderStatus';
 import { useNavigate } from 'react-router-dom';
@@ -403,7 +403,7 @@ const CustomOrders = () => {
                   <div style={{ marginBottom: '1.5rem' }}>
                     <strong>Reference Design Image:</strong>
                     <div style={{ marginTop: '8px', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '6px', background: '#f8fafc', display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '180px' }}>
-                      {selectedReq.designImageUrl ? (
+                      {customerPhoto(selectedReq.designImageUrl) ? (
                         <img
                           src={selectedReq.designImageUrl}
                           alt="Design Reference"

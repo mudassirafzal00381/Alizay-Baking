@@ -1,4 +1,5 @@
 import { toNumber } from './format';
+import { customerPhoto } from './image';
 import { getSourceKey, sourceLabel, SOURCES } from './orderSource';
 import { orderCode, paymentLabel } from './orderStatus';
 
@@ -9,7 +10,7 @@ const money = (value) => `PKR ${Math.round(toNumber(value)).toLocaleString('en-U
 
 const itemRows = (order, details) => (order.products || order.items || []).map((item) => {
   const choice = item.customization || {};
-  const photo = /^(data:image\/|https:\/\/)/.test(choice.designImageUrl || '') ? choice.designImageUrl : '';
+  const photo = customerPhoto(choice.designImageUrl);
   return `<section><h2>${escapeHtml(item.quantity || 1)} × ${escapeHtml(item.productName || item.name)}${choice.size ? ` (${escapeHtml(choice.size)})` : ''}</h2>${details ? `
     ${row('Flavor', choice.flavor)}${row('Shape', choice.shape)}${row('Layers', choice.layers)}${row('Frosting', choice.frosting)}
     ${row('Theme', choice.theme || choice.themeColor)}${row('Decoration', choice.decoration)}

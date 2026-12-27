@@ -2,7 +2,9 @@
 // in-memory Firestore, so the app and the admin panel are tested with the real server rules.
 import accountModule from '../../functions/account.js';
 import ordersModule from '../../functions/orders.js';
+import paymentsModule from '../../functions/payments.js';
 import problemsModule from '../../functions/problems.js';
+import teamModule from '../../functions/team.js';
 import { state, write, clone, newId, remove, FieldOp, FirebaseError } from './store.js';
 
 export class HttpsError extends Error {
@@ -54,6 +56,7 @@ export const adminDb = {
         create: (ref, data) => { changes.push(() => { if (state().docs.has(ref.path)) throw new Error('already exists'); write('add', ref.path, data); }); },
         set: (ref, data) => { changes.push(() => write('set', ref.path, data)); },
         update: (ref, data) => { changes.push(() => write('update', ref.path, data, { merge: true, mustExist: true })); },
+        delete: (ref) => { changes.push(() => remove(ref.path)); },
       });
       const before = new Map(state().docs);
       try { changes.forEach((change) => change()); } catch (error) { state().docs = before; throw error; }
@@ -70,10 +73,15 @@ export const adminAuth = {
     if (!found) throw new FirebaseError('auth/user-not-found');
     state().accounts.delete(found[0]);
   },
+  updateUser: async (uid, { multiFactor }) => {
+    const account = [...state().accounts.values()].find((one) => one.uid === uid);
+    if (account && multiFactor?.enrolledFactors === null) delete account.secondStep;
+  },
+  revokeRefreshTokens: async (uid) => { state().calls.push({ op: 'revoke', path: uid }); },
 };
 
 const tools = { db: adminDb, auth: adminAuth, FieldValue, HttpsError };
-const api = { ...ordersModule.createOrderApi(tools), ...accountModule.createAccountApi(tools), ...problemsModule.createProblemApi(tools) };
+const api = { ...ordersModule.createOrderApi(tools), ...accountModule.createAccountApi(tools), ...problemsModule.createProblemApi(tools), ...paymentsModule.createPaymentApi(tools), ...teamModule.createTeamApi(tools) };
 
 export const getFunctions = () => ({ type: 'functions' });
 export const connectFunctionsEmulator = () => {};
@@ -91,7 +99,7 @@ export const httpsCallable = (_functions, name) => async (data) => {
   let result;
   try {
     result = await api[name](JSON.parse(JSON.stringify(data)), {
-      ...(user ? { auth: { uid: user.uid, token: { email: user.email, phone_number: user.phoneNumber, auth_time: user.loginAt } } } : {}),
+      ...(user ? { auth: { uid: user.uid, token: { email: user.email, phone_number: user.phoneNumber, auth_time: user.loginAt, firebase: user.secondFactor ? { sign_in_second_factor: user.secondFactor } : {} } } } : {}),
       ...(state().appId ? { app: { appId: state().appId } } : {}),
     });
   } catch (error) {

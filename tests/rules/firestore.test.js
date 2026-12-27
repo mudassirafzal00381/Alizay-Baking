@@ -28,12 +28,13 @@ describe('inventory', () => {
 describe('accounts and roles', () => {
   onlyFor('read one customer', ['customer', ...TEAM], (db) => getDoc(doc(db, 'users/customer')));
   onlyFor('list everyone', TEAM, (db) => all(db, 'users'));
-  onlyFor('make someone Staff', OWNERS, (db) => updateDoc(doc(db, 'users/other'), { role: 'staff' }));
-  onlyFor('block someone', OWNERS, (db) => updateDoc(doc(db, 'users/other'), { isBlocked: true }));
+  const signed = (person) => ({ accessChangedBy: person, accessChangedAt: serverTimestamp() });
+  onlyFor('make someone Staff', OWNERS, (db, person) => updateDoc(doc(db, 'users/other'), { role: 'staff', ...signed(person) }));
+  onlyFor('block someone', OWNERS, (db, person) => updateDoc(doc(db, 'users/other'), { isBlocked: true, ...signed(person) }));
   onlyFor('delete an account', OWNERS, (db) => deleteDoc(doc(db, 'users/other')));
 
   const profile = { uid: 'noProfile', name: 'New', email: 'new@example.test', phone: '03001234567', address: '', isBlocked: false };
-  allowed('register', () => setDoc(at('noProfile', 'users/noProfile'), { ...profile, createdAt: serverTimestamp() }));
+  allowed('register', () => setDoc(doc(shared.env.authenticatedContext('noProfile', { email: profile.email }).firestore(), 'users/noProfile'), { ...profile, createdAt: serverTimestamp() }));
   refused('register as Owner', () => setDoc(at('noProfile', 'users/noProfile'), { ...profile, role: 'owner' }));
   refused('register for somebody else', () => setDoc(at('noProfile', 'users/victim'), profile));
   allowed('change own name and phone', () => setDoc(at('customer', 'users/customer'), { name: 'Sara K', phone: '03007654321' }, { merge: true }));

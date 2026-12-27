@@ -1,8 +1,10 @@
 // The one place where orders are made, for the website, the app and the admin panel.
 // Everything that arrives here can have been changed on a phone or in a browser: the
 // server looks up prices, discount, stock and role itself and decides total, status and source.
+const { addOne, fingerprint, readCount } = require('./limits');
 const { CHANNELS, describeSource } = require('./source');
-const { deliveryFeeFor, getDiscount, isCake, lineTotal, toNumber } = require('./orderTotals');
+const { roleOfLogin } = require('./team');
+const { advanceFor, deliveryFeeFor, getDiscount, isCake, lineTotal, toNumber } = require('./orderTotals');
 
 const FIRST_NUMBER = 1001;
 const PAYMENT_METHODS = ['cod'];
@@ -13,6 +15,12 @@ const MAX_QUANTITY = 100;
 const MAX_POUNDS = 100;
 const MAX_CHARS = 900000; // Firestore refuses documents over 1 MB
 const MAX_WRONG_TRIES = 10; // for one order number, or one mobile number, in an hour
+const ORDERS_PER_DAY = 10; // from one account, or for one mobile number that is not confirmed
+const REQUESTS_PER_DAY = 10;
+const DAY = 86400000;
+const TOO_MANY = 'That is a lot of orders for one day. Please contact us on WhatsApp or by phone for more.';
+// Real photos only. An SVG or a web page can contain a program, a link can spy on who opens it.
+const PHOTO = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
 const PHONE_ERROR = 'Enter a valid mobile number, e.g. 0300-1234567';
 const PHOTOS_TOO_LARGE = 'The design photos in this order are too large. Please remove one or use smaller photos.';
 
@@ -35,14 +43,6 @@ const normalizePhone = (input) => {
   return /^03\d{9}$/.test(digits) ? digits : null;
 };
 
-// The same rule as src/context/access.js and firestore.rules
-const getRole = (profile) => {
-  if (!profile || profile.isBlocked) return null;
-  const role = typeof profile.role === 'string' ? profile.role.trim().toLowerCase() : '';
-  if (role === 'owner' || role === 'admin') return 'owner';
-  return role === 'staff' ? 'staff' : null;
-};
-
 // `db` and `FieldValue` come from firebase-admin; `HttpsError` from firebase-functions
 const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }) => {
   const refuse = (message, code = 'invalid-argument', details) => { throw new HttpsError(code, message, details); };
@@ -63,7 +63,7 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
   };
   const photo = (value) => {
     if (value === undefined || value === null || value === '') return null;
-    if (typeof value !== 'string' || !/^(data:image\/|https:\/\/)/.test(value)) refuse('The design photo could not be read. Please attach it again.');
+    if (typeof value !== 'string' || !PHOTO.test(value)) refuse('The design photo could not be read. Please attach it again.');
     return value;
   };
   const day = (value, now, days) => {
@@ -106,7 +106,21 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
     // A guest has no profile. Their number has been checked with a code by Firebase phone sign-in.
     const guestPhone = profile ? null : normalizePhone(token.phone_number);
     if (!profile && !guestPhone) refuse('Please log in or confirm your mobile number to place an order.', 'permission-denied');
-    return { uid, ref, profile, role: getRole(profile), guestPhone, email: token.email || '' };
+    const config = profile?.role ? (await tx.get(db.collection('security').doc('config'))).data() : null;
+    return { uid, ref, profile, role: roleOfLogin(profile, token, config), guestPhone, phoneByCode: normalizePhone(token.phone_number), email: token.email || '' };
+  };
+
+  // Nobody bakes ten cakes for the same stranger. Read before the first write; `use` counts this one.
+  const readDailyLimit = async (tx, most, names) => {
+    const now = clock().getTime();
+    const counted = [];
+    for (const name of names) {
+      const ref = db.collection('orderLimits').doc(await fingerprint(name));
+      const saved = await readCount(tx, ref, now, DAY);
+      if (saved.count >= most) refuse(TOO_MANY, 'resource-exhausted');
+      counted.push([ref, saved]);
+    }
+    return { use: () => counted.forEach(([ref, saved]) => addOne(tx, ref, saved)) };
   };
 
   const counterRef = db.collection('counters').doc('orders');
@@ -198,6 +212,7 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
     deliveryFee: order.deliveryFee,
     discount: order.discount,
     totalAmount: order.totalAmount,
+    advanceRequired: order.advanceRequired || 0,
   });
 
   const placeOrder = async (data, context) => {
@@ -238,6 +253,11 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
       // Someone standing in the shop does not have to give a number
       if (!phone && !(data.channel === 'walk_in' && !data.userPhone)) refuse(PHONE_ERROR);
 
+      // A number that was not confirmed with a code is a sign for the bakery to call first
+      const phoneVerified = !byStaff && Boolean(phone) && caller.phoneByCode === phone;
+      const limit = byStaff ? null : await readDailyLimit(tx, ORDERS_PER_DAY, [`account ${caller.uid}`, ...(phoneVerified ? [] : [`phone ${phone}`])]);
+      const settings = byStaff ? null : (await tx.get(db.collection('settings').doc('global'))).data();
+
       const products = {};
       for (const item of items) {
         if (item.productId === undefined && byStaff) continue;
@@ -267,6 +287,7 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
 
       const sameDay = details.deliveryDate <= bakeryDay(now);
       const status = byStaff ? 'confirmed' : sameDay ? 'waiting_for_approval' : 'placed';
+      const isCustom = lines.some(({ line }) => Boolean(line.customization.designImageUrl));
       const order = fit({
         ...details,
         orderNumber: number.orderNumber,
@@ -282,7 +303,8 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
         discount: 0,
         totalAmount,
         advancePaid: 0,
-        isCustom: lines.some(({ line }) => Boolean(line.customization.designImageUrl)),
+        ...(byStaff ? {} : { advanceRequired: advanceFor(settings, totalAmount, isCustom), phoneVerified }),
+        isCustom,
         status,
         lastChange: 'created',
       });
@@ -294,6 +316,7 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
         action: 'created', from: '', to: status, by: caller.uid, byName: caller.profile?.name || details.userName, at: stamp,
       });
       if (!byStaff) {
+        limit.use();
         if (caller.profile) tx.update(caller.ref, { orderCount: FieldValue.increment(1) });
         tx.create(db.collection('notifications').doc(), {
           userId: caller.uid,
@@ -342,7 +365,9 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
       const caller = await readCaller(tx, context);
       const existing = await tx.get(requestRef);
       if (existing.exists) return { requestId: requestRef.id, orderNumber: existing.data().orderNumber };
+      const limit = await readDailyLimit(tx, REQUESTS_PER_DAY, [`request ${caller.uid}`]);
       const number = await readNumber(tx);
+      limit.use();
       tx.create(requestRef, {
         ...request,
         orderNumber: number.orderNumber,
@@ -351,18 +376,15 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
         userPhone: caller.guestPhone || caller.profile?.phone || '',
         createdAt: FieldValue.serverTimestamp(),
       });
-      // The app tells the bakery itself, with a chat message
-      if (caller.guestPhone || client.platform === 'website') {
-        tx.create(db.collection('notifications').doc(), {
-          userId: 'admin',
-          title: 'New Custom Order 🛒',
-          body: `${caller.profile?.name || guestName || 'A guest'} has requested a custom order on the website.`,
-          type: 'custom_order',
-          customCakeId: requestRef.id,
-          isRead: false,
-          createdAt: FieldValue.serverTimestamp(),
-        });
-      }
+      tx.create(db.collection('notifications').doc(), {
+        userId: 'admin',
+        title: 'New Custom Order 🛒',
+        body: `${caller.profile?.name || guestName || 'A guest'} has requested a custom order${client.platform === 'website' ? ' on the website' : ''}.`,
+        type: 'custom_order',
+        customCakeId: requestRef.id,
+        isRead: false,
+        createdAt: FieldValue.serverTimestamp(),
+      });
       useNumber(tx, number);
       return { requestId: requestRef.id, orderNumber: number.orderNumber };
     });
@@ -376,10 +398,6 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
     tx.update(orderRef, { orderNumber: number.orderNumber });
     useNumber(tx, number);
   });
-
-  // SHA-256 with the built-in web version, because the page crawler runs this file in a browser
-  const fingerprint = async (what) => [...new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(what)))]
-    .map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
   // For guests: the order number together with the mobile number shows how far the order is.
   // Nobody may try out numbers until one fits, so wrong tries are counted for the order
@@ -423,6 +441,7 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
       deliveryTime: found.deliveryTime || '',
       totalAmount: toNumber(found.isCustomRequest ? found.quotePrice : found.totalAmount),
       advancePaid: toNumber(found.advancePaid),
+      advanceRequired: toNumber(found.advanceRequired),
       items: found.isCustomRequest
         ? [{ name: found.category || 'Custom Cake', quantity: 1, size: '' }]
         : (found.products || []).map((line) => ({ name: line.productName || 'Item', quantity: line.quantity || 1, size: line.isCake ? line.weight || '' : '' })),

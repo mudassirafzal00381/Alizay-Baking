@@ -8,6 +8,7 @@ import { AccessContext, getRole } from './context/access';
 import Layout from './components/Layout';
 import NoAccess from './components/NoAccess';
 import OwnerOnly from './components/OwnerOnly';
+import SecurityGate from './components/SecurityGate';
 import Dashboard from './pages/Dashboard';
 import Products from './pages/Products';
 import Orders from './pages/Orders';
@@ -87,7 +88,7 @@ function App() {
 
   return (
     <AccessContext.Provider value={{ user, profile, person: { uid: user.uid, name: profile.name }, role, isOwner: role === 'owner' }}>
-      <Router>
+      <SecurityGate user={user}><Router>
         <Routes>
           <Route path="/" element={<Layout />}>
             <Route index element={<Dashboard />} />
@@ -109,7 +110,7 @@ function App() {
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>
-      </Router>
+      </Router></SecurityGate>
     </AccessContext.Provider>
   );
 }

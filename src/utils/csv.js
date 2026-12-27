@@ -27,6 +27,7 @@ const COLUMNS = [
   ['Delivery time', (order) => order.deliveryTime || ''],
   ['Delivery fee', (order) => toNumber(order.deliveryFee)],
   ['Total', (order) => toNumber(order.totalAmount)],
+  ['Received', (order) => toNumber(order.advancePaid)],
   ['Campaign', (order) => [order.campaign?.source, order.campaign?.medium, order.campaign?.campaign].filter(Boolean).join(' / ')],
 ];
 

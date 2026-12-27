@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { collection, doc, getDocs, updateDoc } from 'firebase/firestore';
+import { collection, doc, getDocs, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { useSaveMutation } from '../utils/useSaveMutation';
 import { Loader2, Search, X } from 'lucide-react';
 import { getRole, useAccess } from '../context/access';
+import { resetSecondStep } from '../services/security';
 import { formatDay } from '../utils/format';
 
 const fetchUsersAndOrderCounts = async () => {
@@ -46,11 +47,13 @@ const Users = () => {
     mutationFn: ({ id, changes }) => {
       // An owner who removes their own access could lock everyone out
       if (id === me.uid) throw new Error('You cannot change your own access.');
-      return updateDoc(doc(db, 'users', id), changes);
+      if (changes.resetTwoStep) return resetSecondStep(id);
+      // Signed, so that the owners can be told who gave the access (functions/team.js)
+      return updateDoc(doc(db, 'users', id), { ...changes, accessChangedBy: me.uid, accessChangedAt: serverTimestamp() });
     },
     onError: (error) => {
       console.error('Error updating user:', error);
-      alert(error.code ? 'Failed to update the user. Please try again.' : error.message);
+      alert(error.code && !(error.code === 'functions/failed-precondition') ? 'Failed to update the user. Please try again.' : error.message);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['users'] })
   });
@@ -69,6 +72,12 @@ const Users = () => {
       ? `Unblock ${nameOf(user)}?`
       : `Block ${nameOf(user)}? They will be signed out of the app.`;
     if (window.confirm(question)) mutation.mutate({ id: user.id, changes: { isBlocked: !user.isBlocked } });
+  };
+
+  const resetTwoStep = (user) => {
+    if (window.confirm(`Reset two-step login of ${nameOf(user)}? Only do this when you have spoken to them yourself. They will be signed out everywhere.`)) {
+      mutation.mutate({ id: user.id, changes: { resetTwoStep: true } });
+    }
   };
 
   const term = searchTerm.trim().toLowerCase();
@@ -163,6 +172,11 @@ const Users = () => {
                       >
                         {user.isBlocked ? 'Unblock' : 'Block'}
                       </button>
+                      {roleOf(user) !== 'customer' && !isMe && (
+                        <button className="btn btn-glass" style={{ padding: '0.25rem 0.75rem', fontSize: '0.85rem', marginTop: '0.25rem' }} disabled={mutation.isPending} title="For somebody who has lost the phone with the codes" onClick={() => resetTwoStep(user)}>
+                          Reset 2-Step
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );

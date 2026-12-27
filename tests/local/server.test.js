@@ -104,6 +104,30 @@ describe('orders on the real server', () => {
   });
 });
 
+describe('money and access on the real server', () => {
+  it('lets only the bakery confirm money, once for every transaction ID', async () => {
+    const [first, second] = [await call('placeOrder', order({ channel: 'phone' }), { person: 'staff' }), await call('placeOrder', order({ channel: 'phone' }), { person: 'staff' })].map(({ result }) => result.orderId);
+    const pay = (orderId, person) => call('confirmPayment', { key: `pay-${orderId}`, orderId, amount: 500, method: 'raast', reference: `TX${run}` }, { person });
+    expect((await pay(first, 'customer')).error.status).toBe('PERMISSION_DENIED');
+    expect((await pay(first, null)).error.status).toBe('UNAUTHENTICATED');
+    expect((await pay(first, 'staff')).result).toEqual({ advancePaid: 500 });
+    expect((await pay(first, 'staff')).result).toEqual({ advancePaid: 500 });
+    expect((await pay(second, 'staff')).error).toMatchObject({ status: 'FAILED_PRECONDITION', details: { reason: 'used-before' } });
+    expect((await call('cancelPayment', { orderId: first, paymentId: `pay-${first}` }, { person: 'staff' })).error.status).toBe('PERMISSION_DENIED');
+  });
+
+  it('writes down a new role that nobody gave in the admin panel', async () => {
+    await addDocs({ [`users/x${run}`]: { name: `Thief ${run}`, role: 'owner' } });
+    const lines = async () => {
+      let texts;
+      await env.withSecurityRulesDisabled(async (context) => { texts = (await getDocs(collection(context.firestore(), 'securityEvents'))).docs.map((item) => item.data().text); });
+      return texts.join(' ');
+    };
+    await expect.poll(lines, { timeout: 45000 }).toContain(`Thief ${run} is now`);
+    expect(await lines()).toContain('not changed in the admin panel');
+  });
+});
+
 describe('deleting an account', () => {
   const person = { uid: `d${run}`, email: `d${run}@example.test` };
   beforeAll(async () => {
@@ -177,10 +201,10 @@ describe('orders at the same moment', () => {
   beforeAll(() => {
     process.env.FIRESTORE_EMULATOR_HOST ||= `127.0.0.1:${PORTS.firestore}`;
     const load = createRequire(new URL('../../functions/index.js', import.meta.url));
-    const app = load('firebase-admin').initializeApp({ projectId }, 'same-moment');
-    const { FieldValue } = load('firebase-admin/firestore');
+    const app = load('firebase-admin/app').initializeApp({ projectId }, 'same-moment');
+    const { FieldValue, getFirestore } = load('firebase-admin/firestore');
     class HttpsError extends Error {}
-    api = load('./orders.js').createOrderApi({ db: app.firestore(), FieldValue, HttpsError });
+    api = load('./orders.js').createOrderApi({ db: getFirestore(app), FieldValue, HttpsError });
   });
   const context = () => ({ auth: { uid: people.customer, token: {} } });
 
@@ -191,7 +215,7 @@ describe('orders at the same moment', () => {
   });
 
   it('gives eight orders eight different numbers', async () => {
-    const answers = await Promise.all(Array.from({ length: 8 }, () => api.placeOrder(order(), context())));
+    const answers = await Promise.all(Array.from({ length: 8 }, (_, i) => api.placeOrder(order(), { auth: { uid: `guest${run}${i}`, token: { phone_number: `+92300765432${i}` } } })));
     expect(new Set(answers.map((answer) => answer.orderNumber)).size).toBe(8);
   });
 });

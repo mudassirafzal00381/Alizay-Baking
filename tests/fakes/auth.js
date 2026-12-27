@@ -15,13 +15,39 @@ export const onAuthStateChanged = (_auth, callback) => {
   queueMicrotask(() => listener(state().currentUser));
   return () => { active = false; state().authListeners.delete(listener); };
 };
-export const signInWithEmailAndPassword = async (_auth, email, password) => {
-  const account = state().accounts.get(email);
-  if (!account || account.password !== password) throw new FirebaseError('auth/invalid-credential');
-  state().currentUser = { uid: account.uid, email, loginAt: now() };
+const enter = (email, account, extra) => {
+  state().currentUser = { uid: account.uid, email, loginAt: now(), emailVerified: account.emailVerified ?? true, ...extra };
   emit();
   return { user: state().currentUser };
 };
+export const signInWithEmailAndPassword = async (_auth, email, password) => {
+  const account = state().accounts.get(email);
+  if (!account || account.password !== password) throw new FirebaseError('auth/invalid-credential');
+  if (account.secondStep) throw Object.assign(new FirebaseError('auth/multi-factor-auth-required'), { email });
+  return enter(email, account);
+};
+
+// Two-step login. The right code is always 123456
+export const CODE = '123456';
+const checkCode = (code) => { if (code !== CODE) throw new FirebaseError('auth/invalid-verification-code'); };
+export const TotpMultiFactorGenerator = {
+  FACTOR_ID: 'totp',
+  generateSecret: async () => ({ secretKey: 'JBSWY3DPEHPK3PXP', generateQrCodeUrl: (email, name) => `otpauth://totp/${encodeURIComponent(name)}:${encodeURIComponent(email)}?secret=JBSWY3DPEHPK3PXP` }),
+  assertionForEnrollment: (_secret, code) => ({ code }),
+  assertionForSignIn: (_uid, code) => ({ code }),
+};
+const accountOf = (user) => [...state().accounts.values()].find(({ uid }) => uid === user.uid);
+export const multiFactor = (user) => ({
+  enrolledFactors: accountOf(user)?.secondStep ? [{ uid: 'factor', factorId: 'totp' }] : [],
+  getSession: async () => ({}),
+  enroll: async ({ code }) => { checkCode(code); accountOf(user).secondStep = true; },
+});
+export const getMultiFactorResolver = (_auth, { email }) => ({
+  hints: [{ uid: 'factor', factorId: 'totp' }],
+  resolveSignIn: async ({ code }) => { checkCode(code); return enter(email, state().accounts.get(email), { secondFactor: 'totp' }); },
+});
+export const getIdTokenResult = async (user) => ({ claims: { firebase: user.secondFactor ? { sign_in_second_factor: user.secondFactor } : {} } });
+export const sendEmailVerification = async (user) => { state().calls.push({ op: 'sendEmailVerification', path: user.email }); };
 export const createUserWithEmailAndPassword = async (_auth, email, password) => {
   if (state().accounts.has(email)) throw new FirebaseError('auth/email-already-in-use');
   const uid = newId();

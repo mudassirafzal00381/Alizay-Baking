@@ -7,7 +7,7 @@ import { notifyCustomer, sendBakeryMessage } from '../services/chat';
 import { sendQuote } from '../services/customOrders';
 import { getRequestDisplayData } from '../utils/customOrder';
 import { toDate } from '../utils/format';
-import { openImage } from '../utils/image';
+import { customerPhoto, openImage } from '../utils/image';
 import SourceBadge from '../components/SourceBadge';
 import { orderCode, statusLabel } from '../utils/orderStatus';
 import { Send, Loader2, MessageSquare, ShoppingBag, X, ArrowRight } from 'lucide-react';
@@ -310,7 +310,7 @@ const Messages = () => {
                           }}
                         >
                           {/* Render based on messageType */}
-                          {msg.messageType === 'image' && msg.imageUrl ? (
+                          {msg.messageType === 'image' && customerPhoto(msg.imageUrl) ? (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                               <img 
                                 src={msg.imageUrl} 
@@ -335,7 +335,7 @@ const Messages = () => {
                                 🍰 Custom Cake Request Details
                               </div>
                               <div style={{ fontSize: '0.9rem', whiteSpace: 'pre-line' }}>{msg.text}</div>
-                              {msg.imageUrl && (
+                              {customerPhoto(msg.imageUrl) && (
                                 <img 
                                   src={msg.imageUrl} 
                                   alt="Shared reference" 
@@ -532,7 +532,7 @@ const Messages = () => {
                   <div style={{ marginBottom: '1.25rem' }}>
                     <span style={{ fontSize: '0.85rem', fontWeight: '600' }}>Reference Image:</span>
                     <div style={{ marginTop: '6px', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '6px', background: '#f8fafc', display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '140px' }}>
-                      {activeCustomReq.designImageUrl ? (
+                      {customerPhoto(activeCustomReq.designImageUrl) ? (
                         <img 
                           src={activeCustomReq.designImageUrl} 
                           alt="Design Reference" 

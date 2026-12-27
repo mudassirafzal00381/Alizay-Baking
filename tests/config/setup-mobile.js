@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, vi } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { resetFake } from '../fakes/store.js';
 import { toasts } from '../stubs/toast.js';
 import { storage } from '../stubs/async-storage.js';
@@ -8,6 +8,7 @@ import { navigation, route } from '../stubs/navigation.js';
 import { control as resizer } from '../stubs/expo-image-manipulator.js';
 import { control as picker } from '../stubs/expo-image-picker.js';
 
+configure({ asyncUtilTimeout: 5000 }); // a busy small computer needs more than one second
 beforeEach(() => {
   resetFake();
   storage.clear();

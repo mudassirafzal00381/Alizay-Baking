@@ -78,6 +78,16 @@ describe('checkout', () => {
     expect(getData('users/u1').orderCount).toBe(1);
   });
 
+  it('shows the advance before ordering, the same as the server saves', async () => {
+    seed({ 'settings/global': { advancePercent: 50, advanceFrom: 500, paymentAccounts: 'Example Bank' } });
+    await openCheckout();
+    await goToPayment();
+    expect(screen.getAllByText(/we ask for PKR 275 in advance/).length).toBeGreaterThan(0);
+    await press(/Place Order/);
+    await waitFor(() => expect(listData('orders')).toHaveLength(1));
+    expect(listData('orders')[0].advanceRequired).toBe(275);
+  });
+
   it('creates a single order when Place Order is tapped twice quickly', async () => {
     await openCheckout();
     await goToPayment();

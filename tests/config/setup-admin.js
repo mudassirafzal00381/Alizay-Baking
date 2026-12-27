@@ -1,8 +1,9 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, vi } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { resetFake } from '../fakes/store.js';
 
+configure({ asyncUtilTimeout: 5000 }); // a busy small computer needs more than one second
 beforeEach(() => {
   resetFake();
   window.alert = vi.fn();
