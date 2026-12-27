@@ -411,7 +411,7 @@ const styles = StyleSheet.create({
   statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
   statusBadgeText: { color: COLORS.white, fontSize: 11, fontWeight: 'bold' },
   totalPrice: { fontSize: 16, fontWeight: 'bold', color: COLORS.primaryDark },
-  actionsRow: { flexDirection: 'row', justifyContent: 'flex-end' },
+  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8, justifyContent: 'flex-end' },
   primaryBtn: { backgroundColor: COLORS.primary, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16 },
   primaryBtnText: { color: COLORS.white, fontWeight: 'bold', fontSize: 13 },
   secondaryBtn: { backgroundColor: 'transparent', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: COLORS.primary },

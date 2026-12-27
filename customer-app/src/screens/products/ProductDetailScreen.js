@@ -5,7 +5,7 @@
 // CHAT ,Add to Cart, and Buy Now buttons)
 
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, Text, ScrollView, TouchableOpacity, TextInput, Dimensions, Share, Image, ActivityIndicator } from 'react-native';
+import { StyleSheet, View, Text, ScrollView, TouchableOpacity, TextInput, Dimensions, Share, Image, ActivityIndicator, KeyboardAvoidingView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -237,7 +237,7 @@ function ProductDetail() {
 
   // u Main Product Detail screen layout
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView style={styles.container} behavior="padding">
       {/* Scrollable product details page */}
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* Top big product photo with Back, Share, Favorite heart, and Discount badge */}
@@ -494,7 +494,7 @@ function ProductDetail() {
           </>
         )}
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

@@ -28,7 +28,7 @@ import { askForRating } from '../../customer-app/src/utils/rating';
 import { findAgain } from '../../customer-app/src/utils/reorder';
 import { isOlder } from '../../customer-app/src/utils/version';
 import { failNext, getData, listData, seed, signInAs, state } from '../fakes/store.js';
-import { storage } from '../stubs/async-storage.js';
+import { limits, storage } from '../stubs/async-storage.js';
 import { control as store } from '../stubs/expo-store-review.js';
 import { navigation, route } from '../stubs/navigation.js';
 import { toasts } from '../stubs/toast.js';
@@ -87,6 +87,58 @@ describe('without a login', () => {
     const saved = JSON.parse(storage.get('@bakery_cart:u1'));
     expect(saved.map((item) => [item.productId, item.quantity])).toEqual([['p1', 3], ['p2', 1]]);
     expect(JSON.parse(storage.get('@bakery_cart:guest') || '[]')).toEqual([]);
+  });
+});
+
+describe('a phone with little storage', () => {
+  afterEach(() => { limits.full = false; });
+  const Lines = () => useCart().cartItems.map((item) => <p key={item.cartItemId}>{`${item.productId} x${item.quantity} ${item.image ? 'with photo' : 'no photo'}`}</p>);
+
+  it('keeps both carts at login when nothing can be saved, and does not add them twice later', async () => {
+    seed({ 'users/u1': USER });
+    saveCart([cartItem('p1', COOKIE)]);
+    storage.set('@bakery_cart:guest', JSON.stringify([cartItem('p2', CAKE)]));
+    const first = renderApp(<Lines />);
+    await settle();
+    limits.full = true;
+    await act(async () => { signInAs('u1'); });
+    await settle(20);
+    expect(pageText()).toMatch(/p1 x1/);
+    expect(pageText()).toMatch(/p2 x1/);
+    first.unmount();
+
+    limits.full = false; // room again: the next start of the app
+    for (let start = 0; start < 2; start += 1) {
+      const again = renderApp(<Lines />);
+      await settle(20);
+      expect(pageText()).toMatch(/p1 x1 .*p2 x1 /);
+      again.unmount();
+    }
+  });
+
+  it('brings back a cart of many cakes with photos after the app was closed', async () => {
+    const photo = `data:image/jpeg;base64,${'A'.repeat(390000)}`; // the admin panel allows 400,000
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+    seed(Object.fromEntries(ids.map((id) => [`products/${id}`, { ...COOKIE, name: id, image: photo }])));
+    signedIn();
+    const Add = () => { const { addToCart } = useCart(); return <button onClick={() => ids.forEach((id) => addToCart({ id, ...COOKIE, image: photo }))}>fill</button>; };
+    const first = renderApp(<Add />);
+    await settle();
+    await press('fill');
+    first.unmount();
+
+    renderApp(<Lines />);
+    await settle(20);
+    for (const id of ids) expect(pageText()).toContain(`${id} x1 with photo`);
+  });
+});
+
+describe('the keyboard', () => {
+  it('has room on every page and window with a text field', () => {
+    const files = fs.readdirSync('customer-app/src', { recursive: true }).map((name) => `customer-app/src/${name}`.replace(/\\/g, '/')).filter((name) => name.endsWith('.js'));
+    const covered = files.filter((name) => { const code = fs.readFileSync(name, 'utf8'); return /<TextInput/.test(code) && !/<KeyboardAvoidingView/.test(code); });
+    // the search field is at the top of the page, above the keyboard
+    expect(covered).toEqual(['customer-app/src/screens/home/HomeScreen.js']);
   });
 });
 

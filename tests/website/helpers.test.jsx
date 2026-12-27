@@ -1,15 +1,18 @@
 // @vitest-environment jsdom
 // Dates, contact links and facts for Google on the website, and what it keeps in the browser.
 import { render } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { deliveryAreas, international, openingTimes, whatsappLink } from '../../website/src/lib/contact.js';
 import { bakeryData, productData } from '../../website/src/lib/data.js';
 import { androidLinks, appleLinks, jsonOrNothing } from '../../website/src/lib/appLinks.js';
 import { idInPath, productPath } from '../../website/src/lib/format.js';
 import { dayChoices, hourChoices } from '../../website/src/lib/slots.js';
 import { addToCart, readCart, setQuantity } from '../../website/src/lib/client/cart.js';
+import Footer from '../../website/src/components/Footer.js';
 import Facts from '../../website/src/components/Facts.js';
 
+// Next.js brings its own React, which cannot be mixed with the one of the tests
+vi.mock('../../website/node_modules/next/link.js', () => ({ default: ({ prefetch: _, ...rest }) => <a {...rest} /> }));
 beforeEach(() => localStorage.clear());
 
 describe('links that open the app', () => {
@@ -55,6 +58,14 @@ it('finds a product again from its address, whatever its name and id are', () =>
   for (const id of ['abc--def', 'A1b2', 'x-y']) {
     expect(idInPath(productPath({ id, name: 'Rose & "Oud" -- Cake / 2' }).split('/').at(-1))).toBe(id);
   }
+});
+
+it('invites to the app only when it is in a store', () => {
+  const none = render(<Footer settings={{ storeName: 'Alizay Baking', playStoreLink: 'soon' }} />);
+  expect(none.container.textContent).not.toMatch(/Get the app/);
+  none.unmount();
+  const { getByLabelText } = render(<Footer settings={{ storeName: 'Alizay Baking', playStoreLink: 'https://play.google.com/store/apps/details?id=com.alizaybaking.app' }} />);
+  expect([...getByLabelText('Get the app').querySelectorAll('a')].map((link) => link.textContent)).toEqual(['Google Play']);
 });
 
 describe('facts for Google', () => {

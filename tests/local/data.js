@@ -8,7 +8,7 @@ const projectId = PROJECTS.local.projectId;
 // Shop details and products with photos, so that the website looks like a real one
 const EXAMPLE_SHOP = {
   'settings/global': {
-    ...DOCS['settings/global'], storeName: 'Alizay Baking', email: 'shop@example.test', phone: '03001234567', whatsapp: '03001234567',
+    ...DOCS['settings/global'], storeName: 'Alizay Baking', playStoreLink: 'https://play.google.com/store/apps/details?id=com.alizaybaking.app', email: 'shop@example.test', phone: '03001234567', whatsapp: '03001234567',
     instagram: 'https://instagram.com/example', facebook: 'https://facebook.com/example', address: 'Shop 1, Example Street', foodLicence: 'EXAMPLE-1',
     openTime: '09:00', closeTime: '21:00', deliveryAreas: 'Area One\nArea Two',
     customPricingTiers: [{ id: 'a', name: 'Standard sponge and cream', price: 1200 }, { id: 'b', name: 'Fondant art', price: 2000 }],

@@ -63,7 +63,8 @@ const CategoryCard = ({ category, onPress }) => {
 const styles = StyleSheet.create({
   card: {
     width: CARD_WIDTH,
-    height: 90,
+    minHeight: 90, // grows with large letters
+    padding: 6,
     backgroundColor: COLORS.cardBg,
     borderRadius: 16,
     borderWidth: 1,
@@ -85,6 +86,7 @@ const styles = StyleSheet.create({
   name: {
     fontSize: 12,
     fontWeight: 'bold',
+    textAlign: 'center',
     color: COLORS.black,
   },
 });

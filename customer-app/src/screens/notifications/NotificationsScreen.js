@@ -162,11 +162,11 @@ const styles = StyleSheet.create({
   // Screen layout and top header bar styles
   container: { flex: 1, backgroundColor: COLORS.white },
   header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: SIZES.spacingMd, paddingVertical: SIZES.spacingSm,
   },
   backBtn: { padding: 8, marginRight: SIZES.spacingSm },
-  headerTitle: { fontSize: 28, fontWeight: '900', color: COLORS.black, letterSpacing: -0.5, flex: 1 },
+  headerTitle: { fontSize: 28, fontWeight: '900', color: COLORS.black, letterSpacing: -0.5, flexGrow: 1 },
   markAllText: { color: COLORS.primaryDark, fontSize: 13, fontWeight: 'bold' },
   // Horizontal filter tabs (All, Orders, Promotions, Messages) styles
   filterContainer: { paddingVertical: SIZES.spacingSm },
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 14, color: COLORS.gray, fontWeight: '500', marginBottom: 2 },
   titleUnread: { color: COLORS.black, fontWeight: 'bold' },
   body: { fontSize: 13, color: COLORS.gray, marginBottom: 4, lineHeight: 18 },
-  time: { fontSize: 11, color: COLORS.lightGray, fontWeight: '500' },
+  time: { fontSize: 11, color: COLORS.gray, fontWeight: '500' },
   rightContainer: { alignItems: 'flex-end', justifyContent: 'center' },
   unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.primary, marginBottom: 8 },
   chevron: { fontSize: 20, color: COLORS.gray },

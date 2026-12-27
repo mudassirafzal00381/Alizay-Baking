@@ -13,7 +13,7 @@ const SectionHeader = ({ title, actionLabel, onAction, uppercase, primaryAction 
   return (
     <View style={styles.container}>
       {/* Left vertical bar and section title */}
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
         <View style={styles.verticalBar} />
         <Text style={[styles.title, uppercase && { textTransform: 'uppercase' }]}>{title}</Text>
       </View>
@@ -49,6 +49,7 @@ const styles = StyleSheet.create({
     borderRadius: 2
   },
   title: {
+    flexShrink: 1, // large letters go to the next line
     fontSize: 20,
     fontWeight: '900',
     color: '#111827',
@@ -56,6 +57,7 @@ const styles = StyleSheet.create({
     textTransform: 'capitalize',
   },
   actionBtn: {
+    marginLeft: 8,
     backgroundColor: '#f3f4f6',
     paddingHorizontal: 12,
     paddingVertical: 6,

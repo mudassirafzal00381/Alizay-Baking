@@ -72,6 +72,39 @@ export const runJobs = async (tabs, jobs, run) => {
   }));
 };
 
+// Makes all letters larger, like the setting of the phone, and finds text that is cut off or
+// runs out of its button. Shortened text with "…" and lists that scroll sideways are fine.
+export const checkText = async (tab, scale) => {
+  const cut = await tab.page.evaluate((times) => {
+    const texts = [...document.querySelectorAll('#root *')].filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && [...el.childNodes].some((node) => node.nodeType === 3 && node.data.trim()));
+    if (times !== 1) {
+      const sizes = texts.map((el) => { const { fontSize, lineHeight } = getComputedStyle(el); return [parseFloat(fontSize), parseFloat(lineHeight)]; });
+      texts.forEach((el, i) => { el.style.fontSize = `${sizes[i][0] * times}px`; if (sizes[i][1]) el.style.lineHeight = `${sizes[i][1] * times}px`; });
+    }
+    const found = [];
+    for (const el of texts) {
+      const own = getComputedStyle(el);
+      if (own.textOverflow === 'ellipsis' || own.webkitLineClamp !== 'none') continue;
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const box = range.getBoundingClientRect();
+      if (!box.width) continue;
+      const say = (why) => found.push(`${why}: "${el.innerText.trim().slice(0, 40)}"`);
+      for (let up = el.parentElement, sideways = false; up && up.id !== 'root'; up = up.parentElement) {
+        const style = getComputedStyle(up);
+        const around = up.getBoundingClientRect();
+        if (/auto|scroll/.test(style.overflowX) && up.scrollWidth > up.clientWidth + 1) sideways = true;
+        if (/auto|scroll/.test(style.overflowY)) { if (!sideways && box.right > around.right + 2) say('cut at the side'); break; }
+        const visibleBox = style.backgroundColor !== 'rgba(0, 0, 0, 0)' || style.borderTopWidth !== '0px' || style.overflowY === 'hidden';
+        if (visibleBox && around.height > 0 && (box.bottom > around.bottom + 3 || box.top < around.top - 3)) { say('higher than its box'); break; }
+        if (visibleBox && !sideways && (box.right > around.right + 3 || box.left < around.left - 3)) { say('wider than its box'); break; }
+      }
+    }
+    return [...new Set(found)];
+  }, scale);
+  cut.forEach((text) => report(tab.place, `TEXT ${text} (small phone${scale === 1 ? '' : ', large letters'})`));
+};
+
 export const settle = (page) => page.waitForTimeout(150);
 const CLICKABLE = 'button:not([disabled]), a[href], [role="button"], [tabindex="0"]:not(svg)';
 

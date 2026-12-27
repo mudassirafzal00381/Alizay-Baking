@@ -13,10 +13,11 @@ import { chromium } from 'playwright';
 import react from '@vitejs/plugin-react';
 import { build, preview } from 'vite';
 import { fakeFirebase, mobileAliases, mobileSource, root } from '../config/aliases.js';
-import { clickAt, listClickable, openTab, printProblems, problems, report, runJobs, settle, WORKERS } from './browser.js';
+import { checkText, clickAt, listClickable, openTab, printProblems, problems, report, runJobs, settle, WORKERS } from './browser.js';
 
 process.env.NODE_ENV = 'development'; // React prints its warnings only in this mode
-const [part, parts] = (process.argv[3] || '1/1').split('/').map(Number);
+const onlySizes = process.argv[3] === 'sizes'; // npm run crawl mobile sizes: only the small phone with large text
+const [part, parts] = (onlySizes ? '1/1' : process.argv[3] || '1/1').split('/').map(Number);
 // Always the same order, so that the parts together cover everything exactly once
 const inThisPart = (jobs) => [...jobs].sort((a, b) => (a.place < b.place ? -1 : a.place > b.place ? 1 : a.index - b.index)).filter((_, i) => i % parts === part - 1);
 const out = (name) => path.join(root, 'node_modules/.cache/crawl', name);
@@ -129,22 +130,38 @@ const crawlMobile = async (browser, summary) => {
     ...[...names('AppNavigator.js'), ...names('BottomTabNavigator.js')].filter((name) => name !== 'Splash').flatMap((name) => ['customer', ''].map((user) => ({ user, name }))),
   ].flatMap((screen) => (params[screen.name] || [undefined]).map((p) => ({ ...screen, params: p, place: `mobile ${screen.user || 'visitor'} ${screen.name}${p ? ` ${JSON.stringify(p).slice(0, 50)}` : ''}` })));
 
-  for (const user of ['customer', '']) {
+  const open = async (tab, { name, params: p }) => {
+    await tab.page.goto(url);
+    await tab.page.waitForFunction(() => globalThis.__nav?.isReady(), null, { timeout: 10000 });
+    await tab.page.evaluate(({ screen, values }) => {
+      // a new history, so that the welcome page cannot move on in the middle of a check
+      const routes = [{ name: 'MainTabs', ...(/Tab$/.test(screen) ? { params: { screen } } : {}) }];
+      if (!/Tab/.test(screen)) routes.push({ name: screen, params: values });
+      globalThis.__nav.resetRoot({ index: routes.length - 1, routes });
+    }, { screen: name, values: p });
+    await tab.page.waitForTimeout(450); // sliding in
+  };
+
+  // A small phone, first with normal and then with large letters
+  if (part === 1) {
+    for (const user of ['customer', '']) {
+      const tabs = await Promise.all(Array.from({ length: WORKERS }, () => openTab(browser, url, user, { width: 320, height: 568 })));
+      await runJobs(tabs, screens.filter((s) => s.user === user), async (tab, screen) => {
+        await open(tab, screen);
+        await checkText(tab, 1);
+        await checkText(tab, 1.3);
+        if (process.env.SHOTS) await tab.page.screenshot({ path: path.join(process.env.SHOTS, `small_${screen.place.replace(/\W+/g, '_').slice(0, 60)}.png`) });
+        summary.pages += 1;
+      });
+      await Promise.all(tabs.map((tab) => tab.page.context().close()));
+    }
+  }
+
+  for (const user of onlySizes ? [] : ['customer', '']) {
     const tabs = await Promise.all(Array.from({ length: WORKERS }, () => openTab(browser, url, user, { width: 390, height: 800 })));
-    const load = async (tab, { name, params: p }) => {
-      await tab.page.goto(url);
-      await tab.page.waitForFunction(() => globalThis.__nav?.isReady(), null, { timeout: 10000 });
-      await tab.page.evaluate(({ screen, values }) => {
-        // a new history, so that the welcome page cannot move on in the middle of a check
-        const routes = [{ name: 'MainTabs', ...(/Tab$/.test(screen) ? { params: { screen } } : {}) }];
-        if (!/Tab/.test(screen)) routes.push({ name: screen, params: values });
-        globalThis.__nav.resetRoot({ index: routes.length - 1, routes });
-      }, { screen: name, values: p });
-      await tab.page.waitForTimeout(450); // sliding in
-    };
     const clicks = [];
     await runJobs(tabs, screens.filter((s) => s.user === user), async (tab, screen) => {
-      await load(tab, screen);
+      await open(tab, screen);
       const current = await tab.page.evaluate(() => globalThis.__nav.getCurrentRoute().name);
       if (current !== screen.name && screen.name !== 'MainTabs') report(screen.place, `SCREEN DID NOT OPEN (${current})`);
       await tab.check();
@@ -158,7 +175,7 @@ const crawlMobile = async (browser, summary) => {
     const unique = inThisPart(clicks.filter((job) => job.screen.params === undefined || job.label === 'DIV' || !clicks.some((other) => other !== job && other.screen.name === job.screen.name && other.label === job.label && other.place < job.place)))
       .filter((job) => { const key = `${job.place}|${job.label === 'DIV' ? job.index : ''}`; return !seen.has(key) && seen.add(key); });
     await runJobs(tabs, unique, async (tab, job) => {
-      await load(tab, job.screen);
+      await open(tab, job.screen);
       await clickAt(tab.page, job);
       await tab.page.waitForTimeout(250);
       await tab.check();

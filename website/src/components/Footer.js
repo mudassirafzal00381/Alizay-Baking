@@ -15,6 +15,12 @@ const Footer = ({ settings }) => {
   const apps = [['Google Play', webLink(settings.playStoreLink)], ['App Store', webLink(settings.appStoreLink)]].filter(([, link]) => link);
   return (
     <footer className="foot">
+      {apps.length > 0 && (
+        <aside className="get-app" aria-label="Get the app">
+          <p><strong>Get the app</strong> Order again in two taps and follow your order.</p>
+          <p>{apps.map(([name, link]) => <a key={name} href={link} target="_blank" rel="noopener">{name}</a>)}</p>
+        </aside>
+      )}
       <div className="shop">
         <h2>{settings.storeName}</h2>
         {settings.address && <p>{settings.address}</p>}
@@ -26,10 +32,9 @@ const Footer = ({ settings }) => {
       {PAGES.map(([name, links]) => (
         <nav key={name} aria-label={name}><h3>{name}</h3><ul>{links.map(([href, label]) => <li key={href}><Link href={href} prefetch={false}>{label}</Link></li>)}</ul></nav>
       ))}
-      {(social.length > 0 || apps.length > 0) && (
+      {social.length > 0 && (
         <p className="elsewhere">
-          {apps.length > 0 && <span>Get the app: </span>}
-          {[...apps, ...social].map(([name, link]) => <a key={name} href={link} target="_blank" rel="noopener">{name}</a>)}
+          {social.map(([name, link]) => <a key={name} href={link} target="_blank" rel="noopener">{name}</a>)}
         </p>
       )}
     </footer>

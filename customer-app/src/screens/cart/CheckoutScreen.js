@@ -659,6 +659,8 @@ const styles = StyleSheet.create({
   // Step Progress Bar
   progressContainer: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 8,
     justifyContent: 'center',
     paddingHorizontal: SIZES.spacingMd,
     paddingBottom: SIZES.spacingMd,

@@ -10,6 +10,7 @@ import Toast from 'react-native-toast-message';
 import { useAuth } from './AuthContext';
 import { isCake, getMultiplier, calculateCartTotals } from '../utils/pricing';
 import { STORAGE_KEYS, loadUserList, saveUserList } from '../utils/userStorage';
+import { getProductById } from '../firebase/productService';
 
 // Cart context
 const CartContext = createContext();
@@ -27,15 +28,36 @@ const mergeLine = (list, line) => {
     : [...list, line];
 };
 
+// Android cannot read an entry over 2 MB again, and photos of the menu are saved as long texts.
+// They are left out here and taken from the menu when the app opens.
+const withoutMenuPhoto = (item) => (String(item.image || '').startsWith('data:') ? { ...item, image: null, photoFromMenu: true } : item);
+const saveCart = (uid, items) => saveUserList(STORAGE_KEYS.cart, uid, items.map(withoutMenuPhoto));
+const loadMenuPhotos = async (items) => {
+  const ids = [...new Set(items.filter(item => item.photoFromMenu && !item.image).map(item => item.productId))];
+  const products = await Promise.all(ids.map(getProductById));
+  return Object.fromEntries(products.filter(product => product?.image).map(product => [product.id, product.image]));
+};
+
 // What a visitor puts into the cart before signing in moves into the cart of the account
+let visitorCartIsKept = false; // it is already in the cart of the account, but could not be removed yet
+const clearVisitorCart = async () => {
+  await saveCart(null, []);
+  visitorCartIsKept = false;
+};
 const loadCart = async (uid) => {
   const saved = await loadUserList(STORAGE_KEYS.cart, uid);
   if (!uid) return saved;
   const asVisitor = await loadUserList(STORAGE_KEYS.cart, null);
   if (asVisitor.length === 0) return saved;
   const together = asVisitor.reduce(mergeLine, saved);
-  await saveUserList(STORAGE_KEYS.cart, uid, together);
-  await saveUserList(STORAGE_KEYS.cart, null, []);
+  try {
+    await saveCart(uid, together);
+    await clearVisitorCart();
+  } catch (error) {
+    // The storage of the phone is full: nothing is lost while the app is open
+    visitorCartIsKept = true;
+    console.warn('The cart could not be saved:', error?.message);
+  }
   if (saved.length > 0) Toast.show({ type: 'info', text1: 'Your carts were put together', text2: 'Items from your last visit are in the cart too.' });
   return together;
 };
@@ -60,7 +82,13 @@ export const CartProvider = ({ children }) => {
     loadCart(uid)
       .then(stored => {
         // Keep anything added while the saved cart was still loading
-        if (active) setCartItems(prev => [...stored, ...prev]);
+        if (!active) return;
+        setCartItems(prev => [...stored, ...prev]);
+        loadMenuPhotos(stored)
+          .then(photos => {
+            if (active && Object.keys(photos).length > 0) setCartItems(prev => prev.map(item => (item.image ? item : { ...item, image: photos[item.productId] || null })));
+          })
+          .catch(error => console.warn('Photos of the cart could not be loaded:', error?.message));
       })
       .catch(error => console.error('Error loading cart:', error))
       .finally(() => {
@@ -74,7 +102,8 @@ export const CartProvider = ({ children }) => {
   // Save every cart change to phone storage
   useEffect(() => {
     if (isLoading || loadedFor.current !== uid) return;
-    saveUserList(STORAGE_KEYS.cart, uid, cartItems)
+    saveCart(uid, cartItems)
+      .then(() => { if (uid && visitorCartIsKept) return clearVisitorCart(); })
       .catch(error => console.error('Error saving cart:', error));
   }, [cartItems, isLoading, uid]);
 

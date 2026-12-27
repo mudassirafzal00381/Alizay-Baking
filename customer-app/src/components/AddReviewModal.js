@@ -8,7 +8,7 @@
 
 // Imports
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Modal, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Modal, ActivityIndicator, KeyboardAvoidingView, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../constants/colors';
 
@@ -49,8 +49,8 @@ const AddReviewModal = ({ visible, onClose, onSubmit }) => {
   // u Review popup layout
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.modalContent}>
+      <KeyboardAvoidingView style={styles.overlay} behavior="padding">
+        <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled">
           {/* Header with title and close button */}
           <View style={styles.header}>
             <Text style={styles.title}>Add a Review</Text>
@@ -87,8 +87,8 @@ const AddReviewModal = ({ visible, onClose, onSubmit }) => {
           <TouchableOpacity style={styles.submitBtn} onPress={handleSubmit} disabled={loading}>
             {loading ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.submitText}>Submit Review</Text>}
           </TouchableOpacity>
-        </View>
-      </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };
