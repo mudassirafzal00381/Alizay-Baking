@@ -32,14 +32,15 @@ export default function PrivacyScreen() {
       {/* Scrollable Privacy Policy text sections */}
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Policy last updated date */}
-        <Text style={styles.lastUpdated}>Last Updated: Dec 26, 2026</Text>
+        <Text style={styles.lastUpdated}>Last Updated: Dec 27, 2026</Text>
 
         {/* Section 1: What personal details the app collects */}
         <Text style={styles.heading}>1. Data Collection</Text>
         <Text style={styles.paragraph}>
-          We collect personal information necessary to process your orders and provide a seamless experience. This includes your name, email address, phone number, and delivery address. If you allow notifications, we save a device push token to send you order updates. Pictures reach us only when you choose or take one yourself.
+          We collect personal information necessary to process your orders and provide a seamless experience. This includes your name, email address, phone number, and delivery address with the landmark and map link, if you add them. If you allow notifications, we save a device push token to send you order updates. Pictures reach us only when you choose or take one yourself.
           {"\n"}{"\n"}You can see the menu and the prices without an account.
           {"\n"}{"\n"}When the app has an error, it sends us the kind of error, the place in the app, the phone system and the app version. This report contains nothing about you.
+          {"\n"}{"\n"}We count how many people open the app, look at a product, the cart and the checkout. These are only daily numbers, without anything about you or your phone except whether it is Android or iPhone.
         </Text>
 
         {/* Section 2: How customer data is used for orders and chat */}
@@ -50,6 +51,7 @@ export default function PrivacyScreen() {
           {"\n"}• Communicate with you regarding your order status.
           {"\n"}• Provide customer support via the in-app chat.
           {"\n"}• Send you offers, but only if you switch them on under Account, Notifications. You can switch them off again at any time.
+          {"\n"}• Write to you on WhatsApp about an order, but only if you ask for it at the checkout.
         </Text>
 
         {/* Section 3: How data is safely stored on Firebase */}

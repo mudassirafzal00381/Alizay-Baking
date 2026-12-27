@@ -26,6 +26,8 @@ describe('the own profile', () => {
   allowed('everything the app saves', () => me({
     name: 'Sara K', phone: '03001234567', address: 'House 1', pushToken: 'ExponentPushToken[1]', tokenUpdatedAt: serverTimestamp(), orderCount: 3, readBroadcasts: ['a', 'b'], notificationsEnabled: true, offersEnabled: false,
   }));
+  allowed('offers on WhatsApp, on and off', async () => { await me({ whatsappOffers: true }); await me({ whatsappOffers: false }); });
+  refused('something else as the wish for offers', () => me({ whatsappOffers: 'yes' }));
   allowed('remove the phone from push messages', () => me({ pushToken: null }));
   refused('a new account with a role', () => setDoc(at('noProfile', 'users/noProfile'), { uid: 'noProfile', name: 'X', role: 'owner' }));
   refused('a new account with other things', () => setDoc(at('noProfile', 'users/noProfile'), { uid: 'noProfile', name: 'X', credit: 1 }));
@@ -145,4 +147,11 @@ describe('guessing', () => {
   it('and cannot list what belongs to others', async () => {
     for (const name of ['orders', 'customOrders', 'users', 'chats', 'orderLimits', 'muted', 'writeCounts', 'teamDevices', 'paymentReferences', 'counters']) await assertFails(getDocs(collection(as.other, name)));
   });
+});
+
+describe('the daily counts of visits', () => {
+  const place = 'visitCounts/2026-12-27';
+  onlyFor('reading them', TEAM, (db) => getDoc(doc(db, place)));
+  refused('nobody changes them, not even the owner', () => setDoc(at('owner', place), { total: 1 }));
+  refused('a customer raises them', () => setDoc(at('customer', place), { total: 1 }));
 });

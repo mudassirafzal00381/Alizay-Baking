@@ -137,8 +137,8 @@ describe('the keyboard', () => {
   it('has room on every page and window with a text field', () => {
     const files = fs.readdirSync('customer-app/src', { recursive: true }).map((name) => `customer-app/src/${name}`.replace(/\\/g, '/')).filter((name) => name.endsWith('.js'));
     const covered = files.filter((name) => { const code = fs.readFileSync(name, 'utf8'); return /<TextInput/.test(code) && !/<KeyboardAvoidingView/.test(code); });
-    // the search field is at the top of the page, above the keyboard
-    expect(covered).toEqual(['customer-app/src/screens/home/HomeScreen.js']);
+    // AddressExtras is a part of two pages that have one; the search field of Home is above the keyboard
+    expect(covered.sort()).toEqual(['customer-app/src/components/AddressExtras.js', 'customer-app/src/screens/home/HomeScreen.js']);
   });
 });
 

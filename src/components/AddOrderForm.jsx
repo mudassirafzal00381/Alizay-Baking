@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { Loader2, Plus, Trash, X } from 'lucide-react';
 import { db } from '../firebase/config';
-import { buildManualOrder, checkManualOrder, getFormTotal, newOrderKey, placeManualOrder } from '../services/manualOrder';
+import { buildManualOrder, checkManualOrder, getFormTotal, newOrderKey, placeManualOrder, slotLoad } from '../services/manualOrder';
 import { isCake, isInStock, todayString, toNumber } from '../utils/format';
+import { areaPrice } from '../../customer-app/src/utils/shopWords.js';
+import { areasOf } from '../../customer-app/src/utils/delivery.js';
 import { CHANNELS, SOURCES } from '../utils/orderSource';
 
 const inputStyle = { width: '100%', padding: '9px', border: '1px solid #cbd5e1', borderRadius: '8px', outline: 'none', background: 'white', fontFamily: 'Outfit' };
@@ -25,10 +27,15 @@ const fetchMenu = async () => {
 };
 
 // An order from WhatsApp, a phone call or somebody in the shop, typed in by the bakery
-const AddOrderForm = ({ onClose, onAdded }) => {
+const fetchShop = async () => (await getDoc(doc(db, 'settings', 'global'))).data() || {};
+
+const AddOrderForm = ({ orders = [], onClose, onAdded }) => {
   const { data: products = [], isLoading, isError } = useQuery({ queryKey: ['order_menu'], queryFn: fetchMenu });
+  const shop = useQuery({ queryKey: ['order_shop'], queryFn: fetchShop });
+  const areas = areasOf(shop.data);
   const [form, setForm] = useState({
     channel: '', userName: '', userPhone: '', fulfillmentType: 'pickup', deliveryAddress: '', deliveryCity: 'Rawalpindi',
+    deliveryArea: '', landmark: '', mapLink: '', slot: '',
     deliveryDate: todayString(), deliveryTime: '', specialInstructions: '', bakeryNotes: '', items: [{ ...EMPTY_ITEM, id: 1 }],
   });
   const [isSaving, setIsSaving] = useState(false);
@@ -48,7 +55,8 @@ const AddOrderForm = ({ onClose, onAdded }) => {
   };
   const removeItem = (id) => setForm(prev => ({ ...prev, items: prev.items.filter(item => item.id !== id) }));
 
-  const amount = getFormTotal(form, products);
+  const amount = getFormTotal(form, products, shop.data);
+  const slots = slotLoad(shop.data, orders, form.deliveryDate);
 
   const save = async (e) => {
     e.preventDefault();
@@ -59,7 +67,7 @@ const AddOrderForm = ({ onClose, onAdded }) => {
     busy.current = true;
     setIsSaving(true);
     try {
-      const order = buildManualOrder(form, products);
+      const order = buildManualOrder(form, products, shop.data);
       // Trying again keeps the key; a changed order is a new one
       const content = JSON.stringify(order);
       if (attempt.current.content !== content) attempt.current = { content, key: newOrderKey() };
@@ -103,6 +111,7 @@ const AddOrderForm = ({ onClose, onAdded }) => {
           <strong style={{ fontSize: '0.95rem' }}>Items</strong>
           {isLoading && <div>Loading the menu...</div>}
           {isError && <div role="alert" style={{ color: '#ef4444' }}>The menu could not be loaded. Close this window and try again.</div>}
+          {shop.isError && <div role="alert" style={{ color: '#ef4444' }}>The delivery charges could not be loaded. Close this window and try again.</div>}
           {form.items.map((item, index) => {
             const product = products.find(({ id }) => id === item.productId);
             return (
@@ -142,9 +151,27 @@ const AddOrderForm = ({ onClose, onAdded }) => {
           {form.fulfillmentType === 'delivery' && <>
             <Field label="Address"><input style={inputStyle} value={form.deliveryAddress} maxLength={500} onChange={set('deliveryAddress')} /></Field>
             <Field label="City"><input style={inputStyle} value={form.deliveryCity} maxLength={100} onChange={set('deliveryCity')} /></Field>
+            {areas.length > 0 && (
+              <Field label="Area">
+                <select style={inputStyle} value={form.deliveryArea} onChange={set('deliveryArea')}>
+                  <option value="">Not in the list (usual price)</option>
+                  {areas.map((area) => <option key={area.name} value={area.name}>{area.name} ({areaPrice(area)})</option>)}
+                </select>
+              </Field>
+            )}
+            <Field label="Landmark (optional)"><input style={inputStyle} value={form.landmark} maxLength={150} placeholder="Opposite the school" onChange={set('landmark')} /></Field>
+            <Field label="Google Maps link (optional)"><input style={inputStyle} value={form.mapLink} maxLength={1000} onChange={set('mapLink')} /></Field>
           </>}
           <Field label="Date"><input style={inputStyle} type="date" min={todayString()} value={form.deliveryDate} onChange={set('deliveryDate')} /></Field>
-          <Field label="Time"><input style={inputStyle} placeholder="05:30 PM" value={form.deliveryTime} maxLength={60} onChange={set('deliveryTime')} /></Field>
+          {slots.length > 0 && (
+            <Field label="Time slot">
+              <select style={inputStyle} value={form.slot} onChange={set('slot')}>
+                <option value="">Another time</option>
+                {slots.map(({ id, label, count, limit }) => <option key={id} value={id}>{label} ({count}{limit > 0 ? ` of ${limit}` : ''} {limit !== 1 && (limit > 0 || count !== 1) ? 'orders' : 'order'})</option>)}
+              </select>
+            </Field>
+          )}
+          {!form.slot && <Field label="Time"><input style={inputStyle} placeholder="05:30 PM" value={form.deliveryTime} maxLength={60} onChange={set('deliveryTime')} /></Field>}
           <Field label="Note from customer"><input style={inputStyle} value={form.specialInstructions} maxLength={2000} onChange={set('specialInstructions')} /></Field>
           <Field label="Notes for the baking team"><input style={inputStyle} value={form.bakeryNotes} maxLength={2000} onChange={set('bakeryNotes')} /></Field>
         </div>
@@ -157,7 +184,7 @@ const AddOrderForm = ({ onClose, onAdded }) => {
         {problem && <div role="alert" style={{ color: '#b91c1c', background: 'rgba(239, 68, 68, 0.08)', padding: '10px', borderRadius: '8px' }}>{problem}</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem' }}>
           <button type="button" className="btn btn-secondary" disabled={isSaving} onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn btn-primary" disabled={isSaving || isLoading || isError}>
+          <button type="submit" className="btn btn-primary" disabled={isSaving || isLoading || isError || shop.isLoading || shop.isError}>
             {isSaving ? <Loader2 className="animate-spin" size={16} /> : 'Save Order'}
           </button>
         </div>

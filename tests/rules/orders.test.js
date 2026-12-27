@@ -93,6 +93,8 @@ describe('addresses', () => {
     await deleteDoc(doc(db, 'users/customer/addresses/a1'));
   });
   refused('other things in an address', () => setDoc(at('customer', 'users/customer/addresses/a1'), { ...home, photo: 'x' }));
+  allowed('area, landmark and map link', () => setDoc(at('customer', 'users/customer/addresses/a1'), { ...home, area: 'Saddar', landmark: 'Near the mosque', mapLink: 'https://maps.app.goo.gl/AbC' }));
+  refused('a book as a landmark', () => setDoc(at('customer', 'users/customer/addresses/a1'), { ...home, landmark: 'A'.repeat(1000) }));
   refused('a book in an address', () => setDoc(at('customer', 'users/customer/addresses/a1'), { ...home, address: 'A'.repeat(501) }));
 });
 

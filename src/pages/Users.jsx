@@ -143,7 +143,7 @@ const Users = () => {
                       {user.isBlocked && <div style={{ color: '#b91c1c', fontSize: '0.75rem' }}>Blocked</div>}
                     </td>
                     <td>{user.email || 'N/A'}</td>
-                    <td>{user.phone || 'N/A'}</td>
+                    <td>{user.phone || 'N/A'}{user.whatsappOffers === true && <div style={{ color: '#0f766e', fontSize: '0.75rem' }}>Wants offers on WhatsApp</div>}</td>
                     <td>
                       <select
                         aria-label={`Role of ${nameOf(user)}`}

@@ -7,11 +7,13 @@ import { useSaveMutation } from '../utils/useSaveMutation';
 import { useAccess } from '../context/access';
 import AddOrderForm from '../components/AddOrderForm';
 import OrderChecks, { RiskBadge } from '../components/OrderChecks';
+import OrderContact from '../components/OrderContact';
 import OrderHistory from '../components/OrderHistory';
 import PaymentPanel from '../components/PaymentPanel';
 import SourceBadge, { NewBadge } from '../components/SourceBadge';
 import { changeOrderStatus, markOpened } from '../services/orders';
 import { confirmPayment } from '../services/payments';
+import { readMapLink } from '../../customer-app/src/utils/delivery.js';
 import { downloadCsv, ordersToCsv } from '../utils/csv';
 import { isCake, todayString, toNumber } from '../utils/format';
 import { customerPhoto, openImage } from '../utils/image';
@@ -514,6 +516,7 @@ const Orders = () => {
 
       {isAdding && (
         <AddOrderForm
+          orders={orders}
           onClose={() => setIsAdding(false)}
           onAdded={(orderNumber) => {
             setIsAdding(false);
@@ -598,6 +601,9 @@ const Orders = () => {
                     <>
                       <div style={{ fontSize: '0.85rem', fontWeight: '500', marginTop: '4px' }}>Address: {selectedOrder.deliveryAddress || 'N/A'}</div>
                       <div style={{ fontSize: '0.85rem', color: '#64748b' }}>City: {selectedOrder.deliveryCity || 'N/A'}</div>
+                      {selectedOrder.deliveryArea && <div style={{ fontSize: '0.85rem', color: '#64748b' }}>Area: {selectedOrder.deliveryArea}</div>}
+                      {selectedOrder.landmark && <div style={{ fontSize: '0.85rem', color: '#64748b' }}>Landmark: {selectedOrder.landmark}</div>}
+                      {readMapLink(selectedOrder.mapLink) && <a href={readMapLink(selectedOrder.mapLink)} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.85rem', color: 'var(--color-primary)' }}>📍 Open map</a>}
                     </>
                   ) : (
                     <div style={{ fontSize: '0.85rem', color: '#64748b', marginTop: '4px' }}>Address: Collect from bakery</div>
@@ -608,6 +614,7 @@ const Orders = () => {
                 </div>
               </div>
 
+              <OrderContact order={liveOrder} />
               {!FINAL_STATUSES.includes(liveOrder.status) && <OrderChecks order={liveOrder} orders={orders} />}
               {selectedOrder.totalMismatch && (
                 <div role="alert" style={{ background: 'rgba(239, 68, 68, 0.08)', borderLeft: '3px solid #ef4444', padding: '10px', fontSize: '0.85rem', color: '#b91c1c' }}>
@@ -649,7 +656,7 @@ const Orders = () => {
                         background: idx % 2 === 0 ? 'rgba(255,255,255,0.8)' : '#f8fafc'
                       }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '600' }}>
-                          <span>{item.productName || item.name} <span style={{ color: 'var(--color-primary)' }}>x{item.quantity || 1}</span></span>
+                          <span>{item.productName || item.name} <span style={{ color: 'var(--color-primary)' }}>x{item.quantity || 1}</span>{item.eggless && <strong style={{ color: '#15803d' }}> EGGLESS</strong>}</span>
                           <span>PKR {Math.round(itemTotal).toLocaleString()}</span>
                         </div>
 

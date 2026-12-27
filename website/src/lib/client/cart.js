@@ -1,6 +1,7 @@
 'use client';
 // The cart lives in this browser. It keeps what was chosen, never what it costs: prices
 // come from the menu each time (see `priceCart`), and the server checks them again.
+import { areasOf, feeFor, findArea } from '../../../../customer-app/src/utils/delivery.js';
 import { calculateCartTotals, getItemTotal } from '../../../../customer-app/src/utils/pricing.js';
 import { newKey } from '../../../../customer-app/src/utils/orderKey.js';
 import { createStore } from './store.js';
@@ -25,8 +26,8 @@ export const setQuantity = (lineId, quantity) => store.write(readCart()
   .map((item) => (item.lineId === lineId ? { ...item, quantity: Math.min(100, quantity) } : item)).filter(isLine));
 export const removeLine = (lineId) => setQuantity(lineId, 0);
 
-// Puts today's menu next to the cart
-export const priceCart = (cart, menu, fulfillmentType = 'delivery') => {
+// Puts today's menu next to the cart. `areaMissing`: the delivery charge is not known yet.
+export const priceCart = (cart, menu, fulfillmentType = 'delivery', settings = {}, area = '') => {
   const priced = cart.map((line) => {
     const product = menu[line.productId];
     const item = product && {
@@ -35,8 +36,9 @@ export const priceCart = (cart, menu, fulfillmentType = 'delivery') => {
     };
     return { ...line, product, sum: item && getItemTotal(item), item, available: Boolean(product?.inStock) };
   });
-  const { subtotal, deliveryFee } = calculateCartTotals(priced.filter((line) => line.available).map((line) => line.item));
-  const fee = fulfillmentType === 'pickup' ? 0 : deliveryFee;
-  return { lines: priced, subtotal, deliveryFee: fee, total: subtotal + fee, count: cart.reduce((sum, line) => sum + line.quantity, 0), soldOut: priced.filter((line) => !line.available) };
+  const { subtotal } = calculateCartTotals(priced.filter((line) => line.available).map((line) => line.item));
+  const areaMissing = fulfillmentType !== 'pickup' && areasOf(settings).length > 0 && !findArea(settings, area);
+  const fee = areaMissing ? 0 : feeFor(settings, subtotal, fulfillmentType, area);
+  return { lines: priced, subtotal, deliveryFee: fee, areaMissing, total: subtotal + fee, count: cart.reduce((sum, line) => sum + line.quantity, 0), soldOut: priced.filter((line) => !line.available) };
 };
 

@@ -1,3 +1,4 @@
+import { placeOf, PLACES } from '../../customer-app/src/utils/places.js';
 import { getRole } from '../context/access';
 import { toDate, todayString, toNumber } from './format';
 import { getSourceKey, SOURCES } from './orderSource';
@@ -71,4 +72,39 @@ export const getSourceReport = (orders, from, to) => {
     return [row.key, { ...row, average: count > 0 ? Math.round(kept / count) : 0 }];
   }));
   return { total, sources: Object.values(sources).filter(row => row.orders > 0) };
+};
+
+export const VISIT_COLUMNS = [
+  ['visit', 'Visits'], ['product', 'Product views'], ['cart', 'Cart'], ['checkout', 'Checkout'],
+  ['orders', 'Orders'], ['repeat', 'Repeat orders'], ['cancelled', 'Cancelled'],
+];
+const STEPS = ['visit', 'product', 'cart', 'checkout'];
+const phoneOf = (order) => String(order.userPhone || '').replace(/\D/g, '').slice(-10);
+
+// From a visit to an order, per source and per place the visitor came from. `days` are the
+// anonymous daily counts of functions/visits.js; WhatsApp, phone and walk-in have no visits (null).
+export const getVisitReport = (orders, days, from, to) => {
+  const count = (name, step) => days.reduce((sum, day) => sum + toNumber(day[`${name}_${step}`]), 0);
+  const counted = ['website', 'android', 'ios'];
+  const rowOf = (key, hasVisits) => ({ key, ...Object.fromEntries(STEPS.map((step) => [step, hasVisits ? count(key, step) : null])), orders: 0, repeat: 0, cancelled: 0 });
+  const sources = Object.fromEntries(Object.keys(SOURCES).map((key) => [key, rowOf(key, counted.includes(key))]));
+  const places = Object.fromEntries(Object.keys(PLACES).map((key) => [key, rowOf(key, true)]));
+
+  const known = new Set(); // accounts and phone numbers with an earlier order that was not cancelled
+  [...orders].sort((a, b) => (toDate(a.createdAt)?.getTime() || 0) - (toDate(b.createdAt)?.getTime() || 0)).forEach((order) => {
+    const customer = [order.source !== 'admin' && order.userId && order.userId !== 'guest' && `id ${order.userId}`, phoneOf(order).length === 10 && `phone ${phoneOf(order)}`].filter(Boolean);
+    const created = toDate(order.createdAt);
+    const day = created && todayString(created);
+    if (day && day >= from && day <= to) {
+      const key = getSourceKey(order);
+      [sources[key], counted.includes(key) && places[placeOf(order.campaign?.source)]].filter(Boolean).forEach((row) => {
+        row.orders += 1;
+        if (isCancelled(order)) row.cancelled += 1;
+        else if (customer.some((name) => known.has(name))) row.repeat += 1;
+      });
+    }
+    if (!isCancelled(order)) customer.forEach((name) => known.add(name));
+  });
+  const used = (row) => counted.includes(row.key) || [...STEPS, 'orders'].some((step) => row[step] > 0);
+  return { sources: Object.values(sources).filter(used), places: Object.values(places).filter((row) => [...STEPS, 'orders'].some((step) => row[step] > 0)) };
 };

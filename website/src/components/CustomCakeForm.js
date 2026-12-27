@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
+import { isTooSoon } from '../../../customer-app/src/utils/delivery.js';
 import { normalizePhone, PHONE_ERROR } from '../../../customer-app/src/utils/validation.js';
 import { submitOnce } from '../lib/client/server';
 import { useSession } from '../lib/client/session';
@@ -11,7 +12,7 @@ import CodeField from './CodeField';
 import Field from './Field';
 import PhotoField from './PhotoField';
 
-const CustomCakeForm = ({ questions, whatsapp }) => {
+const CustomCakeForm = ({ questions, whatsapp, hours }) => {
   const session = useSession();
   const canType = useReady();
   const check = usePhoneCheck('robot-check');
@@ -31,9 +32,9 @@ const CustomCakeForm = ({ questions, whatsapp }) => {
     setProblems((old) => ({ ...old, [field]: '' }));
     if (field === 'phone') check.forget();
   };
-  // Custom cakes need at least a day, as our terms say
-  const [first, ...rest] = dayChoices(365, 1);
-  const last = rest[rest.length - 1];
+  // The first day that leaves the bakery enough time, counted like on the server
+  const days = dayChoices(365).filter((day) => !isTooSoon(day.value, '23:59', hours));
+  const [first, last] = [days[0], days[days.length - 1]];
   const { fields } = questions.find((item) => item.name === category);
   const ready = session.status !== 'loading';
   const phone = normalizePhone(form.phone || session.guestPhone);
@@ -43,7 +44,7 @@ const CustomCakeForm = ({ questions, whatsapp }) => {
     event.preventDefault();
     if (working.current || !ready) return;
     const found = {
-      ...(form.date >= first.value && form.date <= last.value ? {} : { date: 'Please choose a day from tomorrow onwards.' }),
+      ...(form.date >= first.value && form.date <= last.value ? {} : { date: `Please choose ${first.label} or later.` }),
       ...(session.profile || form.name.trim() ? {} : { name: 'Please enter your name.' }),
       ...(session.profile || phone ? {} : { phone: PHONE_ERROR }),
     };

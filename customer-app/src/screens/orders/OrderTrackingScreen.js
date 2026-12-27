@@ -23,6 +23,7 @@ import { canOrderAgain } from '../../utils/reorder';
 import { useOrderAgain } from '../../hooks/useOrderAgain';
 import EmptyState from '../../components/EmptyState';
 import { AdvanceCard } from '../../components/SafePayment';
+import WhatsAppButton from '../../components/WhatsAppButton';
 import { needsLogin } from '../../components/LoginPrompt';
 
 // Main Order Tracking screen showing live status updates
@@ -379,7 +380,7 @@ function OrderTrackingScreen() {
             {order.fulfillmentType !== 'pickup' && (
               <View style={styles.infoRow}>
                 <Text style={styles.infoIcon}>📍</Text>
-                <Text style={styles.infoText}>{[order.deliveryAddress, order.deliveryCity].filter(Boolean).join(', ') || 'N/A'}</Text>
+                <Text style={styles.infoText}>{[order.deliveryAddress, order.deliveryArea, order.deliveryCity].filter(Boolean).join(', ') || 'N/A'}{order.landmark ? `\nLandmark: ${order.landmark}` : ''}</Text>
               </View>
             )}
             <View style={styles.infoRow}>
@@ -446,6 +447,7 @@ function OrderTrackingScreen() {
           >
             <Text style={styles.chatButtonText}>💬 Chat with Admin</Text>
           </TouchableOpacity>
+          <WhatsAppButton message={`Assalam o Alaikum, about ${order.isCustomRequest ? 'my request' : 'my order'} ${orderLabel({ ...order, id: orderId })}: `} style={{ marginTop: 12 }} />
         </View>
 
       </ScrollView>

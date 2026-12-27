@@ -6,20 +6,29 @@
 
 import { collection, doc, getDoc, getDocs, query, where, onSnapshot, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { auth, db } from './config';
-import { submitOnce } from './serverService';
+import { askServer, submitOnce } from './serverService';
 import { CANCELLABLE_STATUSES } from '../constants/orderConstants';
 import { isInStock } from '../utils/stock';
 import { toNumber, getDiscount } from '../utils/pricing';
 
+// The menu as it is now, for the things in the cart: { id: product or null }
+export const loadCartProducts = async (cartItems) => {
+  const ids = [...new Set(cartItems.map(item => item.productId))];
+  const products = await Promise.all(ids.map(async (id) => {
+    const snap = await getDoc(doc(db, 'products', id));
+    return [id, snap.exists() ? snap.data() : null];
+  }));
+  return Object.fromEntries(products);
+};
+
+// The times of a day that are already full. Without an answer nothing is marked: the server decides again.
+export const getFullSlots = (date) => askServer('fullSlots', { date }).then(({ full }) => full).catch(() => []);
+
 // Compare the cart with the live menu just before ordering
 export const checkCartAgainstMenu = async (cartItems) => {
-  const ids = [...new Set(cartItems.map(item => item.productId))];
-  const products = {};
+  let products;
   try {
-    await Promise.all(ids.map(async (id) => {
-      const snap = await getDoc(doc(db, 'products', id));
-      products[id] = snap.exists() ? snap.data() : null;
-    }));
+    products = await loadCartProducts(cartItems);
   } catch (error) {
     console.error('Error checking the menu:', error);
     throw new Error('Could not check availability. Please check your internet connection and try again.');

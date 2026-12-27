@@ -29,6 +29,7 @@ export const doc = (base, ...segs) => {
   return { type: 'document', path, id: path.split('/').pop() };
 };
 
+export const documentId = () => '__name__';
 export const where = (field, op, value) => ({ kind: 'where', field, op, value });
 export const orderBy = (field, dir = 'asc') => ({ kind: 'orderBy', field, dir });
 export const limit = (n) => ({ kind: 'limit', n });
@@ -65,7 +66,7 @@ const runQuery = (q) => {
   const depth = q.path.split('/').length + 1;
   let paths = [...state().docs.keys()].filter((p) => (q.group ? p.split('/').at(-2) === q.path : p.startsWith(`${q.path}/`) && p.split('/').length === depth));
   for (const part of q.parts || []) {
-    if (part.kind === 'where') paths = paths.filter((p) => matches(state().docs.get(p), part));
+    if (part.kind === 'where') paths = paths.filter((p) => matches({ ...state().docs.get(p), __name__: p.split('/').at(-1) }, part));
     if (part.kind === 'orderBy') {
       const get = (p) => comparable(state().docs.get(p)[part.field]);
       // Like Firestore: documents without the field are left out

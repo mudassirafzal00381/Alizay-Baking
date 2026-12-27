@@ -18,6 +18,7 @@ import { SIZES } from '../../../constants/theme';
 const CHOICES = [
   { key: 'notificationsEnabled', label: 'My orders and chat', text: 'When your order is confirmed, on its way or delivered, and when the bakery writes to you.' },
   { key: 'offersEnabled', label: 'Offers and news', text: 'Now and then a new cake or an offer. You can switch this off at any time.' },
+  { key: 'whatsappOffers', label: 'Offers on WhatsApp', text: 'Now and then an offer on your WhatsApp number. Messages about your orders are a separate choice at the checkout.' },
 ];
 
 function NotificationSettingsScreen() {
@@ -26,7 +27,7 @@ function NotificationSettingsScreen() {
   const [permission, setPermission] = useState('none');
   const [saving, setSaving] = useState('');
   // Offers are off until the customer asks for them
-  const isOn = { notificationsEnabled: userData?.notificationsEnabled !== false, offersEnabled: userData?.offersEnabled === true };
+  const isOn = { notificationsEnabled: userData?.notificationsEnabled !== false, offersEnabled: userData?.offersEnabled === true, whatsappOffers: userData?.whatsappOffers === true };
 
   useFocusEffect(useCallback(() => { getPushPermission().then(setPermission); }, []));
 
@@ -34,7 +35,7 @@ function NotificationSettingsScreen() {
     setSaving(key);
     try {
       await setDoc(doc(db, 'users', currentUser.uid), { [key]: value }, { merge: true });
-      if (value && await requestNotificationPermission()) await registerPushToken(currentUser.uid);
+      if (value && key !== 'whatsappOffers' && await requestNotificationPermission()) await registerPushToken(currentUser.uid);
       setPermission(await getPushPermission());
     } catch (error) {
       console.error('Notification settings:', error);

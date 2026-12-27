@@ -184,6 +184,11 @@ const guestOrder = async (tab) => {
   await page.getByLabel('Mobile number').fill('0333 1112222');
   await page.getByLabel('Address').fill('House 5, Area One');
   await page.getByLabel('City').fill('Lahore');
+  await page.getByLabel('Area', { exact: true }).selectOption('Area One');
+  await page.getByLabel(/Landmark/).fill('Opposite the school');
+  await page.getByLabel(/Google Maps link/).fill('https://maps.app.goo.gl/Example1');
+  await page.getByLabel(/Write to me on WhatsApp/).check();
+  if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'checkout.png'), fullPage: true });
   await page.getByLabel('Day').selectOption({ index: 2 });
   await page.getByLabel('Time').selectOption({ index: 3 });
   await page.getByRole('button', { name: /Send me a code/ }).click();
@@ -195,7 +200,7 @@ const guestOrder = async (tab) => {
   await page.waitForURL(/order-confirmation/);
   await checkPage(tab);
   const number = await page.locator('.number b').innerText();
-  await expectOrder(tab, 'orders', number, { source: 'website', status: 'placed', totalAmount: 3240, advanceRequired: 1620, phoneVerified: true, deliveryFee: 0, fulfillmentType: 'delivery', userName: 'Nida', userPhone: '03331112222' });
+  await expectOrder(tab, 'orders', number, { source: 'website', status: 'placed', totalAmount: 3240, advanceRequired: 1620, phoneVerified: true, deliveryFee: 0, fulfillmentType: 'delivery', deliveryArea: 'Area One', slot: '16:00-19:00', landmark: 'Opposite the school', mapLink: 'https://maps.app.goo.gl/Example1', whatsappUpdates: true, userName: 'Nida', userPhone: '03331112222' });
   await page.getByRole('heading', { name: 'Please pay PKR 1,620 in advance' }).waitFor();
   await page.getByText('We never ask for your OTP or PIN.').first().waitFor();
   const { products, attribution, campaign, client } = await saved('orders', number) || {};
@@ -371,6 +376,12 @@ for (const url of ['/', '/menu', inSitemap.find((item) => item.startsWith('/prod
   if (press > 200) report(`slow 4G ${url}`, `SLOW BUTTON ${press} ms`);
   await context.close();
 }
+
+// 5. The visits above were counted by the real server function
+await rules.withSecurityRulesDisabled(async (context) => {
+  const counted = (await getDocs(collection(context.firestore(), 'visitCounts'))).docs.reduce((all, day) => ({ ...all, ...day.data() }), {});
+  for (const step of ['website_visit', 'website_product', 'website_cart', 'website_checkout', 'instagram_visit']) if (!(counted[step] > 0)) report('visits', `${step} was not counted`);
+});
 
 await browser.close();
 await rules.cleanup();

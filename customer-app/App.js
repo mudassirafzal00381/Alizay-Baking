@@ -36,6 +36,7 @@ import { linking } from './src/navigation/linking';
 import { navigationRef } from './src/navigation/navigationRef';
 import { initNotifications } from './src/firebase/notificationService';
 import { watchForCrashes } from './src/utils/problems';
+import { countStep } from './src/utils/steps';
 import AppGate from './src/components/AppGate';
 import NetworkBanner from './src/components/NetworkBanner';
 import ErrorBoundary from './src/components/ErrorBoundary';
@@ -75,6 +76,7 @@ const RootNavigator = () => {
 export default function App() {
   useEffect(() => {
     initNotifications();
+    countStep('visit');
   }, []);
 
   // connect these features with app

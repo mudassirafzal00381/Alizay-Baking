@@ -2,23 +2,26 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { DELIVERY_CHARGES } from '../../../customer-app/src/constants/orderConstants.js';
+import { deliveryWords } from '../../../customer-app/src/utils/shopWords.js';
 import { priceCart, removeLine, setQuantity, useCart } from '../lib/client/cart';
 import { productPath, rupees } from '../lib/format';
 import Bill from './Bill';
+import CountStep from './CountStep';
 import Quantity from './Quantity';
 
 export const describe = ({ customization = {} }) => [
   customization.size, customization.message && `"${customization.message}"`, customization.specialInstructions, customization.designImageUrl && 'with your picture',
 ].filter(Boolean).join(', ');
 
-const CartView = ({ menu }) => {
+const CartView = ({ menu, rules }) => {
   const cart = useCart();
   if (!cart) return <p className="waiting">Opening your cart...</p>;
   if (cart.length === 0) return <div className="empty"><p>Your cart is empty.</p><p><Link className="main" href="/menu">See the menu</Link></p></div>;
-  const bill = priceCart(cart, menu);
+  const bill = priceCart(cart, menu, 'delivery', rules);
   const missing = DELIVERY_CHARGES.freeAbove - bill.subtotal;
   return (
     <>
+      <CountStep step="cart" />
       <ul className="lines">
         {bill.lines.map((line) => (
           <li key={line.lineId}>
@@ -33,6 +36,7 @@ const CartView = ({ menu }) => {
         ))}
       </ul>
       <Bill bill={bill} />
+      {bill.areaMissing && <p className="help">{deliveryWords(rules)} You choose your area at checkout. Collecting it yourself is always free.</p>}
       {bill.deliveryFee > 0 && <p className="help">Order for {rupees(missing)} more and delivery is free. Collecting it yourself is always free.</p>}
       {bill.soldOut.length > 0
         ? <p className="problem" role="alert">Please remove what is sold out before you order.</p>

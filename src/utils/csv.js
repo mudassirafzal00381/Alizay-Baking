@@ -26,7 +26,8 @@ const COLUMNS = [
   ['Items', (order) => (order.products || order.items || [])
     .map(item => `${item.quantity || 1} x ${item.productName || item.name}${item.customization?.size ? ` (${item.customization.size})` : ''}`).join('; ')],
   ['Type', (order) => (order.fulfillmentType === 'pickup' ? 'Pickup' : 'Delivery')],
-  ['Address', (order) => (order.fulfillmentType === 'pickup' ? '' : [order.deliveryAddress, order.deliveryCity].filter(Boolean).join(', '))],
+  ['Address', (order) => (order.fulfillmentType === 'pickup' ? '' : [order.deliveryAddress, order.landmark, order.deliveryCity].filter(Boolean).join(', '))],
+  ['Area', (order) => order.deliveryArea || ''],
   ['Delivery date', (order) => order.deliveryDate || ''],
   ['Delivery time', (order) => order.deliveryTime || ''],
   ['Delivery fee', (order) => toNumber(order.deliveryFee)],

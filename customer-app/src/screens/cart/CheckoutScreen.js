@@ -10,8 +10,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext'; // Assuming AuthContext exists
-import { placeOrder, checkCartAgainstMenu } from '../../firebase/orderService';
-import { addAddress, subscribeToAddresses } from '../../firebase/addressService';
+import { placeOrder, checkCartAgainstMenu, getFullSlots, loadCartProducts } from '../../firebase/orderService';
+import { addAddress, subscribeToAddresses, updateAddress } from '../../firebase/addressService';
 import { PAYMENT_METHODS } from '../../constants/orderConstants';
 import COLORS from '../../constants/colors';
 import { SIZES, SHADOWS } from '../../constants/theme';
@@ -22,6 +22,11 @@ import { useShopSettings } from '../../hooks/useShopSettings';
 import { normalizePhone, PHONE_ERROR } from '../../utils/validation';
 import { useStepBack } from '../../hooks/useStepBack';
 import { buildDateOptions, toLocalDateString } from '../../utils/date';
+import { areasOf, earliestText, feeFor, findArea, hoursNeeded, isTooSoon, readMapLink, readTime, slotsOf } from '../../utils/delivery';
+import { areaPrice, customWords, hoursText } from '../../utils/shopWords';
+import { countStep } from '../../utils/steps';
+import AddressExtras, { MAP_PROBLEM } from '../../components/AddressExtras';
+import Choices from '../../components/Choices';
 import { needsLogin } from '../../components/LoginPrompt';
 
 
@@ -50,17 +55,21 @@ function CheckoutScreen() {
 
   // Get logged-in user and cart totals
   const { userData, currentUser } = useAuth() || { userData: {}, currentUser: { uid: 'guest' } };
-  const { subtotal, deliveryFee: cartDeliveryFee, discount } = getCartTotal();
+  const { subtotal, discount } = getCartTotal();
 
   // Choose Home Delivery or Bakery Pickup
   const [fulfillmentType, setFulfillmentType] = useState('delivery'); // 'delivery' or 'pickup'
 
-  // Delivery fee comes from the cart (free over PKR 3,000), and pickup is always free
+  // Delivery fee of the chosen area (or one fee for everywhere), and pickup is always free
   // and total bill
-  const deliveryFee = fulfillmentType === 'delivery' ? cartDeliveryFee : 0;
-  const total = subtotal + deliveryFee - discount;
-  // Some orders need a part in advance. The server decides it again with the same rule.
   const shopSettings = useShopSettings();
+  const areas = areasOf(shopSettings);
+  const [area, setArea] = useState('');
+  const areaMissing = fulfillmentType === 'delivery' && areas.length > 0 && !findArea(shopSettings, area);
+  const deliveryFee = areaMissing ? 0 : feeFor(shopSettings, subtotal, fulfillmentType, area);
+  const total = subtotal + deliveryFee - discount;
+  const feeText = areaMissing ? 'Choose your area' : deliveryFee > 0 ? `PKR ${deliveryFee.toLocaleString()}` : 'Free';
+  // Some orders need a part in advance. The server decides it again with the same rule.
   const advance = advanceFor(shopSettings, total, cartItems.some((item) => Boolean(item.customization?.designImageUrl)));
   const renderAdvance = () => advance > 0 && (
     <Text style={[styles.summaryText, { marginTop: 8 }]}>For this order we ask for PKR {advance.toLocaleString()} in advance. You see our payment accounts right after ordering, and we start when it has arrived. The rest is in cash.</Text>
@@ -87,8 +96,8 @@ function CheckoutScreen() {
 
       <View style={styles.summaryRow}>
         <Text style={styles.summaryText}>Delivery Charges</Text>
-        <Text style={deliveryFee > 0 ? styles.summaryItemPrice : { color: COLORS.success, fontWeight: 'bold' }}>
-          {deliveryFee > 0 ? `PKR ${deliveryFee.toLocaleString()}` : 'Free'}
+        <Text style={deliveryFee > 0 || areaMissing ? styles.summaryItemPrice : { color: COLORS.success, fontWeight: 'bold' }}>
+          {feeText}
         </Text>
       </View>
 
@@ -115,6 +124,9 @@ function CheckoutScreen() {
   const [phone, setPhone] = useState(userData?.phone || '');
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
+  const [landmark, setLandmark] = useState('');
+  const [mapLink, setMapLink] = useState('');
+  const [whatsappUpdates, setWhatsappUpdates] = useState(false); // only when the customer says yes
   const [note, setNote] = useState('');
   const [addressErrors, setAddressErrors] = useState({});
 
@@ -122,6 +134,35 @@ function CheckoutScreen() {
   const [selectedDate, setSelectedDate] = useState(null);
   const [customTime, setCustomTime] = useState('');
   const [dateOptions] = useState(() => buildDateOptions());
+
+  // Times to choose from, when the bakery has set some; then no time is typed
+  const slots = slotsOf(shopSettings);
+  const [slotId, setSlotId] = useState('');
+  const slot = slots.find((item) => item.id === slotId);
+  const [fullSlots, setFullSlots] = useState([]);
+  const [slotsRead, setSlotsRead] = useState(0); // raised to ask again
+  useEffect(() => {
+    setFullSlots([]);
+    if (slots.length === 0 || !selectedDate) return undefined;
+    let current = true;
+    getFullSlots(selectedDate.fullDate).then((full) => { if (current) setFullSlots(full); });
+    return () => { current = false; };
+  }, [selectedDate?.fullDate, slots.length, slotsRead]);
+
+  // How long the bakery needs for this cart. Without internet the server says it in the end.
+  const [menu, setMenu] = useState({});
+  const cartKey = cartItems.map((item) => item.productId).join();
+  useEffect(() => { loadCartProducts(cartItems).then(setMenu).catch(() => {}); }, [cartKey]);
+  const hours = hoursNeeded(shopSettings, cartItems.map((item) => ({ product: menu[item.productId], custom: Boolean(item.customization?.designImageUrl) })));
+  const earliest = `This order needs ${hoursText(hours)}. The earliest time is ${earliestText(hours)}.`;
+  const slotNote = ({ id, from }) => {
+    if (!selectedDate) return '';
+    if (isTooSoon(selectedDate.fullDate, from, 0.0001)) return 'Over';
+    if (isTooSoon(selectedDate.fullDate, from, hours)) return 'Too soon';
+    return fullSlots.includes(id) ? 'Full' : '';
+  };
+
+  useEffect(() => { countStep('checkout'); }, []);
 
   // Step 3 states: Cash on Delivery payment and expandable order summary
   const [paymentMethod, setPaymentMethod] = useState(PAYMENT_METHODS[0]);
@@ -152,26 +193,39 @@ function CheckoutScreen() {
     if (fulfillmentType === 'delivery') {
       if (!address.trim()) errors.address = 'Required';
       if (!city.trim()) errors.city = 'Required';
+      if (areaMissing) errors.area = 'Required';
+      if (mapLink.trim() && !readMapLink(mapLink)) errors.mapLink = MAP_PROBLEM;
     }
 
     setAddressErrors(errors);
     if (Object.keys(errors).length > 0) {
       Toast.show(errors.phone
         ? { type: 'error', text1: 'Invalid Phone Number', text2: PHONE_ERROR }
+        : errors.mapLink && Object.keys(errors).length === 1 ? { type: 'error', text1: 'Google Maps Link', text2: MAP_PROBLEM }
         : { type: 'error', text1: 'Details Missing', text2: 'Please fill in the highlighted fields.' });
       return;
     }
     setPhone(cleanPhone);
 
+    const pin = readMapLink(mapLink);
+    setMapLink(pin);
+
     // Save this address if it's new
-    if (fulfillmentType === 'delivery' && !selectedAddressId) {
+    if (fulfillmentType === 'delivery') {
       const same = savedAddresses.find(item => item.fullName === fullName.trim() && item.phone === cleanPhone
         && item.address === address.trim() && item.city === city.trim());
       if (same) {
         setSelectedAddressId(same.id);
+        // Area, landmark and pin are remembered for the next order
+        const extras = { area, landmark: landmark.trim(), mapLink: pin };
+        if (Object.keys(extras).some((key) => (same[key] || '') !== extras[key])) {
+          updateAddress(uid, { ...same, ...extras }).catch(e => console.error('Failed to update address', e));
+        }
+      } else if (selectedAddressId) {
+        // changed for this order only
       } else if (uid) {
         // Not waited for: without internet the order steps must still go on
-        addAddress(uid, { fullName, phone: cleanPhone, address, city })
+        addAddress(uid, { fullName, phone: cleanPhone, address, city, area, landmark, mapLink: pin })
           .then(setSelectedAddressId)
           .catch(e => console.error('Failed to save address', e));
       }
@@ -190,12 +244,16 @@ function CheckoutScreen() {
       });
       return;
     }
-    if (!/\d/.test(customTime)) {
+    if (slots.length > 0 ? !slot || slotNote(slot) : !/\d/.test(customTime)) {
       Toast.show({
         type: 'error',
         text1: 'Time Required',
-        text2: fulfillmentType === 'delivery' ? 'Please enter a delivery time, e.g. 05:30 PM.' : 'Please enter a pickup time, e.g. 05:30 PM.'
+        text2: slots.length > 0 ? 'Please choose one of the free times.' : fulfillmentType === 'delivery' ? 'Please enter a delivery time, e.g. 05:30 PM.' : 'Please enter a pickup time, e.g. 05:30 PM.'
       });
+      return;
+    }
+    if (slots.length === 0 && isTooSoon(selectedDate.fullDate, readTime(customTime), hours)) {
+      Toast.show({ type: 'error', text1: 'Too Soon', text2: earliest });
       return;
     }
 
@@ -239,7 +297,14 @@ function CheckoutScreen() {
         deliveryAddress: fulfillmentType === 'delivery' ? address.trim() : 'Bakery Pickup',
         deliveryCity: fulfillmentType === 'delivery' ? city.trim() : 'Bakery Pickup',
         deliveryDate: selectedDate.fullDate,
-        deliveryTime: customTime.trim(),
+        deliveryTime: slot ? slot.label : customTime.trim(),
+        ...(slot ? { slot: slot.id } : {}),
+        ...(fulfillmentType === 'delivery' ? {
+          ...(findArea(shopSettings, area) ? { deliveryArea: area } : {}),
+          landmark: landmark.trim(),
+          mapLink,
+        } : {}),
+        whatsappUpdates,
         specialInstructions: note,
         products: cartItems,
         paymentMethod: paymentMethod.key,
@@ -257,6 +322,13 @@ function CheckoutScreen() {
 
     } catch (error) {
       Toast.show({ type: 'error', text1: 'Order Failed', text2: error.message });
+      // Back to the step where it can be put right
+      if (error.details?.reason === 'choose-area') setStep(1);
+      if (['choose-slot', 'slot-full', 'too-soon'].includes(error.details?.reason)) {
+        setSlotId('');
+        setSlotsRead((count) => count + 1);
+        setStep(2);
+      }
       isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
@@ -302,7 +374,18 @@ function CheckoutScreen() {
     setPhone(addr.phone || '');
     setAddress(addr.address || '');
     setCity(addr.city || '');
+    setArea(addr.area || '');
+    setLandmark(addr.landmark || '');
+    setMapLink(addr.mapLink || '');
     setAddressErrors({});
+  };
+
+  // Another address needs another pin and landmark: the old ones would send the rider to the wrong house
+  const handleAddressText = (text) => {
+    const chosen = savedAddresses.find((item) => item.id === selectedAddressId);
+    if (chosen && landmark === (chosen.landmark || '')) setLandmark('');
+    if (chosen && mapLink === (chosen.mapLink || '')) setMapLink('');
+    setAddress(text);
   };
 
   // Clear address inputs so customer can type a new address
@@ -312,6 +395,9 @@ function CheckoutScreen() {
     setPhone(userData?.phone || '');
     setAddress('');
     setCity('');
+    setArea('');
+    setLandmark('');
+    setMapLink('');
     setAddressErrors({});
   };
 
@@ -393,7 +479,7 @@ function CheckoutScreen() {
             <TextInput
               style={[styles.input, styles.textArea, addressErrors.address && styles.inputError]}
               value={address}
-              onChangeText={setAddress}
+              onChangeText={handleAddressText}
               placeholder="Street, Area, Block..."
               multiline
               numberOfLines={3}
@@ -406,6 +492,17 @@ function CheckoutScreen() {
               value={city}
               onChangeText={setCity}
               placeholder="e.g. Lahore, Karachi"
+            />
+
+            {areas.length > 0 && (
+              <>
+                <Text style={styles.inputLabel}>Delivery Area*</Text>
+                <Choices options={areas.map((item) => ({ value: item.name, label: item.name, note: areaPrice(item) }))} value={area} onChange={setArea} problem={Boolean(addressErrors.area)} />
+              </>
+            )}
+            <AddressExtras
+              landmark={landmark} mapLink={mapLink} onLandmark={setLandmark} onMapLink={setMapLink} problem={Boolean(addressErrors.mapLink)}
+              labelStyle={styles.inputLabel} inputStyle={styles.input} errorStyle={styles.inputError}
             />
 
             <Text style={styles.inputLabel}>Special Delivery Note (optional)</Text>
@@ -450,6 +547,15 @@ function CheckoutScreen() {
         </>
       )}
 
+      <TouchableOpacity
+        accessibilityRole="checkbox" accessibilityState={{ checked: whatsappUpdates }}
+        style={{ flexDirection: 'row', alignItems: 'center', marginTop: SIZES.spacingMd, paddingVertical: 8 }}
+        onPress={() => setWhatsappUpdates(!whatsappUpdates)}
+      >
+        <Ionicons name={whatsappUpdates ? 'checkbox' : 'square-outline'} size={24} color={COLORS.primary} />
+        <Text style={[styles.summaryText, { flex: 1, marginLeft: 10 }]}>Write to me on WhatsApp about this order (no adverts)</Text>
+      </TouchableOpacity>
+
       {/* Billing summary card and Continue to Step 2 button */}
       {renderBillSummary()}
 
@@ -484,20 +590,22 @@ function CheckoutScreen() {
       </ScrollView>
 
       {/* Time input box */}
-      <Text style={[styles.sectionSubtitle, { marginTop: 10, color: COLORS.primaryDark, textTransform: 'uppercase' }]}>{fulfillmentType === 'delivery' ? 'ENTER DELIVERY TIME' : 'ENTER PICKUP TIME'}</Text>
-      <TextInput
+      <Text style={[styles.sectionSubtitle, { marginTop: 10, color: COLORS.primaryDark, textTransform: 'uppercase' }]}>{`${slots.length > 0 ? 'CHOOSE' : 'ENTER'} ${fulfillmentType === 'delivery' ? 'DELIVERY' : 'PICKUP'} TIME`}</Text>
+      {slots.length > 0 ? (selectedDate
+        ? <Choices options={slots.map((item) => ({ value: item.id, label: item.label, note: slotNote(item), disabled: Boolean(slotNote(item)) }))} value={slotId} onChange={setSlotId} />
+        : <Text style={[styles.summaryText, { marginBottom: 16 }]}>Please choose a date first.</Text>
+      ) : <TextInput
         style={[styles.input, { borderColor: COLORS.primary, borderWidth: 2 }]}
         placeholder="e.g. 05:30 PM"
         value={customTime}
         onChangeText={setCustomTime}
-      />
+      />}
 
       {/* Advance notice info box */}
       <View style={styles.infoCard}>
         <Text style={styles.infoText}>
-          {fulfillmentType === 'delivery'
-            ? '⏰ Please tell us your preferred delivery time. Custom cakes require at least 24 hours advance notice.'
-            : '⏰ Please tell us your preferred pickup time.'}
+          {hours > 0 ? `⏰ ${earliest}`
+            : `⏰ Please tell us your preferred ${fulfillmentType === 'delivery' ? 'delivery' : 'pickup'} time. ${customWords(shopSettings)}`}
         </Text>
       </View>
 

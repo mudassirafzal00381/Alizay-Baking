@@ -1,4 +1,6 @@
 import CustomCakeForm from '../../components/CustomCakeForm';
+import { customLead } from '../../../../customer-app/src/utils/delivery.js';
+import { customWords } from '../../../../customer-app/src/utils/shopWords.js';
 import { whatsappLink } from '../../lib/contact';
 import { rupees } from '../../lib/format';
 import { getQuestions, getShop } from '../../lib/shop';
@@ -12,9 +14,9 @@ const CustomCake = async () => {
   return (
     <div className="band narrow">
       <h1>Your own design</h1>
-      <p>Tell us what you would like. We reply with a price, and nothing is baked before you agree.</p>
+      <p>Tell us what you would like. We reply with a price, and nothing is baked before you agree. {customWords(settings)}</p>
       {settings.tiers.length > 0 && <details className="tiers"><summary>What does it cost?</summary><ul>{settings.tiers.map(({ name, price }) => <li key={name}><span>{name}</span><b>{rupees(price)} per pound</b></li>)}</ul></details>}
-      <CustomCakeForm questions={questions} whatsapp={whatsappLink(settings, 'Assalam o Alaikum, I would like a custom cake.')} />
+      <CustomCakeForm hours={customLead(settings)} questions={questions} whatsapp={whatsappLink(settings, 'Assalam o Alaikum, I would like a custom cake.')} />
     </div>
   );
 };

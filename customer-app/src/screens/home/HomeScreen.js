@@ -35,6 +35,7 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../../firebase/config';
 import { isCake, toNumber } from '../../utils/pricing';
 import { isInStock } from '../../utils/stock';
+import { whatsappUrl } from '../../utils/whatsapp';
 import { showAlert } from '../../utils/dialog';
 
 
@@ -281,11 +282,7 @@ const HomeScreen = () => {
     let url = '';
     switch (platform) {
       case 'whatsapp':
-        {
-          const waNum = String(globalSettings?.whatsapp || '');
-          if (waNum.startsWith('http')) url = waNum;
-          else if (waNum.replace(/\D/g, '')) url = `https://wa.me/${waNum.replace(/\D/g, '').replace(/^0(?=3)/, '92')}`;
-        }
+        url = whatsappUrl(globalSettings);
         break;
       case 'instagram':
         url = globalSettings?.instagram || '';

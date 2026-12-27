@@ -2,9 +2,11 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import ChooseProduct from '../../../components/ChooseProduct';
+import CountStep from '../../../components/CountStep';
 import Facts from '../../../components/Facts';
 import Products, { Price } from '../../../components/Products';
 import { productData } from '../../../lib/data';
+import { ALLERGY_HINT } from '../../../../../customer-app/src/utils/shopWords.js';
 import { categoryPath, idInPath, productPath, rupees } from '../../../lib/format';
 import { getShop, inCategory } from '../../../lib/shop';
 import { pageInfo } from '../../../lib/site';
@@ -30,19 +32,29 @@ export const generateMetadata = async ({ params }) => {
 
 const Product = async ({ params }) => {
   const { product, products, categories } = await find(params);
+  const { badges, contains, ingredients, lead } = product.facts;
   const category = categories.find((item) => inCategory([product], item).length);
   const others = products.filter((item) => item.id !== product.id && item.inStock && item.category === product.category).slice(0, 4);
   return (
     <>
       <Facts data={productData(product)} />
+      <CountStep step="product" />
       <div className="band product">
         <Image src={product.photo} alt={product.name} width={900} height={1125} sizes="(max-width: 800px) 100vw, 45vw" preload />
         <div>
           <p className="path"><Link href="/menu">Menu</Link>{category && <> / <Link href={categoryPath(category)}>{category.name}</Link></>}</p>
           <h1>{product.name}</h1>
           <Price product={product} />
+          {badges.length > 0 && <ul className="badges">{badges.map((name) => <li key={name}>{name}</li>)}</ul>}
           {product.description && <p className="about">{product.description}</p>}
+          {lead && <p className="help">{lead}</p>}
           <ChooseProduct key={product.id} product={product} />
+          <section className="good">
+            <h2>Good to know</h2>
+            {ingredients && <p><b>Ingredients:</b> {ingredients}</p>}
+            {contains && <p><b>Contains:</b> {contains}</p>}
+            <p className="help">{ALLERGY_HINT}</p>
+          </section>
         </div>
       </div>
       {others.length > 0 && <section className="band"><h2>You might also like</h2><Products products={others} /></section>}

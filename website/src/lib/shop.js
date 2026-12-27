@@ -4,14 +4,17 @@ import { unstable_cache } from 'next/cache';
 import { getDocument, listDocs } from './firestore.js';
 import { getDiscount, getItemTotal, isCake, toNumber } from '../../../customer-app/src/utils/pricing.js';
 import { isInStock } from '../../../customer-app/src/utils/stock.js';
+import { leadHours } from '../../../customer-app/src/utils/delivery.js';
+import { foodFacts } from '../../../customer-app/src/utils/shopWords.js';
 import { cleanFields, FALLBACK_CONFIG, getFallbackKey } from '../../../customer-app/src/utils/builder.js';
 
 // Seconds. A changed price or stock has to be on the website within a minute.
 export const FRESH_FOR = 45;
 
-const PRODUCT_FIELDS = ['name', 'category', 'price', 'discount', 'stock', 'isAvailable', 'featured', 'isFeatured', 'description', 'occasion'];
+const PRODUCT_FIELDS = ['name', 'category', 'price', 'discount', 'stock', 'isAvailable', 'featured', 'isFeatured', 'description', 'occasion',
+  'leadHours', 'ingredients', 'allergens', 'eggless', 'halal'];
 const SETTINGS_FIELDS = ['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook', 'openTime', 'closeTime', 'customPricingTiers',
-  'address', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink', 'paymentAccounts', 'advancePercent', 'advanceFrom', 'advanceForCustom'];
+  'address', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink', 'paymentAccounts', 'advancePercent', 'advanceFrom', 'advanceForCustom', 'deliveryZones', 'deliverySlots', 'customLeadHours'];
 
 // The address changes with the document, so that a photo can be kept for a long time
 const photoOf = (collection, { id, updateTime }) => `/photo/${collection}/${encodeURIComponent(id)}?v=${Date.parse(updateTime) || 0}`;
@@ -32,6 +35,8 @@ export const toProduct = (doc) => {
     discount,
     unit: isCake(doc.category) ? 'lb' : 'piece',
     inStock: isInStock(doc),
+    leadHours: leadHours(doc.leadHours),
+    facts: foodFacts(doc),
     featured: doc.featured === true || doc.isFeatured === true,
     photo: photoOf('products', doc),
   };
@@ -76,7 +81,7 @@ export const inCategory = (products, category) => products.filter((item) => same
 export const searchProducts = (products, text) => {
   const words = String(text || '').toLowerCase().split(/\s+/).filter(Boolean);
   return products.filter((item) => {
-    const all = `${item.name} ${item.category} ${item.occasion} ${item.description}`.toLowerCase();
+    const all = `${item.name} ${item.category} ${item.occasion} ${item.description} ${item.facts.badges.join(' ')}`.toLowerCase();
     return words.every((word) => all.includes(word));
   });
 };
@@ -93,4 +98,7 @@ export const loadQuestions = async (categories) => {
 export const getQuestions = unstable_cache(loadQuestions, ['questions'], { revalidate: FRESH_FOR });
 
 // Only what the cart and checkout need, to keep those pages small
-export const toMenu = (products) => Object.fromEntries(products.map(({ id, name, basePrice, discount, unit, inStock, photo }) => [id, { id, name, basePrice, discount, unit, inStock, photo }]));
+export const toMenu = (products) => Object.fromEntries(products.map(({ id, name, basePrice, discount, unit, inStock, photo, leadHours: hours }) => [id, { id, name, basePrice, discount, unit, inStock, photo, leadHours: hours }]));
+
+// Fees, times and preparation time, as the cart and the checkout need them
+export const toRules = ({ openTime, closeTime, deliveryZones, deliverySlots, customLeadHours }) => ({ openTime, closeTime, deliveryZones, deliverySlots, customLeadHours });

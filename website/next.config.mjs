@@ -24,7 +24,7 @@ export default (phase) => {
         { key: 'X-Frame-Options', value: 'DENY' }, // nobody may put the checkout inside another page
         { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
-        { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
+        { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self), payment=()' },
       ],
     }],
     allowedDevOrigins: ['127.0.0.1'],

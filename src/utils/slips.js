@@ -11,7 +11,7 @@ const money = (value) => `PKR ${Math.round(toNumber(value)).toLocaleString('en-U
 const itemRows = (order, details) => (order.products || order.items || []).map((item) => {
   const choice = item.customization || {};
   const photo = customerPhoto(choice.designImageUrl);
-  return `<section><h2>${escapeHtml(item.quantity || 1)} × ${escapeHtml(item.productName || item.name)}${choice.size ? ` (${escapeHtml(choice.size)})` : ''}</h2>${details ? `
+  return `<section><h2>${escapeHtml(item.quantity || 1)} × ${escapeHtml(item.productName || item.name)}${choice.size ? ` (${escapeHtml(choice.size)})` : ''}${item.eggless ? ' · EGGLESS' : ''}</h2>${details ? `
     ${row('Flavor', choice.flavor)}${row('Shape', choice.shape)}${row('Layers', choice.layers)}${row('Frosting', choice.frosting)}
     ${row('Theme', choice.theme || choice.themeColor)}${row('Decoration', choice.decoration)}
     ${choice.message ? `<p class="message">Message on cake: ${escapeHtml(choice.message)}</p>` : ''}
@@ -34,7 +34,7 @@ export const buildSlip = (order, kind) => {
     <p>${SOURCES[getSourceKey(order)].emoji} ${escapeHtml(sourceLabel(order))}</p>
     <p><b>${isPickup ? 'Pickup' : 'Delivery'}:</b> ${escapeHtml(order.deliveryDate || 'N/A')} (${escapeHtml(order.deliveryTime || 'N/A')})</p>
     <p><b>Customer:</b> ${escapeHtml(order.userName || 'Guest')}</p>
-    ${isKitchen ? '' : `${row('Phone', order.userPhone || order.shippingAddress?.phone)}${isPickup ? '' : row('Address', [order.deliveryAddress, order.deliveryCity].filter(Boolean).join(', '))}`}</header>
+    ${isKitchen ? '' : `${row('Phone', order.userPhone || order.shippingAddress?.phone)}${isPickup ? '' : row('Address', [order.deliveryAddress, order.deliveryArea, order.deliveryCity].filter(Boolean).join(', ')) + row('Landmark', order.landmark)}`}</header>
     ${itemRows(order, isKitchen)}
     ${row('Note from customer', order.specialInstructions)}
     ${isKitchen ? row('Notes for the baking team', order.bakeryNotes) : `

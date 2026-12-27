@@ -3,6 +3,7 @@ import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis
 import { todayString } from '../utils/format';
 import { getSourceReport } from '../utils/metrics';
 import { SOURCES } from '../utils/orderSource';
+import VisitReport from './VisitReport';
 
 const PERIODS = [['1', 'Today'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['custom', 'Choose dates']];
 const MEASURES = [['orders', 'Orders'], ['sales', 'Sales (PKR)'], ['cancelled', 'Cancelled'], ['average', 'Average order (PKR)']];
@@ -67,6 +68,7 @@ const SourceReport = ({ orders }) => {
       <p style={{ color: 'var(--color-text-muted)', fontSize: '0.8rem', marginTop: '0.75rem' }}>
         Sales count delivered orders, like Total Revenue. Cancelled includes rejected orders; they are left out of the average.
       </p>
+      <VisitReport orders={orders} from={range.from} to={range.to} />
     </section>
   );
 };

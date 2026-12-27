@@ -3,6 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { collection, getDocs, doc, setDoc } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { auth, db } from '../firebase/config';
+import DeliverySettings from '../components/DeliverySettings';
+import { prepareDelivery } from '../utils/deliverySettings';
 import MobileAppSettings from '../components/MobileAppSettings';
 import SecuritySettings from '../components/SecuritySettings';
 import { parsePrice } from '../utils/format';
@@ -36,9 +38,13 @@ const DEFAULT_SETTINGS = {
   customPricingTiers: []
 };
 
+const listOf = (value) => (Array.isArray(value) ? value : []);
 const getInitialSettings = (saved) => ({
   ...DEFAULT_SETTINGS,
   ...saved,
+  deliveryZones: listOf(saved?.deliveryZones),
+  deliverySlots: listOf(saved?.deliverySlots),
+  customLeadHours: saved?.customLeadHours ?? '',
   // Fallback to legacy fields if pricing tiers aren't set up yet
   customPricingTiers: Array.isArray(saved?.customPricingTiers) ? saved.customPricingTiers : [
     { id: 'sponge', name: 'Standard Sponge/Cream', price: Number(saved?.customSpongePrice) || 1200 },
@@ -52,7 +58,7 @@ const getInitialSettings = (saved) => ({
 const WEBSITE_FIELDS = [
   { key: 'address', label: 'Bakery Address', example: 'House, street, area, city', rows: 2 },
   { key: 'foodLicence', label: 'Food Licence Number', example: 'From your food authority licence' },
-  { key: 'deliveryAreas', label: 'Delivery Areas (one per line)', example: 'One area per line', rows: 4 },
+  { key: 'deliveryAreas', label: 'Delivery Areas Without Charges (one per line)', example: 'One area per line', rows: 4 },
   { key: 'playStoreLink', label: 'Google Play Link', example: 'https:// (when the app is published)' },
   { key: 'appStoreLink', label: 'App Store Link', example: 'https:// (when the app is published)' },
 ];
@@ -83,6 +89,8 @@ const prepareSettings = (form) => {
   const wantsAdvance = from > 0 || form.advanceForCustom === true;
   if (wantsAdvance && percent === 0) return { problem: 'Please enter how many percent the advance is.' };
   if (wantsAdvance && !text('paymentAccounts')) return { problem: 'Please enter your payment accounts first. Without them customers could not pay the advance.' };
+  const { problem, data: delivery } = prepareDelivery(form);
+  if (problem) return { problem };
   const tiers = [];
   for (const tier of form.customPricingTiers) {
     const name = String(tier.name || '').trim();
@@ -92,7 +100,7 @@ const prepareSettings = (form) => {
     tiers.push({ ...tier, name, price });
   }
   const cleaned = Object.fromEntries(['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook', 'address', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink', 'paymentAccounts'].map(key => [key, text(key)]));
-  return { data: { ...form, ...cleaned, advancePercent: percent, advanceFrom: from, advanceForCustom: form.advanceForCustom === true, customPricingTiers: tiers } };
+  return { data: { ...form, ...cleaned, ...delivery, advancePercent: percent, advanceFrom: from, advanceForCustom: form.advanceForCustom === true, customPricingTiers: tiers } };
 };
 
 const Settings = () => {
@@ -283,7 +291,7 @@ const Settings = () => {
             <h3 style={{ marginBottom: '0.5rem' }}>Website</h3>
             <p style={{ marginBottom: '1rem', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>Shown to customers on the website. Empty fields are left out.</p>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1rem' }}>
-              {WEBSITE_FIELDS.map(({ key, label, example, rows }) => {
+              {WEBSITE_FIELDS.filter(({ key }) => key !== 'deliveryAreas' || settings.deliveryZones.length === 0).map(({ key, label, example, rows }) => {
                 const Field = rows ? 'textarea' : 'input';
                 return (
                   <div key={key}>
@@ -326,6 +334,8 @@ const Settings = () => {
               />
             </div>
           </div>
+
+          <DeliverySettings settings={settings} setSettings={setSettings} />
 
           <div style={{ marginBottom: '2rem', marginTop: '2rem', borderTop: '1px solid var(--glass-border)', paddingTop: '2rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>

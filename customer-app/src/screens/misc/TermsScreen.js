@@ -5,12 +5,15 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useShopSettings } from '../../hooks/useShopSettings';
+import { customWords, deliveryWords } from '../../utils/shopWords';
 import COLORS from '../../constants/colors';
 import { SIZES } from '../../constants/theme';
 
 
 export default function TermsScreen() {
   const navigation = useNavigation();
+  const settings = useShopSettings();
 
   //  UI
   // TEXT
@@ -48,13 +51,13 @@ export default function TermsScreen() {
         {/* Section 3: Advance notice and rules for custom cakes */}
         <Text style={styles.heading}>3. Custom Order Terms</Text>
         <Text style={styles.paragraph}>
-          Custom cakes require a minimum of 24 hours advance notice. The final design may vary slightly from reference images provided, as each cake is handcrafted. Changes to custom orders cannot be made within 12 hours of the scheduled delivery time.
+          {customWords(settings)} The final design may vary slightly from reference images provided, as each cake is handcrafted. Changes to custom orders cannot be made within 12 hours of the scheduled delivery time.
         </Text>
 
         {/* Section 4: Delivery area, fee, and timing policy */}
         <Text style={styles.heading}>4. Delivery Policy</Text>
         <Text style={styles.paragraph}>
-          We deliver within the specified city limits. A standard delivery fee of PKR 150 applies to orders below PKR 3,000. While we strive to deliver within the selected time slot, delays may occur due to traffic or weather conditions.
+          We deliver within the specified city limits. {deliveryWords(settings)} While we strive to deliver within the selected time slot, delays may occur due to traffic or weather conditions.
         </Text>
 
         {/* Section 5: Cash on Delivery payment rules */}

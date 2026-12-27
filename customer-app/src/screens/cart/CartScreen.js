@@ -4,7 +4,7 @@
 // total price, and Checkout button
 
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, Image } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,6 +14,7 @@ import COLORS from '../../constants/colors';
 import { SIZES, SHADOWS } from '../../constants/theme';
 import GlassCard from '../../components/GlassCard';
 import { getItemTotal, isCake } from '../../utils/pricing';
+import { countStep } from '../../utils/steps';
 
 // Main CartScreen component
 export default function CartScreen() {
@@ -27,7 +28,8 @@ export default function CartScreen() {
   } = useCart();
 
   // Calculate cart totals and counts
-  const { subtotal, deliveryFee, total, itemCount } = getCartTotal();
+  const { subtotal, itemCount } = getCartTotal();
+  useEffect(() => { if (itemCount > 0) countStep('cart'); }, [itemCount > 0]);
 
   // Format currency amount in PKR
   // .toLocaleString() = Adds commas to the number.PKR 5,000.

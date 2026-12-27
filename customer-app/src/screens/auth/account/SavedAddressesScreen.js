@@ -15,6 +15,10 @@ import { useAuth } from '../../../context/AuthContext';
 import { deleteAddress, subscribeToAddresses, updateAddress } from '../../../firebase/addressService';
 import { normalizePhone, PHONE_ERROR } from '../../../utils/validation';
 import { confirmAction } from '../../../utils/dialog';
+import { areasOf, readMapLink } from '../../../utils/delivery';
+import { useShopSettings } from '../../../hooks/useShopSettings';
+import AddressExtras, { MAP_PROBLEM } from '../../../components/AddressExtras';
+import Choices from '../../../components/Choices';
 import { needsLogin } from '../../../components/LoginPrompt';
 
 
@@ -23,6 +27,7 @@ function SavedAddressesScreen() {
   const navigation = useNavigation();
   const { currentUser } = useAuth();
   const uid = currentUser?.uid || null;
+  const areas = areasOf(useShopSettings());
   const [addresses, setAddresses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -85,7 +90,8 @@ function SavedAddressesScreen() {
       fullName: (editingAddress.fullName || '').trim(),
       address: (editingAddress.address || '').trim(),
       city: (editingAddress.city || '').trim(),
-      phone: normalizePhone(editingAddress.phone)
+      phone: normalizePhone(editingAddress.phone),
+      mapLink: readMapLink(editingAddress.mapLink)
     };
     if (!clean.fullName || !clean.address || !clean.city) {
       Toast.show({ type: 'error', text1: 'All fields are required' });
@@ -93,6 +99,11 @@ function SavedAddressesScreen() {
     }
     if (!clean.phone) {
       Toast.show({ type: 'error', text1: 'Invalid Phone Number', text2: PHONE_ERROR });
+      return;
+    }
+
+    if (editingAddress.mapLink?.trim() && !clean.mapLink) {
+      Toast.show({ type: 'error', text1: 'Google Maps Link', text2: MAP_PROBLEM });
       return;
     }
 
@@ -137,8 +148,14 @@ function SavedAddressesScreen() {
       </View>
       <View style={styles.addressRow}>
         <Ionicons name="business-outline" size={16} color={COLORS.gray} style={styles.infoIcon} />
-        <Text style={styles.addressText}>{item.city}</Text>
+        <Text style={styles.addressText}>{[item.area, item.city].filter(Boolean).join(', ')}</Text>
       </View>
+      {item.landmark ? (
+        <View style={styles.addressRow}>
+          <Ionicons name="flag-outline" size={16} color={COLORS.gray} style={styles.infoIcon} />
+          <Text style={styles.addressText}>{item.landmark}</Text>
+        </View>
+      ) : null}
     </GlassCard>
   );
 
@@ -227,6 +244,18 @@ function SavedAddressesScreen() {
                 value={editingAddress?.city || ''}
                 onChangeText={(text) => setEditingAddress({ ...editingAddress, city: text })}
                 placeholder="Lahore"
+              />
+
+              {areas.length > 0 && (
+                <>
+                  <Text style={styles.inputLabel}>Delivery Area</Text>
+                  <Choices options={areas.map(({ name }) => ({ value: name, label: name }))} value={editingAddress?.area || ''} onChange={(area) => setEditingAddress({ ...editingAddress, area })} />
+                </>
+              )}
+              <AddressExtras
+                landmark={editingAddress?.landmark || ''} mapLink={editingAddress?.mapLink || ''}
+                onLandmark={(landmark) => setEditingAddress({ ...editingAddress, landmark })} onMapLink={(mapLink) => setEditingAddress({ ...editingAddress, mapLink })}
+                labelStyle={styles.inputLabel} inputStyle={styles.input}
               />
             </ScrollView>
 

@@ -26,6 +26,9 @@ import { isInStock } from '../../utils/stock';
 import { prepareImage } from '../../utils/image';
 import { showAlert } from '../../utils/dialog';
 import { SITE_URL, productPath } from '../../utils/links';
+import { ALLERGY_HINT, foodFacts } from '../../utils/shopWords';
+import { countStep } from '../../utils/steps';
+import WhatsAppButton from '../../components/WhatsAppButton';
 import EmptyState from '../../components/EmptyState';
 
 
@@ -109,6 +112,7 @@ function ProductDetail() {
   useEffect(() => {
     if (product) {
       addToRecentlyViewed(product);
+      countStep('product');
       fetchReviews();
       fetchRelatedProducts();
     }
@@ -235,6 +239,8 @@ function ProductDetail() {
     return stars;
   };
 
+  const facts = foodFacts(product);
+
   // u Main Product Detail screen layout
   return (
     <KeyboardAvoidingView style={styles.container} behavior="padding">
@@ -329,6 +335,19 @@ function ProductDetail() {
               </TouchableOpacity>
             </>
           )}
+        </GlassCard>
+
+        {/* What is in it and how early to order: only what the bakery has filled in */}
+        <GlassCard style={styles.infoCard}>
+          <Text style={styles.sectionTitle}>Good to Know</Text>
+          {facts.badges.length > 0 && (
+            <View style={styles.factBadges}>{facts.badges.map((name) => <Text key={name} style={styles.factBadge}>{name}</Text>)}</View>
+          )}
+          {facts.lead ? <Text style={styles.fact}>⏰ {facts.lead}</Text> : null}
+          {facts.ingredients ? <Text style={styles.fact}><Text style={styles.factName}>Ingredients: </Text>{facts.ingredients}</Text> : null}
+          {facts.contains ? <Text style={styles.fact}><Text style={styles.factName}>Contains: </Text>{facts.contains}</Text> : null}
+          <Text style={styles.fact}>{ALLERGY_HINT}</Text>
+          <WhatsAppButton message={`Assalam o Alaikum, I have a question about ${product.name}: `} style={{ marginTop: 8 }} />
         </GlassCard>
 
         {/* u customize your cake  */}
@@ -511,6 +530,10 @@ const styles = StyleSheet.create({
   discountTagText: { color: COLORS.white, fontWeight: 'bold', fontSize: 14 },
   // Product title, rating, price, stock status, and description styles
   infoCard: { margin: 16, padding: 20 },
+  factBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
+  factBadge: { fontSize: 13, fontWeight: '700', color: COLORS.primaryDark, backgroundColor: COLORS.accentLight, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, overflow: 'hidden' },
+  fact: { fontSize: 14, color: COLORS.black, lineHeight: 21, marginBottom: 6 },
+  factName: { fontWeight: '700' },
   productName: { fontSize: 22, fontWeight: 'bold', color: COLORS.black, marginBottom: 8 },
   ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
   starsRow: { flexDirection: 'row', gap: 2 },

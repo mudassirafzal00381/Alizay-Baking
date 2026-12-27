@@ -99,6 +99,12 @@ export const saveProfile = async (uid, { name, phone }) => {
   await updateDoc(doc(db, 'users', uid), { name: name.trim(), phone });
 };
 
+// Offers are only sent to customers who switched them on, and can be switched off again
+export const saveOffers = async (uid, whatsappOffers) => {
+  const { db, doc, updateDoc } = await getDataTools();
+  await updateDoc(doc(db, 'users', uid), { whatsappOffers });
+};
+
 const created = (item) => item.createdAt?.toMillis?.() ?? Date.now(); // empty while it is being saved
 // Listens until the returned function is called, also when that happens before it started
 const listen = (work) => {
@@ -114,6 +120,7 @@ export const addAddress = async (uid, address) => {
   const { db, addDoc, collection, serverTimestamp } = await getDataTools();
   await addDoc(collection(db, 'users', uid, 'addresses'), { ...address, createdAt: serverTimestamp() });
 };
+export const updateAddress = async (uid, id, changes) => { const { db, doc, updateDoc } = await getDataTools(); await updateDoc(doc(db, 'users', uid, 'addresses', id), changes); };
 export const removeAddress = async (uid, id) => { const { db, deleteDoc, doc } = await getDataTools(); await deleteDoc(doc(db, 'users', uid, 'addresses', id)); };
 
 export const watchOrders = (uid, onChange, onProblem) => listen(({ db, collection, onSnapshot, query, where }) => {

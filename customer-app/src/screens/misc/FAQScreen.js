@@ -9,6 +9,9 @@ import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import COLORS from '../../constants/colors';
 import { SIZES, SHADOWS } from '../../constants/theme';
+import { useShopSettings } from '../../hooks/useShopSettings';
+import { customWords, deliveryWords } from '../../utils/shopWords';
+import WhatsAppButton from '../../components/WhatsAppButton';
 import { OfficialContacts } from '../../components/SafePayment';
 
 // Turn on smooth expand/collapse animation support for Android phones
@@ -18,7 +21,7 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 
 // List of common bakery questions, answers,
 //  and icons shown on the Help Center screen
-const FAQS = [
+const questions = (settings) => [
   // Question 1: How to place a custom order
   {
     icon: 'color-palette-outline',
@@ -29,13 +32,13 @@ const FAQS = [
   {
     icon: 'time-outline',
     q: 'How early should I order?',
-    a: 'Standard items require a few hours notice. Custom orders require at least 24-48 hours advance booking so our baker has enough time to perfect your design.'
+    a: `Standard items require a few hours notice; a product that needs longer says so on its page. ${customWords(settings)}`
   },
   // Question 3: Delivery options
   {
     icon: 'bicycle-outline',
     q: 'What are the delivery options?',
-    a: 'We offer standard delivery within the city. The delivery fee is calculated at checkout based on your location and order size.'
+    a: `${deliveryWords(settings)} Collecting it from the bakery is free. You see the fee before you order.`
   },
   // Question 4: Cash on Delivery payment
   {
@@ -66,6 +69,7 @@ const FAQS = [
 
 export default function FAQScreen() {
   const navigation = useNavigation();
+  const faqs = questions(useShopSettings());
   const [expandedIndex, setExpandedIndex] = useState(null);
 
   // Smoothly open the tapped question card, or close it if already open
@@ -106,10 +110,11 @@ export default function FAQScreen() {
         </LinearGradient>
 
         <OfficialContacts />
+        <WhatsAppButton style={{ marginHorizontal: SIZES.spacingMd, marginBottom: SIZES.spacingMd }} />
 
         {/* display all FAQ questions in a styled list on the screen */}
         <View style={styles.faqList}>
-          {FAQS.map((faq, index) => {
+          {faqs.map((faq, index) => {
 
             // Check if this question card is currently open
             const isExpanded = expandedIndex === index;

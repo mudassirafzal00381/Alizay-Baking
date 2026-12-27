@@ -232,7 +232,7 @@ describe('settings', () => {
     const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
     fill('Bakery Address', ' Shop 4, Main Road ');
     fill('Food Licence Number', 'ABC-123');
-    fill('Delivery Areas (one per line)', 'Area One\nArea Two');
+    fill('Delivery Areas Without Charges (one per line)', 'Area One\nArea Two');
     fill('Google Play Link', 'javascript:alert(1)');
     save();
     expect(window.alert).toHaveBeenCalledWith('The Google Play link must start with https://');

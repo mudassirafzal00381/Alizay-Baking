@@ -2,6 +2,7 @@ import { Mulish, Yeseva_One } from 'next/font/google';
 import './globals.css';
 import BottomBar from '../components/BottomBar';
 import Campaign from '../components/Campaign';
+import CountStep from '../components/CountStep';
 import Footer from '../components/Footer';
 import Header from '../components/Header';
 import TestBanner from '../components/TestBanner';
@@ -36,6 +37,7 @@ const RootLayout = async ({ children }) => {
         <Footer settings={settings} />
         <BottomBar whatsapp={whatsappLink(settings, 'Assalam o Alaikum, I have a question about an order.')} />
         <Campaign />
+        <CountStep step="visit" />
       </body>
     </html>
   );

@@ -2,10 +2,12 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { readMapLink } from '../../../customer-app/src/utils/delivery.js';
 import { normalizePhone, PHONE_ERROR } from '../../../customer-app/src/utils/validation.js';
-import { addAddress, isValidEmail, logIn, logOut, removeAddress, resetPassword, saveProfile, signUp, watchAddresses } from '../lib/client/account';
+import { addAddress, isValidEmail, logIn, logOut, removeAddress, resetPassword, saveOffers, saveProfile, signUp, watchAddresses } from '../lib/client/account';
 import { useSession } from '../lib/client/session';
 import Field from './Field';
+import PlaceFields, { MAP_PROBLEM } from './PlaceFields';
 
 // A small form: checks the fields, shows what is wrong and what has worked
 const useForm = (start) => {
@@ -16,6 +18,8 @@ const useForm = (start) => {
   const [busy, setBusy] = useState(false);
   return {
     values, problem, done, busy,
+    set: (name) => (value) => { setValues((old) => ({ ...old, [name]: value })); setDone(''); },
+    problems,
     field: (name) => ({ value: values[name], problem: problems[name], onChange: (event) => { setValues((old) => ({ ...old, [name]: event.target.value })); setDone(''); } }),
     submit: (check, work) => async (event) => {
       event.preventDefault();
@@ -86,31 +90,48 @@ const Profile = ({ user, profile }) => {
   );
 };
 
+const Offers = ({ user, profile }) => {
+  const [problem, setProblem] = useState('');
+  const change = async (event) => {
+    setProblem('');
+    try { await saveOffers(user.uid, event.target.checked); } catch { setProblem('This could not be saved. Please try again.'); }
+  };
+  return (
+    <div className="form">
+      <label className="check"><input type="checkbox" checked={profile.whatsappOffers === true} onChange={change} />Send me offers on WhatsApp</label>
+      <p className="help">Only if you want them. You can switch them off here at any time, or tell us to stop.</p>
+      <p className="problem" role="alert">{problem}</p>
+    </div>
+  );
+};
+
 const Addresses = ({ uid, profile }) => {
   const [list, setList] = useState(null);
   const [adding, setAdding] = useState(false);
   const [problem, setProblem] = useState('');
   useEffect(() => watchAddresses(uid, setList, () => setProblem('The addresses could not be loaded.')), [uid]);
-  const form = useForm({ fullName: profile.name || '', phone: profile.phone || '', address: '', city: '' });
+  const form = useForm({ fullName: profile.name || '', phone: profile.phone || '', address: '', city: '', landmark: '', mapLink: '' });
   return (
     <>
       {list?.length === 0 && !adding && <p>No saved address yet.</p>}
       <ul className="lines">{(list || []).map((item) => (
-        <li key={item.id}><div><b>{item.fullName}</b><p>{item.address}, {item.city}</p><p className="help">{item.phone}</p></div>
+        <li key={item.id}><div><b>{item.fullName}</b><p>{[item.address, item.landmark, item.area, item.city].filter(Boolean).join(', ')}</p><p className="help">{item.phone}</p></div>
           <div className="end"><button type="button" aria-label={`Remove ${item.address}`} onClick={() => removeAddress(uid, item.id).catch(() => setProblem('This could not be removed. Please try again.'))}>Remove</button></div></li>
       ))}</ul>
       <p className="problem" role="alert">{problem}</p>
       {adding ? (
-        <form className="form" noValidate onSubmit={form.submit(({ fullName, phone, address, city }) => ({
+        <form className="form" noValidate onSubmit={form.submit(({ fullName, phone, address, city, mapLink }) => ({
+          mapLink: !mapLink.trim() || readMapLink(mapLink) ? '' : MAP_PROBLEM,
           fullName: fullName.trim() ? '' : 'Please enter a name.', phone: normalizePhone(phone) ? '' : PHONE_ERROR, address: address.trim() ? '' : 'Please enter the address.', city: city.trim() ? '' : 'Please enter the city.',
         }), async (values) => {
-          try { await addAddress(uid, { fullName: values.fullName.trim(), phone: normalizePhone(values.phone), address: values.address.trim(), city: values.city.trim() }); } catch { throw new Error('This could not be saved. Please try again.'); }
+          try { await addAddress(uid, { fullName: values.fullName.trim(), phone: normalizePhone(values.phone), address: values.address.trim(), city: values.city.trim(), landmark: values.landmark.trim(), mapLink: readMapLink(values.mapLink) }); } catch { throw new Error('This could not be saved. Please try again.'); }
           setAdding(false);
         })}>
           <Field label="Name" autoComplete="name" maxLength={100} {...form.field('fullName')} />
           <Field label="Mobile number" type="tel" inputMode="tel" maxLength={20} {...form.field('phone')} />
           <Field label="Address" as="textarea" rows={2} maxLength={500} {...form.field('address')} />
           <Field label="City" maxLength={100} {...form.field('city')} />
+          <PlaceFields landmark={form.values.landmark} mapLink={form.values.mapLink} onLandmark={form.set('landmark')} onMapLink={form.set('mapLink')} problem={form.problems.mapLink} />
           <Result form={form} />
           <button className="main" type="submit" disabled={form.busy}>Save address</button>
         </form>
@@ -148,7 +169,7 @@ const AccountView = ({ next }) => {
       <h1>{profile?.name ? `Hello ${profile.name}` : 'Your orders'}</h1>
       <p>{profile ? profile.email || user.email : `You are here as a guest with the number ${guestPhone || ''}.`}</p>
       <div className="actions"><Link className="main" href="/account/orders">My orders</Link><button className="second" type="button" onClick={logOut}>Log out</button></div>
-      {profile && <><h2>My details</h2><Profile user={user} profile={profile} /><h2>My addresses</h2><Addresses uid={user.uid} profile={profile} /></>}
+      {profile && <><h2>My details</h2><Profile user={user} profile={profile} /><h2>Offers</h2><Offers user={user} profile={profile} /><h2>My addresses</h2><Addresses uid={user.uid} profile={profile} /></>}
       <p><Link href="/delete-account">Delete my account</Link></p>
     </>
   );

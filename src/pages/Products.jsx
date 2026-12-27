@@ -4,6 +4,9 @@ import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
 import { db } from '../firebase/config';
+import FoodFields from '../components/FoodFields';
+import { isLeadTime } from '../utils/deliverySettings';
+import { MAX_LEAD } from '../../customer-app/src/utils/delivery.js';
 import { useSaveMutation } from '../utils/useSaveMutation';
 import { isCake, isInStock, parsePrice, toNumber } from '../utils/format';
 import { compressImage, isImageFile } from '../utils/image';
@@ -46,6 +49,9 @@ const prepareProduct = (form, defaultCategory) => {
   const price = parsePrice(form.price);
   if (!name) return { problem: 'Please enter a product name.' };
   if (price === null) return { problem: 'Please enter a price above 0.' };
+  if (!isLeadTime(form.leadHours)) return { problem: `The preparation time must be a whole number from 0 to ${MAX_LEAD} hours.` };
+  const allergens = Array.isArray(form.allergens) ? form.allergens : [];
+  if (form.eggless && allergens.includes('Egg')) return { problem: 'A product cannot be eggless and contain egg. Please untick one of them.' };
   const inStock = isInStock(form);
   return {
     data: {
@@ -55,6 +61,11 @@ const prepareProduct = (form, defaultCategory) => {
       category: form.category || defaultCategory,
       stock: inStock ? Math.max(parseInt(form.stock, 10) || 99, 1) : 0,
       isAvailable: inStock,
+      leadHours: Number(form.leadHours) || 0,
+      ingredients: String(form.ingredients || '').trim(),
+      allergens,
+      eggless: form.eggless === true,
+      halal: form.halal === true,
       featured: !!form.featured,
       isFeatured: !!form.featured
     }
@@ -485,6 +496,8 @@ const Products = () => {
                   />
                 </div>
 
+                <FoodFields product={newProduct} onChange={setNewProduct} />
+
                 <div className="form-group">
                   <label>Stock Status *</label>
                   <select
@@ -622,6 +635,8 @@ const Products = () => {
                     rows="3"
                   />
                 </div>
+
+                <FoodFields product={editingProduct} onChange={setEditingProduct} />
 
                 <div className="form-group">
                   <label>Stock Status *</label>

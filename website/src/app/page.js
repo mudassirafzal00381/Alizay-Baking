@@ -2,7 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import branch from '../../../customer-app/assets/branch.png';
 import truffle from '../../../customer-app/assets/products/chocolate_truffle.png';
-import { DELIVERY_CHARGES } from '../../../customer-app/src/constants/orderConstants.js';
+import { deliveryWords } from '../../../customer-app/src/utils/shopWords.js';
 import Categories from '../components/Categories';
 import Facts from '../components/Facts';
 import Products from '../components/Products';
@@ -64,7 +64,7 @@ const Home = async () => {
       <section className="band">
         <h2>How it works</h2>
         <ol className="steps">{STEPS.map(([name, words]) => <li key={name}><h3>{name}</h3><p>{words}</p></li>)}</ol>
-        <p className="note">Delivery {rupees(DELIVERY_CHARGES.base)}, free from {rupees(DELIVERY_CHARGES.freeAbove)}. <Link href="/delivery">Where we deliver</Link></p>
+        <p className="note">{deliveryWords(settings)} <Link href="/delivery">Where we deliver</Link></p>
       </section>
     </>
   );

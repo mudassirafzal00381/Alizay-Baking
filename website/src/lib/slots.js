@@ -1,5 +1,6 @@
 // Dates and hours a customer can choose, always in the bakery's own time (Pakistan is UTC+5)
 import { toLocalDateString } from '../../../customer-app/src/utils/date.js';
+import { isTooSoon, readTime, slotsOf } from '../../../customer-app/src/utils/delivery.js';
 import { clock, isTime } from './contact.js';
 
 const bakeryNow = (now) => {
@@ -27,4 +28,19 @@ export const hourChoices = (settings, today, now = new Date()) => {
   return Array.from({ length: end - start }, (_, i) => start + i)
     .filter((h) => !today || h > hour)
     .map((h) => `${clock(`${h}:00`)} - ${clock(`${(h + 1) % 24}:00`)}`);
+};
+
+// What a customer can choose on a day: the bakery's own time slots, or else every open hour.
+// `hours` is how long the order needs, `full` the slots that have no place left.
+// The server checks all of it again.
+export const timeChoices = (settings, day, hours = 0, full = [], now = new Date()) => {
+  const slots = slotsOf(settings);
+  const all = slots.length > 0
+    ? slots.map(({ id, from, label }) => ({ value: id, label, from, slot: true }))
+    : hourChoices(settings, day.today, now).map((label) => ({ value: label, label, from: readTime(label), slot: false }));
+  return all.map(({ from, ...choice }) => {
+    const over = isTooSoon(day.value, from, 0.0001, now);
+    const note = over ? 'over' : isTooSoon(day.value, from, hours, now) ? 'too soon' : full.includes(choice.value) ? 'full' : '';
+    return { ...choice, note };
+  });
 };

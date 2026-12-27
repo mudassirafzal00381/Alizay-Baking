@@ -5,11 +5,14 @@ import { db } from './config';
 import { STORAGE_KEYS, loadUserList, saveUserList } from '../utils/userStorage';
 
 const addressesOf = (uid) => collection(db, 'users', uid, 'addresses');
-const clean = ({ fullName, phone, address, city }) => ({
+const clean = ({ fullName, phone, address, city, area, landmark, mapLink }) => ({
   fullName: String(fullName || '').trim(),
   phone: String(phone || '').trim(),
   address: String(address || '').trim(),
   city: String(city || '').trim(),
+  area: String(area || '').trim(),
+  landmark: String(landmark || '').trim(),
+  mapLink: String(mapLink || '').trim(),
 });
 
 // Older app versions kept the addresses only on the phone: move them to the account once

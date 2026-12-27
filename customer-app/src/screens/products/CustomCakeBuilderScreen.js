@@ -27,6 +27,9 @@ import { CATEGORIES } from '../../constants/dummyData';
 import { cleanFields, FALLBACK_CONFIG, getFallbackKey } from '../../utils/builder';
 import { prepareImage } from '../../utils/image';
 import { toLocalDateString } from '../../utils/date';
+import { customLead, earliestText, isTooSoon } from '../../utils/delivery';
+import { hoursText } from '../../utils/shopWords';
+import { useShopSettings } from '../../hooks/useShopSettings';
 import { showAlert } from '../../utils/dialog';
 import { useStepBack } from '../../hooks/useStepBack';
 
@@ -64,6 +67,8 @@ const CustomCakeBuilderScreen = () => {
   // States for order date, delivery date, and Android date picker popups
   const [orderDate] = useState(() => new Date()); // always today; the customer only picks the delivery date
   const [deliveryDate, setDeliveryDate] = useState(null);
+  const hours = customLead(useShopSettings());
+  const firstDate = new Date(Date.now() + hours * 3600000);
   const [showDeliveryDatePicker, setShowDeliveryDatePicker] = useState(false);
 
   // fetches categories from the database - OPEN - ACTIVE ,INACTIVE ? 
@@ -210,6 +215,10 @@ const CustomCakeBuilderScreen = () => {
     }
     if (toLocalDateString(deliveryDate) < toLocalDateString(new Date())) {
       showAlert('Date has passed', 'Please choose a delivery date from today onwards.');
+      return;
+    }
+    if (isTooSoon(toLocalDateString(deliveryDate), '23:59', hours)) {
+      showAlert('Too soon', `We need at least ${hoursText(hours)}. The earliest time is ${earliestText(hours)}.`);
       return;
     }
     if (!currentUser?.uid) {
@@ -426,7 +435,7 @@ const CustomCakeBuilderScreen = () => {
           <View style={{ flex: 1 }}>
             <Text style={styles.labelSmall}>Delivery Date</Text>
             {Platform.OS === 'ios' ? (
-              <DateTimePicker value={deliveryDate || new Date()} mode="date" minimumDate={new Date()} onChange={(e, d) => handleDateChange(e, d)} />
+              <DateTimePicker value={deliveryDate || firstDate} mode="date" minimumDate={firstDate} onChange={(e, d) => handleDateChange(e, d)} />
             ) : (
               <TouchableOpacity style={styles.dateBtn} onPress={() => setShowDeliveryDatePicker(true)}>
                 <Text style={{ color: deliveryDate ? COLORS.black : COLORS.gray }}>
@@ -439,7 +448,7 @@ const CustomCakeBuilderScreen = () => {
 
         {/* Android date picker popups when date buttons are tapped */}
         {showDeliveryDatePicker && (
-          <DateTimePicker value={deliveryDate || new Date()} mode="date" minimumDate={new Date()} onChange={(e, d) => handleDateChange(e, d)} />
+          <DateTimePicker value={deliveryDate || firstDate} mode="date" minimumDate={firstDate} onChange={(e, d) => handleDateChange(e, d)} />
         )}
       </GlassCard>
 

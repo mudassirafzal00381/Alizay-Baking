@@ -8,7 +8,8 @@ import { failNext, getData, listData, seed } from '../fakes/store.js';
 import { getSourceReport } from '../../src/utils/metrics';
 import { ordersToCsv } from '../../src/utils/csv';
 import { buildSlip } from '../../src/utils/slips';
-import { deliveryFeeFor, lineTotal } from '../../src/utils/pricing';
+import { feeFor } from '../../customer-app/src/utils/delivery.js';
+import { lineTotal } from '../../src/utils/pricing';
 import { getSourceKey, sourceLabel } from '../../src/utils/orderSource';
 import { openPage } from './helpers.jsx';
 
@@ -189,7 +190,7 @@ describe('adding an order by hand', () => {
       for (const size of ['0.5lb', '2.5lb', '1pc']) expect(lineTotal(product, size, 3)).toBe(serverPrices.lineTotal(product, size, 3));
     }
     for (const subtotal of [0, 2999, 3000]) {
-      for (const type of ['pickup', 'delivery']) expect(deliveryFeeFor(subtotal, type)).toBe(serverPrices.deliveryFeeFor(subtotal, type));
+      for (const type of ['pickup', 'delivery']) expect(feeFor({}, subtotal, type)).toBe(serverPrices.deliveryFeeFor(subtotal, type));
     }
   });
 });

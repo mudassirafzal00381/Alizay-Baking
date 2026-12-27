@@ -1,3 +1,4 @@
+import { areasOf } from '../../../customer-app/src/utils/delivery.js';
 import { normalizePhone } from '../../../customer-app/src/utils/validation.js';
 
 // 0300-1234567 -> 923001234567, the form that wa.me and tel: links need
@@ -19,4 +20,5 @@ export const clock = (time) => {
 export const isTime = (time) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(time || ''));
 export const openingTimes = ({ openTime, closeTime } = {}) => (isTime(openTime) && isTime(closeTime) ? `${clock(openTime)} to ${clock(closeTime)}, every day` : '');
 
-export const deliveryAreas = (settings) => String(settings?.deliveryAreas || '').split(/[\n,]/).map((area) => area.trim()).filter(Boolean);
+// Areas with their own charges come first; the plain list is from before Stage 7
+export const deliveryAreas = (settings) => (areasOf(settings).length > 0 ? areasOf(settings).map(({ name }) => name) : String(settings?.deliveryAreas || '').split(/[\n,]/).map((area) => area.trim()).filter(Boolean));
