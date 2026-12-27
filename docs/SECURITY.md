@@ -53,13 +53,13 @@ Purane rules par 165 mein se 56 naye tests fail hote hain, naye rules par sab pa
 
 ## Do-qadmi login lagana (sirf malik)
 
-Firebase ka qaida (27 Dec 2026, firebase.google.com/docs/auth/web/totp-mfa): console mein iska button nahi, aur project "Identity Platform" par upgrade hona chahiye. 50,000 mahana users tak muft.
+Firebase ka qaida (27 Dec 2026, firebase.google.com/docs/auth/web/totp-mfa): console mein iska button nahi, aur project "Identity Platform" par upgrade hona chahiye. Muft (Spark) plan par bhi ho jata hai, card nahi mangta: rozana 3,000 users ki had. Upgrade wapas nahi hota.
 
-1. Google Cloud Console > project chunein > **Identity Platform** > Enable.
-2. Usi page par upar **Cloud Shell** (`>_`) kholein aur yeh chalayein. `PROJECT` ki jagah pehle `alizay-baking-staging`:
+1. Firebase Console > project chunein > Authentication > Settings > **Blocking functions** (ya User activity logging) > **Upgrade**. Google Cloud Console wala "Enable" button billing mangta hai, us se na karein. Cloud Shell pehli dafa **Authorize** poochhe to malik khud dabaye.
+2. Google Cloud Console (console.cloud.google.com) mein wohi project chunein, upar **Cloud Shell** (`>_`) kholein aur yeh chalayein. `PROJECT` ki jagah pehle `alizay-baking-staging`:
 
 ```
-curl -X PATCH "https://identitytoolkit.googleapis.com/admin/v2/projects/PROJECT/config?updateMask=mfa" -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "Content-Type: application/json" -H "X-Goog-User-Project: PROJECT" -d '{"mfa":{"state":"ENABLED","providerConfigs":[{"state":"ENABLED","totpProviderConfig":{"adjacentIntervals":1}}]}}'
+curl -X PATCH "https://identitytoolkit.googleapis.com/admin/v2/projects/PROJECT/config?updateMask=mfa" -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "Content-Type: application/json" -H "X-Goog-User-Project: PROJECT" -d '{"mfa":{"providerConfigs":[{"state":"ENABLED","totpProviderConfig":{"adjacentIntervals":1}}]}}'
 ```
 
 3. Admin panel > Settings > Security > email confirm karein > **Set Up Two-Step Login** > phone ki Authenticator app se QR ki jagah key likhein.
@@ -96,7 +96,7 @@ Role `users/{uid}` mein hi rakha. Claims login token mein aik ghante tak purane 
 
 ## Abhi baqi, sach sach
 
-- **#2 poora tab band hoga jab malik do-qadmi login on kare.** Code aur rules tayyar hain, lekin emulator mein TOTP hota hi nahi: test sirf nakli login aur rules se hua. Staging par asli phone se azmana zaroori hai.
+- **#2 live par tab band hoga jab malik do-qadmi login on kare.** 27 Dec 2026 ko staging par online azmaya gaya (script se): sirf password se koi andar nahi gaya, ghalat code ruka, sahi code chala, aur sirf password wale staff ko orders aur customers nahi dikhe. Asli phone app aur panel ki apni screens se abhi nahi azmaya.
 - Limits, alerts aur payment **functions deploy hone ke baad** hi kaam karte hain (Blaze plan).
 - Chat ki rok likhne ke **baad** lagti hai: kuch zyada messages aa sakte hain. Chor bohat se accounts bana le to App Check hi rokega.
 - Naye device ki khabar panel khud bhejta hai. Apna program likhne wala chor is se bach sakta hai; asal rok do-qadmi login hai.
