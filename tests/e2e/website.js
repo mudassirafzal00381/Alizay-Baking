@@ -275,7 +275,11 @@ const customerOrder = async (tab) => {
 
 const customRequest = async (tab) => {
   const { page } = tab;
-  await open(tab, '/custom-cake');
+  await open(tab, '/');
+  await page.getByRole('textbox', { name: 'Words on the cake' }).fill('Eid Mubarak');
+  await page.getByRole('button', { name: 'Blue' }).click();
+  await page.getByRole('link', { name: 'Ask for this cake' }).click();
+  if (!/blue icing.+Eid Mubarak/.test(await page.getByLabel(/Anything else/).inputValue())) report(tab.place, 'The cake from the first page is not in the form');
   await page.getByRole('button', { name: /Send me a code/ }).click();
   await page.getByText(/Please choose .+ or later/).waitFor();
   await checkPage(tab);

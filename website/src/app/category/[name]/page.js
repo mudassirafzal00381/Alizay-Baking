@@ -21,12 +21,16 @@ export const generateMetadata = async ({ params }) => {
 const Category = async ({ params }) => {
   const { category, categories, found } = await find(params);
   return (
-    <div className="band">
+    <>
+      <div className="head">
       <p className="path"><Link href="/menu">Menu</Link></p>
       <h1>{category.name}</h1>
       <ul className="chips">{categories.map((item) => <li key={item.id}><Link href={categoryPath(item)} prefetch={false} aria-current={item.id === category.id ? 'page' : undefined}>{item.name}</Link></li>)}</ul>
+      </div>
+      <div className="band">
       {found.length > 0 ? <Products products={found} eager={4} /> : <div className="empty"><p>There is nothing in this category right now.</p><p><Link href="/custom-cake">Describe what you would like</Link></p></div>}
-    </div>
+      </div>
+    </>
   );
 };
 export default Category;

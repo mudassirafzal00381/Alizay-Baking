@@ -7,6 +7,7 @@ import { submitOnce } from '../lib/client/server';
 import { useSession } from '../lib/client/session';
 import { usePhoneCheck } from '../lib/client/usePhoneCheck';
 import { useReady } from '../lib/client/useReady';
+import { forgetWish, useWish } from '../lib/client/wish';
 import { dayChoices } from '../lib/slots';
 import CodeField from './CodeField';
 import Field from './Field';
@@ -19,11 +20,13 @@ const CustomCakeForm = ({ questions, whatsapp, hours }) => {
   const [category, setCategory] = useState(questions[0].name);
   const [answers, setAnswers] = useState({});
   const [photo, setPhoto] = useState(null);
-  const [form, setForm] = useState({ name: '', phone: '', date: '', notes: '' });
+  const [form, setForm] = useState({ name: '', phone: '', date: '', notes: null });
   const [problems, setProblems] = useState({});
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(null);
+  const wish = useWish();
+  const notes = form.notes ?? wish; // what was put together on the first page, until something is typed
   const working = useRef(false);
   const formRef = useRef(null);
 
@@ -64,8 +67,9 @@ const CustomCakeForm = ({ questions, whatsapp, hours }) => {
       }
       const chosen = Object.fromEntries(fields.map(({ name }) => [name, String(answers[name] || '').trim()]).filter(([, value]) => value));
       const { orderNumber } = await submitOnce('requestCustomOrder', user.uid, {
-        category, dynamicOptions: chosen, specialInstructions: form.notes.trim(), designImageUrl: photo || '', deliveryDate: form.date, ...(session.profile ? {} : { userName: form.name.trim() }),
+        category, dynamicOptions: chosen, specialInstructions: notes.trim(), designImageUrl: photo || '', deliveryDate: form.date, ...(session.profile ? {} : { userName: form.name.trim() }),
       });
+      forgetWish();
       setSent({ orderNumber, account: Boolean(session.profile) });
       window.scrollTo(0, 0);
     } catch (error) {
@@ -99,7 +103,7 @@ const CustomCakeForm = ({ questions, whatsapp, hours }) => {
             : <Field key={`${category} ${name}`} maxLength={300} placeholder={choices.length > 0 ? `For example ${choices.slice(0, 3).join(', ')}` : ''} {...common} />;
         })}
         <PhotoField label="Picture of a design you like" value={photo} onChange={setPhoto} />
-        <Field label="Anything else (optional)" as="textarea" rows={3} maxLength={3000} value={form.notes} onChange={set('notes')} />
+        <Field label="Anything else (optional)" as="textarea" rows={3} maxLength={3000} value={notes} onChange={set('notes')} />
       </fieldset>
       <fieldset disabled={!canType}>
         <legend>For when and for whom?</legend>

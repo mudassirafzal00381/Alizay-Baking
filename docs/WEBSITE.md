@@ -21,6 +21,8 @@ Login: `customer@...` wala test account jo pehla terminal likhta hai. Guest orde
 | Settings > Website: Play Store / App Store link | "Get the app" (link khali ho to nazar nahi aata) |
 | Custom cake ke sawal | "Custom cakes" page |
 
+**Shakal:** pehle page par customer apna cake bana kar us par naam likh sakta hai (`CakeMaker.js`). "Ask for this cake" se yeh pasand custom cake ke form mein khud likhi aati hai. Rang aur icing `globals.css` mein hain.
+
 Jo cheez khali ho, website par nahi dikhti. Koi cheez khud se nahi banayi gayi. Reviews website par nahi hain, kyun ke abhi wale 4 reviews asli nahi.
 
 ## Live karne se pehle (sirf malik kar sakta hai)

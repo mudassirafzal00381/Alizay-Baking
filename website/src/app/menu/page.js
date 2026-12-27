@@ -15,17 +15,21 @@ const Menu = async ({ searchParams }) => {
   const { products, categories } = await getShop();
   const found = searchProducts(products, wanted);
   return (
-    <div className="band">
+    <>
+      <div className="head">
       <h1>{wanted ? `Results for "${wanted}"` : 'Menu'}</h1>
       <Search value={wanted} key={wanted} />
       {!wanted && categories.length > 0 && <ul className="chips">{categories.map((item) => <li key={item.id}><Link href={categoryPath(item)} prefetch={false}>{item.name}</Link></li>)}</ul>}
+      </div>
+      <div className="band">
       {found.length > 0 ? <Products products={found} eager={4} /> : (
         <div className="empty">
           <p>{wanted ? 'Nothing on the menu has these words.' : 'The menu is empty at the moment.'}</p>
           <p>{wanted && <><Link href="/menu">See the whole menu</Link> or </>}<Link href="/custom-cake">describe your own cake</Link></p>
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 };
 export default Menu;

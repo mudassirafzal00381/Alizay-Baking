@@ -1,4 +1,4 @@
-import { Mulish, Yeseva_One } from 'next/font/google';
+import { Lilita_One, Mulish, Pacifico } from 'next/font/google';
 import './globals.css';
 import BottomBar from '../components/BottomBar';
 import Campaign from '../components/Campaign';
@@ -10,7 +10,8 @@ import { whatsappLink } from '../lib/contact';
 import { getShop } from '../lib/shop';
 import { IN_GOOGLE, SITE_URL } from '../lib/site';
 
-const title = Yeseva_One({ subsets: ['latin'], weight: '400', variable: '--title' });
+const title = Lilita_One({ subsets: ['latin'], weight: '400', variable: '--title' });
+const icing = Pacifico({ subsets: ['latin'], weight: '400', variable: '--icing', preload: false });
 const text = Mulish({ subsets: ['latin'], variable: '--text' });
 
 export const dynamic = 'force-dynamic'; // prices and stock are read when the page is opened
@@ -23,12 +24,12 @@ export const metadata = {
   robots: IN_GOOGLE ? {} : { index: false, follow: false },
   formatDetection: { telephone: false },
 };
-export const viewport = { width: 'device-width', initialScale: 1, themeColor: '#8c3553' };
+export const viewport = { width: 'device-width', initialScale: 1, themeColor: '#ffc2d4' };
 
 const RootLayout = async ({ children }) => {
   const { settings } = await getShop();
   return (
-    <html lang="en-PK" className={`${title.variable} ${text.variable}`}>
+    <html lang="en-PK" className={`${title.variable} ${text.variable} ${icing.variable}`}>
       <body>
         <a className="skip" href="#main">Skip to the page</a>
         <TestBanner />
