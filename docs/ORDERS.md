@@ -19,6 +19,8 @@ Server khud qeemat, discount, delivery fee, stock, status, number aur source tay
 - Number (`AB-1001` se shuru) sab sources ke liye aik hi silsila hai. Custom request ka number us ke order ko bhi milta hai.
 - Double-click ya kharab internet: har order ki apni key hoti hai, is liye dobara bhejne par wohi order wapas milta hai.
 - Order "New" rehta hai jab tak bakery mein koi usay khol na le.
+- Aik account (aur aik na-tasdeeq shuda number) roz 10 order de sakta hai. Bakery ke apne likhe orders par hadd nahi.
+- Advance server tay karta hai (Settings > Advance Payment). Paise sirf bakery confirm karti hai: `SECURITY.md`.
 - History (kis ne, kya, kab) koi nahi badal ya mita sakta, Owner bhi nahi.
 - CSV export sirf Owner ke liye hai, kyun ke us mein customers ke number hain.
 - Stock abhi sirf "hai / nahi hai" dekha jata hai, ginti kam nahi hoti. Delivery ke ilaqay aur slot ki hadd Stage 7 mein.

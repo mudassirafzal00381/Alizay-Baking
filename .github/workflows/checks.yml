@@ -38,6 +38,24 @@ jobs:
         env:
           DATABASE: local
 
+  # Known security holes in packages that customers or the server use, and secret keys in the code
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node tools/security/secrets.js
+      - run: node tools/security/secrets.js history
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm --prefix customer-app audit --omit=dev --audit-level=high
+      - run: npm --prefix functions audit --omit=dev --audit-level=high
+      - run: npm --prefix website audit --omit=dev --audit-level=high
+
   # Security rules, and an order from every source, in the real emulators
   rules:
     runs-on: ubuntu-latest

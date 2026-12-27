@@ -41,6 +41,7 @@ Work on one stage at a time, only when the owner asks for it.
 - Cloud Functions: `functions/`. Database rules: `firestore.rules`.
 - Orders: made only in `functions/orders.js` (`placeOrder`, `requestCustomOrder`). Number, source, history and roll-out: `docs/ORDERS.md`.
 - Roles: Owner and Staff in `users/{uid}.role`. Keep `src/context/access.js` and `firestore.rules` in step.
+- Security review, limits, two-step login, App Check plan: `docs/SECURITY.md`; hacked account or leaked data: `docs/INCIDENT.md`. Money: only `functions/payments.js`. Access alerts: `functions/team.js`. Floods: `functions/spam.js`, `limits.js`. Browser limits (CSP): `vercel.json`, `website/src/proxy.js`.
 - Which database is used: `environments.js` next to each `firebase/config.js`. See `docs/DATABASES.md`.
 
 ## Checks
@@ -50,6 +51,7 @@ npm run lint
 npm test              # unit tests with an in-memory Firebase
 npm run test:rules    # security rules and placeOrder in the real emulators (needs Java 25)
 npm run build
+npm run check:secrets # secret keys in the code; add "history" for every commit
 npm run crawl         # opens every page; heavy, run "admin", "mobile" and "website" separately on a small computer
 npm run crawl mobile sizes   # only the small phone with large letters, under a minute
 ```

@@ -13,6 +13,7 @@
     "crawl": "node tests/e2e/crawl.js",
     "test:rules": "node tools/firebase/run.js emulators:exec --only auth,firestore,functions --inspect-functions 9229 --project demo-alizay-baking \"vitest run --config vitest.rules.config.js\"",
     "db": "node tools/firebase/run.js emulators:exec --only auth,firestore,functions --inspect-functions 9229 --project demo-alizay-baking \"node tests/local/start.js\"",
+    "check:secrets": "node tools/security/secrets.js",
     "staging:fill": "node tools/staging/fill.js",
     "tools:install": "npm --prefix tools/firebase ci",
     "firebase": "node tools/firebase/run.js"
