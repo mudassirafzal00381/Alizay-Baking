@@ -10,11 +10,12 @@ import { addToCart } from '../lib/client/cart';
 import { useSession } from '../lib/client/session';
 import { longDate, rupees } from '../lib/format';
 import { describe } from './CartView';
+import Advance from './Advance';
 import Money from './Money';
 import { NeedsLogin } from './OrderList';
 import Progress from './Progress';
 
-const OrderView = ({ kind, id, whatsapp }) => {
+const OrderView = ({ kind, id, whatsapp, accounts }) => {
   const router = useRouter();
   const session = useSession();
   const uid = session.user?.uid;
@@ -58,6 +59,7 @@ const OrderView = ({ kind, id, whatsapp }) => {
         {order.fulfillmentType === 'delivery' && <><div><dt>Address</dt><dd>{order.deliveryAddress}, {order.deliveryCity}</dd></div><div><dt>Delivery</dt><dd>{order.deliveryFee > 0 ? rupees(order.deliveryFee) : 'Free'}</dd></div></>}
         <Money order={order} />
       </dl>
+      <Advance order={order} accounts={accounts} />
       <p className="problem" role="alert">{problem}</p>
       <div className="actions">
         {again.length > 0 && <button className="main" type="button" onClick={orderAgain}>Order again</button>}

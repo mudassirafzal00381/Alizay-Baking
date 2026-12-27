@@ -17,7 +17,8 @@ import COLORS from '../../constants/colors';
 import { SIZES, SHADOWS } from '../../constants/theme';
 import GlassCard from '../../components/GlassCard';
 import Toast from 'react-native-toast-message';
-import { getItemTotal, isCake } from '../../utils/pricing';
+import { advanceFor, getItemTotal, isCake } from '../../utils/pricing';
+import { useShopSettings } from '../../hooks/useShopSettings';
 import { normalizePhone, PHONE_ERROR } from '../../utils/validation';
 import { useStepBack } from '../../hooks/useStepBack';
 import { buildDateOptions, toLocalDateString } from '../../utils/date';
@@ -58,6 +59,12 @@ function CheckoutScreen() {
   // and total bill
   const deliveryFee = fulfillmentType === 'delivery' ? cartDeliveryFee : 0;
   const total = subtotal + deliveryFee - discount;
+  // Some orders need a part in advance. The server decides it again with the same rule.
+  const shopSettings = useShopSettings();
+  const advance = advanceFor(shopSettings, total, cartItems.some((item) => Boolean(item.customization?.designImageUrl)));
+  const renderAdvance = () => advance > 0 && (
+    <Text style={[styles.summaryText, { marginTop: 8 }]}>For this order we ask for PKR {advance.toLocaleString()} in advance. You see our payment accounts right after ordering, and we start when it has arrived. The rest is in cash.</Text>
+  );
 
   // Show billing summary card
   //  (Subtotal, Delivery Charges, Discount, Total Bill)
@@ -96,6 +103,7 @@ function CheckoutScreen() {
         <Text style={styles.summaryTotalText}>Total Bill</Text>
         <Text style={styles.summaryTotalText}>PKR {total.toLocaleString()}</Text>
       </View>
+      {renderAdvance()}
     </GlassCard>
   );
 
@@ -579,6 +587,8 @@ function CheckoutScreen() {
           </View>
         )}
       </GlassCard>
+
+      {renderAdvance()}
 
       {/* Back to Step 2 & Place Order buttons */}
       <View style={styles.rowButtons}>

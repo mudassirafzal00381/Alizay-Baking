@@ -22,6 +22,7 @@ import { askForRating } from '../../utils/rating';
 import { canOrderAgain } from '../../utils/reorder';
 import { useOrderAgain } from '../../hooks/useOrderAgain';
 import EmptyState from '../../components/EmptyState';
+import { AdvanceCard } from '../../components/SafePayment';
 import { needsLogin } from '../../components/LoginPrompt';
 
 // Main Order Tracking screen showing live status updates
@@ -323,10 +324,24 @@ function OrderTrackingScreen() {
                   <Text style={styles.summaryText}>Total Amount</Text>
                   <Text style={[styles.summaryValue, { fontWeight: 'bold', color: COLORS.primaryDark }]}>PKR {Math.round(order.totalAmount || 0).toLocaleString()}</Text>
                 </View>
+                {order.advancePaid > 0 && (
+                  <>
+                    <View style={styles.summaryRow}>
+                      <Text style={styles.summaryText}>Advance Paid</Text>
+                      <Text style={styles.summaryValue}>PKR {Math.round(order.advancePaid).toLocaleString()}</Text>
+                    </View>
+                    <View style={styles.summaryRow}>
+                      <Text style={styles.summaryText}>Still to Pay</Text>
+                      <Text style={styles.summaryValue}>PKR {Math.max(0, Math.round((order.totalAmount || 0) - order.advancePaid)).toLocaleString()}</Text>
+                    </View>
+                  </>
+                )}
               </View>
             )
           )}
         </GlassCard>
+
+        <AdvanceCard order={order} />
 
         {/* Delivery / Pickup info card (or Chat Discussion info for custom cake requests) */}
         {order.isCustomRequest ? (

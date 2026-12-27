@@ -173,7 +173,7 @@ const CustomCakeBuilderScreen = () => {
     );
   };
 
-  // Tell the bakery about a saved request: chat message and admin notification.
+  // Tell the bakery about a saved request in the chat. The server has already added the admin notification.
   // The request itself is already stored, so a problem here only gets logged.
   const announceRequest = async (requestId, userId, userName, imageUrl) => {
     try {
@@ -198,20 +198,6 @@ const CustomCakeBuilderScreen = () => {
       });
     } catch (error) {
       console.warn('Custom request saved, but the chat message was not sent:', error?.message);
-    }
-
-    try {
-      await addDoc(collection(db, 'notifications'), {
-        userId: 'admin',
-        title: 'New Custom Order 🛒',
-        body: `${userName} has requested a custom order.`,
-        type: 'custom_order',
-        customCakeId: requestId,
-        isRead: false,
-        createdAt: serverTimestamp()
-      });
-    } catch (error) {
-      console.warn('Custom request saved, but the admin was not notified:', error?.message);
     }
   };
 

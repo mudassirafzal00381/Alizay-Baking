@@ -11,7 +11,7 @@ export const FRESH_FOR = 45;
 
 const PRODUCT_FIELDS = ['name', 'category', 'price', 'discount', 'stock', 'isAvailable', 'featured', 'isFeatured', 'description', 'occasion'];
 const SETTINGS_FIELDS = ['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook', 'openTime', 'closeTime', 'customPricingTiers',
-  'address', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink'];
+  'address', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink', 'paymentAccounts', 'advancePercent', 'advanceFrom', 'advanceForCustom'];
 
 // The address changes with the document, so that a photo can be kept for a long time
 const photoOf = (collection, { id, updateTime }) => `/photo/${collection}/${encodeURIComponent(id)}?v=${Date.parse(updateTime) || 0}`;

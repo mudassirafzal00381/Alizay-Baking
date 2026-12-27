@@ -14,7 +14,8 @@ const QUESTIONS = [
   ['How do I order a custom cake?', 'Open "Custom cakes", tell us what you would like and add a picture if you have one. We reply with a price. Nothing is baked before you agree.'],
   ['How early should I order?', 'Things from the menu need a few hours. Custom cakes need at least 24 to 48 hours.'],
   ['What does delivery cost?', `${rupees(DELIVERY_CHARGES.base)}. From ${rupees(DELIVERY_CHARGES.freeAbove)} it is free, and collecting it from the bakery is always free. You see the total before you order.`],
-  ['How do I pay?', 'In cash, when you receive your order.'],
+  ['How do I pay?', 'In cash, when you receive your order. For custom cakes and large orders we can ask for a part in advance; you see that before you order.'],
+  ['How do I know that a message is really from you?', 'We never ask for your OTP or PIN. Our real numbers and payment accounts are on the Contact page. If somebody asks you to pay to another account, do not pay and tell us.'],
   ['Can I cancel?', 'Yes, until we have confirmed the order. With an account you can do it yourself under "My orders". Otherwise please write to us on WhatsApp.'],
   ['How do I see how far my order is?', 'Open "Track order" and enter your order number and mobile number.'],
 ];

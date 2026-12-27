@@ -2,8 +2,9 @@
 import Link from 'next/link';
 import { lastOrder } from '../lib/client/lastOrder';
 import { longDate, rupees } from '../lib/format';
+import Advance from './Advance';
 
-const Confirmation = ({ whatsapp }) => {
+const Confirmation = ({ whatsapp, accounts }) => {
   const order = lastOrder.use();
   if (order === undefined) return <p className="waiting">Opening your order...</p>;
   if (!order?.orderNumber) return <div className="empty"><h1>No order here</h1><p>There is no new order in this browser. <Link href="/track">Track an order</Link></p></div>;
@@ -15,8 +16,9 @@ const Confirmation = ({ whatsapp }) => {
       <ul className="short">{order.items.map((item, index) => <li key={index}><span>{item.quantity} x {item.name} <small>{item.details}</small></span></li>)}</ul>
       <dl className="bill">
         <div><dt>{order.type === 'pickup' ? 'You collect it' : 'We deliver'}</dt><dd>{longDate(order.date)}, {order.time}</dd></div>
-        <div className="total"><dt>To pay in cash</dt><dd>{rupees(order.totalAmount)}</dd></div>
+        <div className="total"><dt>{order.advanceRequired > 0 ? 'Total' : 'To pay in cash'}</dt><dd>{rupees(order.totalAmount)}</dd></div>
       </dl>
+      <Advance order={order} accounts={accounts} />
       <div className="actions"><Link className="main" href={`/track?order=${order.orderNumber}`}>Track this order</Link>{whatsapp && <a className="second" href={`${whatsapp}?text=${encodeURIComponent(`Assalam o Alaikum, about my order ${order.orderNumber}: `)}`} target="_blank" rel="noopener">Ask on WhatsApp</a>}</div>
       <p><Link href="/menu">Back to the menu</Link></p>
     </>

@@ -11,6 +11,7 @@ const Checkout = async () => {
     <div className="band narrow">
       <h1>Checkout</h1>
       <CheckoutForm menu={toMenu(products)} hours={{ openTime: settings.openTime, closeTime: settings.closeTime }} areas={deliveryAreas(settings)} address={settings.address || ''}
+        advance={{ advancePercent: settings.advancePercent, advanceFrom: settings.advanceFrom, advanceForCustom: settings.advanceForCustom }}
         whatsapp={whatsappLink(settings, 'Assalam o Alaikum, I would like to place an order.')} />
     </div>
   );

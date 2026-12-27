@@ -60,7 +60,7 @@ export default function TermsScreen() {
         {/* Section 5: Cash on Delivery payment rules */}
         <Text style={styles.heading}>5. Payment Terms</Text>
         <Text style={styles.paragraph}>
-          We accept Cash on Delivery (COD) for all orders. Full payment is collected at the time of delivery or bakery pickup.
+          We accept Cash on Delivery (COD): you pay at the time of delivery or bakery pickup. For custom cakes and large orders we can ask for a part in advance. You see the amount before you agree. Pay it only to the accounts shown in the app, and never give anybody your OTP or PIN.
         </Text>
 
         {/* Section 6: Keeping customer account details accurate and safe */}

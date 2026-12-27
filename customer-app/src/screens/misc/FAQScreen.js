@@ -9,6 +9,7 @@ import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import COLORS from '../../constants/colors';
 import { SIZES, SHADOWS } from '../../constants/theme';
+import { OfficialContacts } from '../../components/SafePayment';
 
 // Turn on smooth expand/collapse animation support for Android phones
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -40,7 +41,7 @@ const FAQS = [
   {
     icon: 'card-outline',
     q: 'What payment methods do you accept?',
-    a: 'We accept Cash on Delivery (COD). You can pay in cash when you receive your order.'
+    a: 'We accept Cash on Delivery (COD). You can pay in cash when you receive your order. For custom cakes and large orders we can ask for a part in advance; you see that before you order.'
   },
   // Question 5: Cancelling an order
   {
@@ -103,6 +104,8 @@ export default function FAQScreen() {
           <Text style={styles.heroTitle}>How can we help?</Text>
           <Text style={styles.heroSubtitle}>Find answers to our most frequently asked questions below.</Text>
         </LinearGradient>
+
+        <OfficialContacts />
 
         {/* display all FAQ questions in a styled list on the screen */}
         <View style={styles.faqList}>

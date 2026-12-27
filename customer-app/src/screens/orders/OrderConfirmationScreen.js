@@ -15,6 +15,7 @@ import { SIZES, SHADOWS } from '../../constants/theme';
 import GlassCard from '../../components/GlassCard';
 import { getItemTotal, isCake } from '../../utils/pricing';
 import PushPermissionCard from '../../components/PushPermissionCard';
+import { AdvanceCard } from '../../components/SafePayment';
 import { orderLabel } from '../../utils/orderNumber';
 
 
@@ -153,6 +154,8 @@ export default function OrderConfirmationScreen() {
             <Text style={styles.totalValue}>PKR {Math.round(orderData.totalAmount).toLocaleString()}</Text>
           </View>
         </GlassCard>
+
+        <AdvanceCard order={orderData} />
 
         {/* Card listing every ordered item with weight/unit price and total */}
         <GlassCard style={styles.card}>

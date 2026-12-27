@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { advanceFor } from '../../../customer-app/src/utils/pricing.js';
 import { normalizePhone, PHONE_ERROR } from '../../../customer-app/src/utils/validation.js';
 import { addAddress, watchAddresses } from '../lib/client/account';
 import { clearCart, priceCart, useCart } from '../lib/client/cart';
@@ -16,7 +17,7 @@ import { describe } from './CartView';
 import CodeField from './CodeField';
 import Field from './Field';
 
-const CheckoutForm = ({ menu, hours, areas, address: bakery, whatsapp }) => {
+const CheckoutForm = ({ menu, hours, areas, address: bakery, whatsapp, advance }) => {
   const router = useRouter();
   const cart = useCart();
   const session = useSession();
@@ -53,6 +54,8 @@ const CheckoutForm = ({ menu, hours, areas, address: bakery, whatsapp }) => {
   const pickup = values.type === 'pickup';
   const bill = priceCart(cart, menu, values.type);
   const total = newTotal ?? bill.total;
+  // The server decides it again; a cake with a picture is a custom cake there too
+  const first = advanceFor(advance, total, cart.some((line) => Boolean(line.customization?.designImageUrl)));
   const days = dayChoices().filter((day) => !day.today || hourChoices(hours, true).length > 0);
   const times = values.date ? hourChoices(hours, days.find((day) => day.value === values.date)?.today) : [];
   const sameDay = days.find((day) => day.value === values.date)?.today;
@@ -177,7 +180,8 @@ const CheckoutForm = ({ menu, hours, areas, address: bakery, whatsapp }) => {
       <fieldset>
         <legend>Your order</legend>
         <ul className="short">{bill.lines.map((line) => <li key={line.lineId}><span>{line.quantity} x {line.product?.name || line.name} <small>{describe(line)}</small></span><b>{line.available ? rupees(line.sum) : 'Sold out'}</b></li>)}</ul>
-        <Bill bill={{ ...bill, ...(newTotal === null ? {} : { total: newTotal, subtotal: newTotal - bill.deliveryFee }) }} pickup={pickup} />
+        <Bill bill={{ ...bill, ...(newTotal === null ? {} : { total: newTotal, subtotal: newTotal - bill.deliveryFee }) }} pickup={pickup} advance={first} />
+        {first > 0 && <p className="help">For this order we ask for {rupees(first)} in advance. You see our payment accounts right after ordering, and we start when it has arrived.</p>}
         <p><Link href="/cart">Change the cart</Link></p>
       </fieldset>
 
@@ -185,7 +189,7 @@ const CheckoutForm = ({ menu, hours, areas, address: bakery, whatsapp }) => {
       <p className="problem" role="alert">{problem}{problem && whatsapp && <> <a href={whatsapp} target="_blank" rel="noopener">Ask on WhatsApp</a></>}</p>
       {bill.soldOut.length > 0
         ? <p className="problem">{bill.soldOut.map((line) => line.product?.name || line.name).join(', ')}: sold out. Please <Link href="/cart">remove it from the cart</Link>.</p>
-        : <button className="main wide" type="submit" disabled={busy}>{busy ? 'One moment...' : mustConfirm && check.sentTo !== phone ? 'Send me a code by SMS' : `Place order, ${rupees(total)} in cash`}</button>}
+        : <button className="main wide" type="submit" disabled={busy}>{busy ? 'One moment...' : mustConfirm && check.sentTo !== phone ? 'Send me a code by SMS' : first > 0 ? `Place order, ${rupees(first)} in advance` : `Place order, ${rupees(total)} in cash`}</button>}
       <p className="help">By ordering you accept our <Link href="/terms">terms</Link> and the <Link href="/refunds">refund and cancellation rules</Link>.</p>
       <div id="robot-check" />
     </form>
