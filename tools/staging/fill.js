@@ -66,7 +66,7 @@ await signIn(accounts.owner);
 if ((await getDoc(doc(db, 'users', uids.owner))).data().role !== 'owner') {
   console.log(`\nNow open the Firebase console of ${config.projectId}, Firestore > users > ${uids.owner},\nadd the field role = owner (string), and run this again.`);
 } else {
-  await updateDoc(doc(db, 'users', uids.staff), { role: 'staff' });
+  await updateDoc(doc(db, 'users', uids.staff), { role: 'staff', accessChangedBy: uids.owner, accessChangedAt: serverTimestamp() });
   const batch = writeBatch(db);
   for (const [path, data] of Object.entries(MENU)) batch.set(doc(db, path), data);
   await batch.commit();
