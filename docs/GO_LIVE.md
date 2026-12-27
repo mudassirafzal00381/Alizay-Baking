@@ -76,7 +76,9 @@ Naye rules lagne mein **kai minute** lag sakte hain (Google ke mutabiq). 5 minut
 
 ## 4. Admin panel
 
-**Pehle yeh faisla:** GitHub ke `main` par 5 commits hain (ecoversalhub, 22 aur 23 October 2026) jo is kaam mein **nahi** hain: promo codes, JazzCash, Easypaisa screenshot, Analytics, AI cake designer, PDF invoices, Storage. Dono ka `placeOrder`, rules aur admin login (wahan `admins` collection, yahan `users.role`) alag hai, is liye dono sath nahi chal sakte aur merge seedha nahi hota. Force push kabhi nahi. Un ka kaam `fix/security-loopholes` branch mein bhi mehfooz hai.
+**Faisla (malik, 27 Dec 2026): hamara version bunyaad hai.** Un ke features launch ke baad aik aik kar ke, test ke sath: promo codes, PDF invoice, JazzCash, phir baqi. `main` par jane ka tareeqa: apni branch mein `git merge -s ours origin/main` (un ki history rehti hai, files hamari), phir Pull Request. Us se pehle `git fetch`: naye commits aaye hon to pehle dekhein.
+
+Wajah: GitHub ke `main` par 5 commits hain (ecoversalhub, 22 aur 23 October 2026) jo is kaam mein **nahi** hain: promo codes, JazzCash, Easypaisa screenshot, Analytics, AI cake designer, PDF invoices, Storage. Dono ka `placeOrder`, rules aur admin login (wahan `admins` collection, yahan `users.role`) alag hai, is liye dono sath nahi chal sakte aur merge seedha nahi hota. Force push kabhi nahi. Un ka kaam `fix/security-loopholes` branch mein bhi mehfooz hai.
 
 GitHub par `main` mein merge karein; Vercel khud live karta hai. Panel refresh karein, login karein, aik order ka status badal kar dekhein.
 
