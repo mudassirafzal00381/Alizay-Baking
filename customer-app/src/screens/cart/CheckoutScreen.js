@@ -22,7 +22,7 @@ import { useShopSettings } from '../../hooks/useShopSettings';
 import { normalizePhone, PHONE_ERROR } from '../../utils/validation';
 import { useStepBack } from '../../hooks/useStepBack';
 import { buildDateOptions, toLocalDateString } from '../../utils/date';
-import { areasOf, earliestText, feeFor, findArea, hoursNeeded, isTooSoon, readMapLink, readTime, slotsOf } from '../../utils/delivery';
+import { areasOf, earliestText, feeFor, findArea, hoursNeeded, isTooSoon, readMapLink, readTime, slotsOf, typedTimeProblem } from '../../utils/delivery';
 import { areaPrice, customWords, hoursText } from '../../utils/shopWords';
 import { countStep } from '../../utils/steps';
 import AddressExtras, { MAP_PROBLEM } from '../../components/AddressExtras';
@@ -250,6 +250,11 @@ function CheckoutScreen() {
         text1: 'Time Required',
         text2: slots.length > 0 ? 'Please choose one of the free times.' : fulfillmentType === 'delivery' ? 'Please enter a delivery time, e.g. 05:30 PM.' : 'Please enter a pickup time, e.g. 05:30 PM.'
       });
+      return;
+    }
+    const typedProblem = slots.length === 0 ? typedTimeProblem(shopSettings, selectedDate.fullDate, customTime) : '';
+    if (typedProblem) {
+      Toast.show({ type: 'error', text1: 'Another Time, Please', text2: typedProblem });
       return;
     }
     if (slots.length === 0 && isTooSoon(selectedDate.fullDate, readTime(customTime), hours)) {
@@ -676,7 +681,7 @@ function CheckoutScreen() {
                   <Text style={[styles.summaryItemPrice, { marginRight: 10 }]}>
                     PKR {rowTotal.toLocaleString()}
                   </Text>
-                  <TouchableOpacity onPress={() => updateQuantity(item.cartItemId, 0)} activeOpacity={0.7}>
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Remove ${item.productName || 'item'}`} onPress={() => updateQuantity(item.cartItemId, 0)} activeOpacity={0.7}>
                     <Ionicons name="close-circle" size={22} color={COLORS.error} />
                   </TouchableOpacity>
                 </View>
@@ -1045,7 +1050,7 @@ const styles = StyleSheet.create({
     color: COLORS.black,
   },
   summaryToggle: {
-    color: COLORS.primary,
+    color: COLORS.primaryDark,
     fontSize: 14,
     fontWeight: 'bold',
   },

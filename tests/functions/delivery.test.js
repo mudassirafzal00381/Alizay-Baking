@@ -106,6 +106,62 @@ describe('time slots', () => {
   });
 });
 
+describe('a typed time, when there are no slots', () => {
+  const HOURS = { openTime: '09:00', closeTime: '21:00' };
+  const at = (deliveryTime, extra = {}, uid = 'sara') => place({ fulfillmentType: 'pickup', deliveryArea: undefined, slot: undefined, deliveryTime, expectedTotal: 1000, ...extra }, uid);
+  beforeEach(() => start(HOURS));
+
+  it.each(['3 AM', '11:30 PM', '22:00', '12 AM', '8:59 AM'])('refuses %s, when the bakery is closed', async (time) => {
+    await expect(at(time)).rejects.toMatchObject({ message: expect.stringContaining('open from 9:00 AM to 9:00 PM'), ...reason('choose-slot') });
+  });
+  it.each(['9 AM', '9:00 PM', '5 baje', '10', '12', '10:00 AM - 11:00 AM', '8:00 PM - 9:00 PM', 'raat 8 baje'])('takes %s', async (time) => {
+    expect((await at(time)).orderNumber).toBe('AB-1001');
+  });
+  it('refuses a time that is over today, but not the same time tomorrow', async () => {
+    now = new Date('2026-06-16T12:00:00Z'); // 5 in the afternoon
+    await expect(at('2 PM', { deliveryDate: '2026-06-16' })).rejects.toMatchObject({ message: expect.stringContaining('has passed'), ...reason('choose-slot') });
+    await expect(at('4', { deliveryDate: '2026-06-16' })).rejects.toMatchObject(reason('choose-slot'));
+    await at('2 PM', { deliveryDate: '2026-06-17' });
+    await at('8', { deliveryDate: '2026-06-16' }); // 8 in the evening
+  });
+  it('knows a bakery that is open past midnight', async () => {
+    start({ openTime: '16:00', closeTime: '02:00' });
+    await at('1 AM');
+    await at('11 PM');
+    await expect(at('10 AM')).rejects.toMatchObject(reason('choose-slot'));
+  });
+  it('leaves everything open while no hours are saved, and to the bakery itself', async () => {
+    await at('3 AM', { channel: 'phone' }, 'staff');
+    start({});
+    await at('3 AM');
+    expect(listData('orders')).toHaveLength(2);
+  });
+});
+
+describe('the last minute of a month in Pakistan', () => {
+  const at = (deliveryDate, deliveryTime = '11 PM') => place({ fulfillmentType: 'pickup', deliveryArea: undefined, slot: undefined, deliveryDate, deliveryTime, expectedTotal: 1000 });
+  beforeEach(() => start({}));
+
+  it('is still the old day at 23:59 and the new year one minute later', async () => {
+    now = new Date('2026-12-31T18:58:00Z'); // 23:58, still 2026
+    await at('2026-12-31', '11:59 PM');
+    now = new Date('2026-12-31T19:01:00Z'); // 00:01 on 1 January, while UTC is still in December
+    await expect(at('2026-12-31')).rejects.toThrow('The selected date has passed');
+    await at('2027-01-01');
+    await at('2027-01-08');
+    await expect(at('2027-01-09')).rejects.toThrow('too far away');
+    expect(listData('orders').map((item) => item.status)).toEqual(['waiting_for_approval', 'waiting_for_approval', 'placed']);
+  });
+  it('knows leap years', async () => {
+    now = new Date('2028-02-28T19:30:00Z'); // 00:30 on 29 February 2028
+    await at('2028-02-29');
+    await at('2028-03-01');
+    await expect(at('2028-02-28')).rejects.toThrow('has passed');
+    now = new Date('2027-02-28T19:30:00Z');
+    await expect(at('2027-02-29')).rejects.toThrow();
+  });
+});
+
 describe('preparation time', () => {
   const tower = { items: [{ productId: 'tower', quantity: 1 }], expectedTotal: 1100 };
   it('refuses a product that needs two days for tomorrow', async () => {
@@ -163,6 +219,11 @@ describe('the same rules on the phone and on the server', () => {
     for (const [text, time] of [['05:30 PM', '17:30'], ['5', '17:00'], ['12 am', '00:00'], ['12:15 pm', '12:15'], ['17:45', '17:45'], ['10:00 AM - 1:00 PM', '10:00'], ['99', '23:59'], ['', '23:59']]) {
       expect(delivery.readTime(text)).toBe(time);
       expect(shared.readTime(text)).toBe(time);
+    }
+    for (const hours of [{}, undefined, { openTime: '09:30', closeTime: '21:00' }, { openTime: '16:00', closeTime: '02:00' }]) {
+      for (const text of ['9', '9:30 AM', '3 AM', '5 baje', '23:00', '12', '1 am', '99', 'raat 11 baje']) for (const day of ['2026-06-16', '2026-06-17']) {
+        expect(shared.typedTimeProblem(hours, day, text, now), text).toBe(delivery.typedTimeProblem(hours, day, text, now));
+      }
     }
     expect(shared.earliestText(48, now)).toBe(delivery.earliestText(48, now));
     for (const link of ['https://www.google.com/maps?q=33.6,73.04', 'https://goo.gl/maps/abc', 'https://maps.google.com/?q=33,73', 'https://www.google.com/maps/place/X/@33.6,73.0,17z']) {

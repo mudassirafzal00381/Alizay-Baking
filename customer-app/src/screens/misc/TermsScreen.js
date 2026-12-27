@@ -23,7 +23,7 @@ export default function TermsScreen() {
       {/* Top header bar with Back button and page title */}
       <View style={styles.header}>
         {/* Go back to Account screen */}
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={COLORS.primaryDark} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Terms & Conditions</Text>
@@ -34,7 +34,7 @@ export default function TermsScreen() {
       {/* Scrollable Terms & Conditions text sections */}
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Terms last updated date */}
-        <Text style={styles.lastUpdated}>Last Updated: July 9, 2026</Text>
+        <Text style={styles.lastUpdated}>Last Updated: Dec 27, 2026</Text>
 
         {/* Section 1: Rules for placing and confirming orders */}
         <Text style={styles.heading}>1. Order Placement and Confirmation</Text>

@@ -332,6 +332,7 @@ const Products = () => {
         <div className="filter-box">
           <Filter size={18} className="icon" />
           <select
+            aria-label="Filter by category"
             style={{ cursor: 'pointer' }}
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}

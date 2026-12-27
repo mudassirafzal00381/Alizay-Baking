@@ -51,7 +51,7 @@ const AllCategoriesScreen = () => {
       {/* Top header bar with Back button and "All Categories" title */}
       <View style={styles.header}>
         {/* Go back to Home screen */}
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" onPress={() => navigation.goBack()} style={styles.backButton}>
           <Ionicons name="arrow-back" size={24} color={COLORS.black} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>All Categories</Text>

@@ -54,7 +54,7 @@ const AddReviewModal = ({ visible, onClose, onSubmit }) => {
           {/* Header with title and close button */}
           <View style={styles.header}>
             <Text style={styles.title}>Add a Review</Text>
-            <TouchableOpacity onPress={onClose} disabled={loading}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} disabled={loading}>
               <Ionicons name="close" size={24} color={COLORS.black} />
             </TouchableOpacity>
           </View>
@@ -71,7 +71,7 @@ const AddReviewModal = ({ visible, onClose, onSubmit }) => {
           <Text style={styles.label}>Rating</Text>
           <View style={styles.starsContainer}>
             {[1, 2, 3, 4, 5].map((star) => (
-              <TouchableOpacity key={star} onPress={() => setRating(star)}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${star} ${star === 1 ? 'star' : 'stars'}`} key={star} onPress={() => setRating(star)}>
                 <Ionicons name={star <= rating ? 'star' : 'star-outline'} size={32} color="#FBBF24" />
               </TouchableOpacity>
             ))}

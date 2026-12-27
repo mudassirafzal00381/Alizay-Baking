@@ -99,6 +99,18 @@ describe('checkout with areas and time slots', () => {
     expect(screen.queryByDisplayValue('https://maps.app.goo.gl/Old')).toBeNull();
   });
 
+  it('takes no typed time when the bakery is closed', async () => {
+    await open({ openTime: '09:00', closeTime: '21:00' });
+    await waitFor(() => press('Continue'));
+    await press(/Tomorrow/);
+    fill('e.g. 05:30 PM', '3 AM');
+    await press('Continue');
+    expect(toasts.at(-1)).toMatchObject({ text1: 'Another Time, Please', text2: expect.stringContaining('9:00 AM to 9:00 PM') });
+    fill('e.g. 05:30 PM', '5 PM');
+    await press('Continue');
+    expect(screen.getByText('Cash on Delivery')).toBeInTheDocument();
+  });
+
   it('says how long a product needs', async () => {
     await open({}, { leadHours: 72 });
     await press('Continue');

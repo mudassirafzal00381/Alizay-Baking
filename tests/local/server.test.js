@@ -4,8 +4,9 @@ import { createRequire } from 'node:module';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { collection, collectionGroup, doc, getDoc, getDocs, onSnapshot, orderBy, query, setDoc, updateDoc, where } from 'firebase/firestore';
-import { FUNCTIONS_REGION, PORTS, PROJECTS } from '../../src/firebase/environments.js';
+import { PORTS, PROJECTS } from '../../src/firebase/environments.js';
 import { getSourceKey } from '../../src/utils/orderSource.js';
+import { callFunction, signIn as getToken } from './call.js';
 import { addDocs, createAccount } from './data.js';
 
 const projectId = PROJECTS.local.projectId;
@@ -16,25 +17,8 @@ const tokens = {};
 let env;
 let staffDb;
 
-const signIn = async (email) => {
-  const response = await fetch(`http://127.0.0.1:${PORTS.auth}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password, returnSecureToken: true }),
-  });
-  return (await response.json()).idToken;
-};
-// The emulator reads App Check tokens without checking the signature; the real server checks it
-const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
-const appCheckToken = (appId) => `${part({ alg: 'none', typ: 'JWT' })}.${part({ sub: appId, aud: [`projects/${projectId}`] })}.${part('x')}`;
-
-const call = async (name, data, { person = 'customer', appId } = {}) => {
-  const response = await fetch(`http://127.0.0.1:${PORTS.functions}/${projectId}/${FUNCTIONS_REGION}/${name}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(person ? { Authorization: `Bearer ${tokens[person]}` } : {}), ...(appId ? { 'X-Firebase-AppCheck': appCheckToken(appId) } : {}) },
-    body: JSON.stringify({ data }),
-  });
-  const answer = await response.json();
-  return answer;
-};
+const signIn = (email) => getToken(email, password);
+const call = (name, data, { person = 'customer', appId } = {}) => callFunction(name, data, { token: person && tokens[person], appId });
 
 let count = 0;
 const tomorrow = new Date(Date.now() + 29 * 3600000).toISOString().slice(0, 10);

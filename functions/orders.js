@@ -1,7 +1,7 @@
 // The one place where orders are made, for the website, the app and the admin panel.
 // Everything that arrives here can have been changed on a phone or in a browser: the
 // server looks up prices, discount, stock and role itself and decides total, status and source.
-const { areasOf, customLead, earliestText, feeFor, findArea, hoursNeeded, isTooSoon, readMapLink, readTime, slotsOf } = require('./delivery');
+const { areasOf, customLead, earliestText, feeFor, findArea, hoursNeeded, isTooSoon, readMapLink, readTime, slotsOf, typedTimeProblem } = require('./delivery');
 const { addOne, fingerprint, readCount } = require('./limits');
 const { CHANNELS, describeSource } = require('./source');
 const { roleOfLogin } = require('./team');
@@ -170,6 +170,12 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
     });
   };
 
+  // Only a name or an address. A photo saved as text (up to 400 KB) stays in the menu: the admin
+  // panel loads every order, so copies would make it slow and expensive.
+  const menuPicture = (product) => {
+    const image = product.image || product.images?.[0] || null;
+    return String(image).startsWith('data:') ? null : image;
+  };
   // Turns the customer's choice into an order line with the price of the menu
   const priceLine = (item, product) => {
     const cake = isCake(product.category);
@@ -187,7 +193,7 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
         originalPrice: price,
         unitPrice: price,
         discount: getDiscount(product.discount),
-        image: product.image || product.images?.[0] || null,
+        image: menuPicture(product),
         quantity: item.quantity,
         isCake: cake,
         weight: cake ? size : null,
@@ -211,13 +217,7 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
     };
   };
 
-  // Menu photos are dropped when the order becomes too big, the customer's own photos never
-  const fit = (order) => {
-    if (JSON.stringify(order).length <= MAX_CHARS) return order;
-    const smaller = { ...order, products: order.products.map((line) => (String(line.image || '').startsWith('data:') ? { ...line, image: null } : line)) };
-    if (JSON.stringify(smaller).length > MAX_CHARS) refuse(PHOTOS_TOO_LARGE);
-    return smaller;
-  };
+  const fit = (order) => (JSON.stringify(order).length <= MAX_CHARS ? order : refuse(PHOTOS_TOO_LARGE));
 
   const orderAnswer = (id, order) => ({
     orderId: id,
@@ -287,6 +287,8 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
       // The bakery may type its own time and may put more into a slot than customers can
       const slot = byStaff && !slotId ? null : chooseSlot(settings, slotId);
       if (!slot && !details.deliveryTime) refuse('Our delivery times have changed. Please choose a time again.', 'failed-precondition', { reason: 'choose-slot' });
+      const typed = slot || byStaff ? '' : typedTimeProblem(settings, details.deliveryDate, details.deliveryTime, now);
+      if (typed) refuse(typed, 'failed-precondition', { reason: 'choose-slot' });
       if (slot) {
         details.deliveryTime = slot.label;
         if (!byStaff && isTooSoon(details.deliveryDate, slot.from, 0.0001, now)) refuse('This time has passed. Please choose a later one.', 'failed-precondition', { reason: 'choose-slot' });

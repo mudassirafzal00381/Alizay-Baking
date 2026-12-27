@@ -356,5 +356,5 @@ const styles = StyleSheet.create({
     borderColor: COLORS.primary,
     ...SHADOWS.light,
   },
-  logoutText: { color: COLORS.primary, fontWeight: '800', fontSize: 16, letterSpacing: 0.5 },
+  logoutText: { color: COLORS.primaryDark, fontWeight: '800', fontSize: 16, letterSpacing: 0.5 },
 });

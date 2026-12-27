@@ -127,10 +127,10 @@ function SavedAddressesScreen() {
         </View>
         <Text style={styles.addressName} numberOfLines={1}>{item.fullName}</Text>
         <View style={styles.actionButtons}>
-          <TouchableOpacity onPress={() => handleEditPress(item)} style={styles.iconBtn}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Edit address" onPress={() => handleEditPress(item)} style={styles.iconBtn}>
             <Ionicons name="pencil-outline" size={20} color={COLORS.primary} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => handleDelete(item.id)} style={styles.iconBtn}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Delete address" onPress={() => handleDelete(item.id)} style={styles.iconBtn}>
             <Ionicons name="trash-outline" size={20} color={COLORS.error} />
           </TouchableOpacity>
         </View>
@@ -176,7 +176,7 @@ function SavedAddressesScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Top header with back button */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={COLORS.primaryDark} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Saved Address</Text>

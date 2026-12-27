@@ -63,13 +63,13 @@ export default function CartScreen() {
     return (
       <GlassCard style={styles.cartItemCard}>
         {/* Remove item from cart button */}
-        <TouchableOpacity style={styles.deleteButtonAbsolute} onPress={() => removeFromCart(item.cartItemId)}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Remove ${item.productName || 'item'}`} style={styles.deleteButtonAbsolute} onPress={() => removeFromCart(item.cartItemId)}>
           <Ionicons name="close-circle" size={22} color={COLORS.gray} />
         </TouchableOpacity>
 
         {/* Product image and customization info */}
         <View style={styles.cardTopRow}>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Change ${item.productName || 'item'}`}
             style={styles.itemLeft}
             onPress={() => navigation.navigate('ProductDetail', { editCartItem: item })}
           >
@@ -114,7 +114,7 @@ export default function CartScreen() {
               <Text style={styles.itemMessage} numberOfLines={1}>Msg: {item.customization.message}</Text>
             ) : null}
             <TouchableOpacity onPress={() => navigation.navigate('ProductDetail', { editCartItem: item })} style={{ marginTop: 4 }}>
-              <Text style={{ fontSize: 11, color: COLORS.primary, fontWeight: 'bold' }}>✏️ Edit</Text>
+              <Text style={{ fontSize: 11, color: COLORS.primaryDark, fontWeight: 'bold' }}>✏️ Edit</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -123,14 +123,14 @@ export default function CartScreen() {
         <View style={styles.cardBottomRow}>
           <Text style={styles.itemPrice}>{formatPrice(getItemTotal(item))}</Text>
           <View style={styles.quantityRow}>
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="One less"
               style={styles.qtyBtnMinus}
               onPress={() => updateQuantity(item.cartItemId, item.quantity - 1)}
             >
               <Ionicons name="remove" size={16} color={COLORS.primary} />
             </TouchableOpacity>
             <Text style={styles.qtyNumber}>{item.quantity}</Text>
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="One more"
               style={styles.qtyBtnPlus}
               onPress={() => updateQuantity(item.cartItemId, item.quantity + 1)}
             >
@@ -165,7 +165,7 @@ export default function CartScreen() {
         </View>
         <View style={styles.infoBadge}>
           <Ionicons name="information-circle" size={16} color={COLORS.primary} style={{ marginRight: 6 }} />
-          <Text style={styles.infoBadgeText}>Delivery fee calculated after checkout</Text>
+          <Text style={styles.infoBadgeText}>You see the delivery charge before you order</Text>
         </View>
       </GlassCard>
 

@@ -11,10 +11,10 @@ export const COLORS = {
   accentLight: '#fff2db',   // Creamy pastel background color
   white: '#FFFFFF',
   black: '#1f1b1a',         // Chocolate charcoal from logo text
-  gray: '#8E8E93',
+  gray: '#6B6B70',          // dark enough to read on white (WCAG AA)
   lightGray: '#F2F2F7',
-  error: '#FF3B30',
-  success: '#34C759',
+  error: '#C5221F',
+  success: '#1B7F37',
   cardBg: 'rgba(255,255,255,0.75)',
   glassBorder: 'rgba(255,255,255,0.5)',
 };

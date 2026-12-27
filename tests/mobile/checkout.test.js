@@ -35,11 +35,11 @@ const fillAddress = (phone = '0300-1234567') => {
   fireEvent.change(byPlaceholder(/city|lahore|karachi/i) || inputs.at(-1), { target: { value: 'Lahore' } });
 };
 
-const goToPayment = async (day = /Tomorrow/) => {
+const goToPayment = async (day = /Tomorrow/, time = '05:30 PM') => {
   fillAddress();
   await press('Continue');
   await press(day);
-  fill('e.g. 05:30 PM', '05:30 PM');
+  fill('e.g. 05:30 PM', time);
   await press('Continue');
   await press('Cash on Delivery');
 };
@@ -182,7 +182,7 @@ describe('checkout', () => {
 
   it('sends same-day orders for approval, using the local day', async () => {
     await openCheckout();
-    await goToPayment(/Today/);
+    await goToPayment(/Today/, '11:59 PM');
     await press(/Place Order/);
     await waitFor(() => expect(listData('orders')).toHaveLength(1));
     expect(listData('orders')[0]).toMatchObject({ status: 'waiting_for_approval', deliveryDate: toLocalDateString(new Date()) });
@@ -191,7 +191,7 @@ describe('checkout', () => {
 
 describe('placeOrder', () => {
   const details = {
-    userId: 'u1', userName: 'Sara', userPhone: '03001234567', fulfillmentType: 'pickup', deliveryDate: toLocalDateString(new Date()),
+    userId: 'u1', userName: 'Sara', userPhone: '03001234567', fulfillmentType: 'pickup', deliveryDate: toLocalDateString(new Date(Date.now() + 86400000)),
     deliveryTime: '5 PM', paymentMethod: 'cod', specialInstructions: '',
   };
   it('sends only the choice of the customer, never prices or names', async () => {

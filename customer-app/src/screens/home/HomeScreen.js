@@ -35,6 +35,7 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../../firebase/config';
 import { isCake, toNumber } from '../../utils/pricing';
 import { isInStock } from '../../utils/stock';
+import { customWords } from '../../utils/shopWords';
 import { whatsappUrl } from '../../utils/whatsapp';
 import { showAlert } from '../../utils/dialog';
 
@@ -357,7 +358,7 @@ const HomeScreen = () => {
       <View style={styles.header}>
         {/* Left side: clickable bakery logo and brand name */}
         <View style={styles.headerLeft}>
-          <TouchableOpacity onPress={() => setIsLogoModalVisible(true)}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Show the logo" onPress={() => setIsLogoModalVisible(true)}>
             <Image
               source={require('../../../assets/logo.png')}
               style={styles.logoImage}
@@ -372,7 +373,7 @@ const HomeScreen = () => {
         <View style={styles.headerRight}>
 
           {/* Open Notifications screen */}
-          <TouchableOpacity style={styles.headerIcon} onPress={() => navigation.navigate('NotificationsScreen')}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Notifications" style={styles.headerIcon} onPress={() => navigation.navigate('NotificationsScreen')}>
             <Ionicons name="notifications-outline" size={24} color={COLORS.black} />
             <NotificationBadge count={unreadCount} />
           </TouchableOpacity>
@@ -380,6 +381,8 @@ const HomeScreen = () => {
           {/* Open Cart tab and show red item count badge */}
           <TouchableOpacity
             style={styles.headerIcon}
+            accessibilityRole="button"
+            accessibilityLabel="Cart"
             onPress={() => navigation.navigate('MainTabs', { screen: 'CartTab' })}
           >
             <Ionicons name="cart-outline" size={24} color={COLORS.black} />
@@ -413,7 +416,7 @@ const HomeScreen = () => {
         {/* Show Clear (X) button while typing,
                 empty x no show       */}
         {searchQuery.length > 0 ? (
-          <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.searchClearBtn}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear the search" onPress={() => setSearchQuery('')} style={styles.searchClearBtn}>
             <Ionicons name="close-circle" size={20} color={COLORS.gray} />
           </TouchableOpacity>
         ) : (
@@ -445,7 +448,7 @@ const HomeScreen = () => {
         <View style={styles.noticeCard}>
           <View style={styles.noticeBorder} />
           <Text style={styles.noticeText}>
-            ⏰ Order at least 1 day or 4–6 hours before delivery
+            ⏰ Please order early. {customWords(globalSettings)}
           </Text>
         </View>
 
@@ -471,7 +474,7 @@ const HomeScreen = () => {
                   borderWidth: 1,
                   borderColor: '#fdba74'
                 }}>
-                  <Text style={{ fontSize: 10, fontWeight: 'bold', color: '#ea580c', textTransform: 'uppercase', letterSpacing: 1 }}>✨ Fresh Deals</Text>
+                  <Text style={{ fontSize: 10, fontWeight: 'bold', color: '#c2410c', textTransform: 'uppercase', letterSpacing: 1 }}>✨ Fresh Deals</Text>
                 </View>
               </View>
               <Text style={{ fontSize: 13, color: COLORS.gray, marginTop: 4, fontStyle: 'italic' }}>
@@ -665,7 +668,7 @@ const HomeScreen = () => {
             <View style={styles.footerContainer}>
               {/* Footer logo and bakery name */}
               <View style={styles.footerTop}>
-                <TouchableOpacity onPress={() => setIsLogoModalVisible(true)}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Show the logo" onPress={() => setIsLogoModalVisible(true)}>
                   <Image
                     source={require('../../../assets/logo.png')}
                     style={styles.footerLogo}
@@ -684,13 +687,13 @@ const HomeScreen = () => {
 
               {/* WhatsApp, Instagram, and Facebook buttons */}
               <View style={styles.socialContainer}>
-                <TouchableOpacity style={styles.socialIconBtn} onPress={() => handleSocialLink('whatsapp')}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="WhatsApp" style={styles.socialIconBtn} onPress={() => handleSocialLink('whatsapp')}>
                   <Ionicons name="logo-whatsapp" size={22} color={COLORS.primary} />
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.socialIconBtn} onPress={() => handleSocialLink('instagram')}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Instagram" style={styles.socialIconBtn} onPress={() => handleSocialLink('instagram')}>
                   <Ionicons name="logo-instagram" size={22} color={COLORS.primary} />
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.socialIconBtn} onPress={() => handleSocialLink('facebook')}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Facebook" style={styles.socialIconBtn} onPress={() => handleSocialLink('facebook')}>
                   <Ionicons name="logo-facebook" size={22} color={COLORS.primary} />
                 </TouchableOpacity>
               </View>
@@ -742,7 +745,7 @@ const HomeScreen = () => {
                   style={styles.fullScreenLogo}
                   resizeMode="contain"
                 />
-                <TouchableOpacity style={styles.closeLogoBtn} onPress={() => setIsLogoModalVisible(false)}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" style={styles.closeLogoBtn} onPress={() => setIsLogoModalVisible(false)}>
                   <Ionicons name="close" size={32} color={COLORS.white} />
                 </TouchableOpacity>
               </View>
@@ -973,7 +976,7 @@ const styles = StyleSheet.create({
   },
   footerCopyright: {
     fontSize: 12,
-    color: '#94a3b8',
+    color: '#64748b',
     fontWeight: '600',
   },
   // Full-screen logo popup styles

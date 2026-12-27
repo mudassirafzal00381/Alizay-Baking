@@ -14,6 +14,8 @@ export default defineConfig({
       { test: { name: 'rules', include: ['tests/rules/**/*.test.js'], ...common } },
       // The real Cloud Functions, called like a phone or browser does
       { test: { name: 'server', include: ['tests/local/server.test.js'], ...slow } },
+      // One order from the first press to the review, with the admin panel's own code
+      { define: { 'import.meta.env.VITE_DATABASE': '"local"' }, test: { name: 'journey', include: ['tests/local/journey.test.js'], ...slow } },
       // The customer app's own code with the real Firebase library and the real rules
       {
         plugins: [mobileSource()],

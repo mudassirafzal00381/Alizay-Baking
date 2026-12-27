@@ -177,7 +177,7 @@ function OrderTrackingScreen() {
       {/* Top header bar with Back button, "Track Order" title, and short Order ID */}
       <View style={styles.header}>
         {/* Go back to previous screen */}
-        <TouchableOpacity onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('MainTabs'))} style={styles.backButton}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('MainTabs'))} style={styles.backButton}>
           <Text style={styles.backButtonIcon}>←</Text>
         </TouchableOpacity>
         <View style={styles.headerTitleContainer}>
@@ -639,7 +639,7 @@ const styles = StyleSheet.create({
     color: COLORS.black,
   },
   summaryToggle: {
-    color: COLORS.primary,
+    color: COLORS.primaryDark,
     fontSize: 14,
     fontWeight: 'bold',
   },

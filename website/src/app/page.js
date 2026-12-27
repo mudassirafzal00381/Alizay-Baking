@@ -49,7 +49,7 @@ const Home = async () => {
 
       {sliders.length > 0 && (
         <section className="band" aria-label="Pictures from the bakery">
-          <ul className="slides" tabIndex={0}>{sliders.map((item) => <li key={item.id}><Image src={item.photo} alt="" width={900} height={506} sizes="(max-width: 800px) 88vw, 560px" /></li>)}</ul>
+          <ul className="slides" tabIndex={0} aria-label="Offers and news">{sliders.map((item) => <li key={item.id}><Image src={item.photo} alt="" width={900} height={506} sizes="(max-width: 800px) 88vw, 560px" /></li>)}</ul>
         </section>
       )}
 

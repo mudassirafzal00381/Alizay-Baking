@@ -10,7 +10,7 @@ import { collection, getDocs } from 'firebase/firestore';
 import { PORTS, PROJECTS } from '../../src/firebase/environments.js';
 import { root } from '../config/aliases.js';
 import { ACCOUNTS, fillEmulator } from '../local/data.js';
-import { openTab, printProblems, problems, report, runJobs, settle, WORKERS } from './browser.js';
+import { checkAccess, openTab, printProblems, problems, report, runJobs, settle, WORKERS } from './browser.js';
 
 const { projectId } = PROJECTS.local;
 const started = Date.now();
@@ -54,6 +54,7 @@ const open = async (tab, url) => {
 // What a person with a small phone, a keyboard or a screen reader would trip over
 const checkPage = async (tab) => {
   await tab.check();
+  await checkAccess(tab);
   const found = await tab.page.evaluate(() => {
     const seen = (element) => element.checkVisibility() && element.getBoundingClientRect().width > 0;
     const name = (element) => (element.innerText || element.getAttribute('aria-label') || element.getAttribute('alt') || '').trim();

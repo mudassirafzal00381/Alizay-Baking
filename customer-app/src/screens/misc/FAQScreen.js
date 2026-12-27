@@ -50,13 +50,13 @@ const questions = (settings) => [
   {
     icon: 'close-circle-outline',
     q: 'Can I cancel my order?',
-    a: 'Orders can only be cancelled while they are in the "Pending" status. Once our baker starts working on it and the status updates, cancellation is no longer possible.'
+    a: 'Yes, until the bakery has confirmed it: open the order and tap "Cancel Order". After that we buy fresh ingredients and start baking, so please chat with us if something has changed.'
   },
   // Question 6: Tracking an order
   {
     icon: 'location-outline',
     q: 'How do I track my order?',
-    a: 'Go to Account → Orders. Here you can view the real-time status of your order (e.g., Pending, Confirmed, Delivered).'
+    a: 'Go to Account → Orders. Here you can view the real-time status of your order (e.g., Placed, Confirmed, Delivered).'
   },
   // Question 7: Reordering favorite items
   {
@@ -86,7 +86,7 @@ export default function FAQScreen() {
       {/* Top header bar with Back button and screen title */}
       <View style={styles.header}>
         {/* Go back to previous screen */}
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={COLORS.primaryDark} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Help Center</Text>

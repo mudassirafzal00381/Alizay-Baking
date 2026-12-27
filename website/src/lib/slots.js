@@ -20,7 +20,8 @@ export const dayChoices = (count = 7, from = 0, now = new Date()) => {
 
 // Whole hours between opening and closing; today only the hours that have not started
 export const hourChoices = (settings, today, now = new Date()) => {
-  const start = Number((isTime(settings?.openTime) ? settings.openTime : '09:00').slice(0, 2));
+  const [openHour, openMinute] = (isTime(settings?.openTime) ? settings.openTime : '09:00').split(':').map(Number);
+  const start = openMinute > 0 ? openHour + 1 : openHour; // open from 9:30: the first whole hour is 10
   const close = isTime(settings?.closeTime) ? settings.closeTime : '21:00';
   let end = Number(close.slice(0, 2));
   if (end <= start) end = 24; // open until midnight or later

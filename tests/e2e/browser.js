@@ -1,4 +1,5 @@
 // What every crawler needs: a browser page that writes down what goes wrong, and clicking.
+import fs from 'node:fs';
 import os from 'node:os';
 
 // Every tab needs about 400 MB; without enough memory the browser crashes
@@ -64,7 +65,12 @@ export const runJobs = async (tabs, jobs, run) => {
     for (let job = queue.shift(); job; job = queue.shift()) {
       tab.place = job.place;
       try {
-        await run(tab, job);
+        await run(tab, job).catch((error) => {
+          // A busy computer can be too slow once. A page that really hangs does it again.
+          if (!/Timeout|interrupted by another navigation/.test(error.message)) throw error;
+          console.log(`slow, opened again: ${job.place}`);
+          return run(tab, job);
+        });
       } catch (error) {
         report(job.place, `CRAWLER ${error.message.split('\n')[0]}`);
       }
@@ -138,4 +144,51 @@ export const clickAt = async (page, { index, label: wanted }) => {
 
 export const printProblems = () => {
   for (const [text, places] of problems) console.log(`\n✗ ${text}\n    ${[...places].slice(0, 5).join('\n    ')}${places.size > 5 ? `\n    … and ${places.size - 5} more` : ''}`);
+};
+
+// What a person with weak eyes or a screen reader would miss: buttons and fields without a name,
+// pictures without a text, and letters that are hard to read on their background (WCAG 2.2 AA:
+// 4.5 to 1, large letters 3 to 1). Text on pictures and colour gradients is not measured, and neither
+// is white on the bakery's own pink: 3.1 to 1, a decision of the owner (docs/TESTING.md).
+export const checkAccess = async (tab, { colours = true } = {}) => {
+  const found = await tab.page.evaluate((measure) => {
+    const seen = (el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && el.getBoundingClientRect().width > 0;
+    const short = (el) => (el.innerText || el.outerHTML).trim().replace(/\s+/g, ' ').slice(0, 60);
+    const named = (el) => /[\p{L}\p{N}]/u.test(el.innerText || '') || ['aria-label', 'title', 'aria-labelledby'].some((key) => el.getAttribute(key)?.trim()) || el.querySelector('img[alt]:not([alt=""]), [aria-label], [title]');
+    const all = (selector) => [...document.querySelectorAll(selector)].filter(seen);
+    const list = [
+      ...all('button, a[href], [role=button], [tabindex="0"]:not(svg):not([role=tabpanel])').filter((el) => !named(el)).map((el) => `NO NAME ${el.outerHTML.replace(/ (class|style)="[^"]*"/g, '').slice(0, 90)}`),
+      ...all('input:not([type=hidden]), select, textarea').filter((el) => !el.labels?.length && !['aria-label', 'aria-labelledby', 'title', 'placeholder'].some((key) => el.getAttribute(key)?.trim())).map((el) => `NO LABEL ${el.outerHTML.replace(/ (class|style)="[^"]*"/g, '').slice(0, 90)}`),
+      ...all('img:not([alt]):not([aria-hidden=true])').map((el) => `PICTURE WITHOUT TEXT ${el.src.slice(0, 60)}`),
+    ];
+    const rgb = (text) => { const [r, g, b, a = 1] = text.match(/[\d.]+/g).map(Number); return { r, g, b, a }; };
+    const over = (top, under) => ({ r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a), a: 1 });
+    const light = ({ r, g, b }) => [r, g, b].map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+    for (const el of measure ? all('body *') : []) {
+      const words = [...el.childNodes].filter((node) => node.nodeType === 3).map((node) => node.data).join('').trim();
+      if (!/[\p{L}\p{N}]/u.test(words) || el.closest(':disabled, [aria-disabled=true]')) continue;
+      const own = getComputedStyle(el);
+      const layers = [];
+      let clear = true;
+      for (let up = el; up; up = up.parentElement) {
+        const style = getComputedStyle(up);
+        if (style.opacity !== '1' || style.backgroundImage !== 'none') { clear = false; break; }
+        const colour = rgb(style.backgroundColor);
+        if (colour.a > 0) layers.push(colour);
+        if (colour.a === 1) break;
+        if (['absolute', 'fixed'].includes(style.position) && colour.a < 1 && up !== el) { clear = false; break; }
+      }
+      if (!clear || !/^rgba?\(/.test(own.color)) continue;
+      const back = layers.reverse().reduce((under, top) => over(top, under), { r: 255, g: 255, b: 255, a: 1 });
+      if ([back.r, back.g, back.b].join() === '219,112,147' && own.color === 'rgb(255, 255, 255)') continue;
+      const [a, b] = [light(over(rgb(own.color), back)), light(back)];
+      const contrast = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      const size = parseFloat(own.fontSize);
+      const large = size >= 24 || (size >= 18.66 && Number(own.fontWeight) >= 700);
+      if (contrast < (large ? 3 : 4.5) - 0.05) list.push(`HARD TO READ ${contrast.toFixed(1)} (${own.color} on rgb(${[back.r, back.g, back.b].map(Math.round).join(', ')}), ${Math.round(size)}px) "${short(el)}"`);
+    }
+    return [...new Set(list)];
+  }, colours);
+  if (process.env.TEXTS) fs.appendFileSync(process.env.TEXTS, `${await tab.page.evaluate(() => document.body.innerText)}\n`);
+  found.forEach((text) => report(tab.place, text));
 };

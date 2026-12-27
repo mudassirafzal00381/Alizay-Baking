@@ -61,7 +61,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
     >
       {/* Top back button header */}
       <View style={styles.header}>
-        <TouchableOpacity
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back"
           style={styles.backBtn}
           onPress={() => navigation.goBack()}
         >
@@ -227,7 +227,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   backToLoginText: {
-    color: COLORS.primary,
+    color: COLORS.primaryDark,
     fontWeight: 'bold',
     fontSize: 14,
   },

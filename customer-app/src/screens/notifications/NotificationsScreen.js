@@ -94,7 +94,7 @@ function NotificationsScreen() {
       {/* Top header bar with Back button, "Notifications" title, and "Mark all read" button */}
       <View style={styles.header}>
         {/* Go back to previous screen */}
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={COLORS.black} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Notifications</Text>

@@ -7,10 +7,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import COLORS from '../../constants/colors';
 import { SIZES } from '../../constants/theme';
+import { useShopSettings } from '../../hooks/useShopSettings';
 
 
 export default function PrivacyScreen() {
   const navigation = useNavigation();
+  const settings = useShopSettings();
 
   //UI
   // TEXT
@@ -21,7 +23,7 @@ export default function PrivacyScreen() {
       {/* Top header bar with Back button and page title */}
       <View style={styles.header}>
         {/* Go back to Account screen */}
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={COLORS.primaryDark} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Privacy Policy</Text>
@@ -77,7 +79,7 @@ export default function PrivacyScreen() {
         {/* Section 6: How to contact the bakery about privacy */}
         <Text style={styles.heading}>6. Contact Information</Text>
         <Text style={styles.paragraph}>
-          If you have any questions regarding this privacy policy, you may contact us using the in-app chat feature or by emailing privacy@alizaybaking.com.
+          If you have any questions regarding this privacy policy, you may contact us using the in-app chat feature{settings.email ? ` or by emailing ${settings.email}` : ''}.
         </Text>
 
         {/* Extra space at bottom of page */}

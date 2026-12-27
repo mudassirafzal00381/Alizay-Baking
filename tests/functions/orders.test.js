@@ -61,7 +61,7 @@ describe('where an order comes from', () => {
 describe('what a customer may not decide', () => {
   it.each([
     { source: 'website' }, { orderNumber: 'AB-1' }, { status: 'confirmed' }, { totalAmount: 1 }, { deliveryFee: 0 }, { discount: 500 },
-    { advancePaid: 1950 }, { userId: 'other' }, { bakeryNotes: 'free' }, { customOrderId: 'x' },
+    { advancePaid: 1950 }, { userId: 'other' }, { bakeryNotes: 'free' }, { customOrderId: 'x' }, { coupon: 'EID50' }, { couponCode: 'EXPIRED' },
   ])('refuses an order with %j', async (extra) => {
     await expect(place(extra)).rejects.toThrow('may not be sent');
     expect(saved()).toHaveLength(0);
@@ -127,7 +127,12 @@ describe('prices, stock and details', () => {
     expect((await place({ deliveryDate: '2026-06-17' })).status).toBe('placed');
   });
 
-  it('drops large menu photos but never the photo of the customer', async () => {
+  it('never copies a menu photo into the order: the admin panel loads all orders again and again', async () => {
+    seed({ 'products/cake': { name: 'Truffle', category: 'Cakes', price: 1000, image: `data:image/jpeg;base64,${'A'.repeat(300000)}` } });
+    await place({ items: [{ productId: 'cake', quantity: 1, customization: { size: '1lb' } }], expectedTotal: 1150 });
+    expect(JSON.stringify(saved()[0]).length).toBeLessThan(3000);
+  });
+  it('keeps the photo of the customer, also next to a large menu photo', async () => {
     const big = `data:image/jpeg;base64,${'A'.repeat(500000)}`;
     seed({ 'products/cake': { name: 'Truffle', category: 'Cakes', price: 1000, image: big } });
     await place({ items: [{ productId: 'cake', quantity: 1, customization: { size: '1lb', designImageUrl: big } }], expectedTotal: 1150 });

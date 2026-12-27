@@ -127,7 +127,7 @@ function OrderHistoryScreen() {
     if (status === 'delivered') return COLORS.primary;
     if (status === 'cancelled' || status === 'rejected') return COLORS.error;
     if (status === 'confirmed') return COLORS.primaryDark;
-    return '#FF9500';
+    return '#B45309';
   };
 
   // Render each order card item
@@ -143,7 +143,7 @@ function OrderHistoryScreen() {
 
       const getCustomStatusColor = (status) => {
         if (status === 'quote_sent') return COLORS.primary;
-        if (status === 'under_discussion') return '#FF9500';
+        if (status === 'under_discussion') return '#B45309';
         return COLORS.gray;
       };
 
@@ -253,7 +253,7 @@ function OrderHistoryScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Top header with back button */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={COLORS.primaryDark} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>My Orders</Text>
@@ -323,7 +323,7 @@ function OrderHistoryScreen() {
           <View style={[styles.modalContent, { maxHeight: '80%' }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Order Details</Text>
-              <TouchableOpacity onPress={() => setDetailsModalVisible(false)}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={() => setDetailsModalVisible(false)}>
                 <Ionicons name="close" size={24} color={COLORS.gray} />
               </TouchableOpacity>
             </View>

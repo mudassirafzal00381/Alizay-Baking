@@ -296,7 +296,7 @@ function MessageScreen() {
 
             {/* message -image  ,display chat , open full view */}
             {item.messageType === 'image' && (
-              <TouchableOpacity onPress={() => { setViewingImageUrl(item.imageUrl); setImageViewerVisible(true); }}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open the photo" onPress={() => { setViewingImageUrl(item.imageUrl); setImageViewerVisible(true); }}>
                 <Image source={{ uri: item.imageUrl }} style={styles.messageImage} />
               </TouchableOpacity>
             )}
@@ -305,7 +305,7 @@ function MessageScreen() {
             delivery date, pickup or delivery type, and payment method. */}
             {item.messageType === 'order' && item.orderInfo && (
               <View style={styles.orderBubble}>
-                <Text style={styles.orderBubbleHeader}>📦 Order Details</Text>
+                <Text style={[styles.orderBubbleHeader, isMe && styles.messageTextMe]}>📦 Order Details</Text>
                 <Text style={[styles.messageText, isMe ? styles.messageTextMe : styles.messageTextOther, { fontWeight: 'bold', marginBottom: 2 }]}>
                   Order {orderLabel(item.orderInfo)}
                 </Text>
@@ -367,24 +367,24 @@ function MessageScreen() {
                   Total: PKR {Math.round(item.orderInfo.totalAmount || 0).toLocaleString()}
                 </Text>
                 <TouchableOpacity onPress={() => navigation.navigate('OrderTrackingScreen', { orderId: item.orderInfo.orderId })}>
-                  <Text style={styles.trackLink}>Track Order →</Text>
+                  <Text style={[styles.trackLink, isMe && styles.messageTextMe]}>Track Order →</Text>
                 </TouchableOpacity>
               </View>
             )}
 
             {['custom_cake', 'custom_order'].includes(item.messageType) && (
               <View style={styles.orderBubble}>
-                <Text style={styles.orderBubbleHeader}>🍰 Custom Order Request</Text>
+                <Text style={[styles.orderBubbleHeader, isMe && styles.messageTextMe]}>🍰 Custom Order Request</Text>
                 <Text style={[styles.messageText, isMe ? styles.messageTextMe : styles.messageTextOther, { fontSize: 13, fontWeight: '500' }]}>
                   {item.text}
                 </Text>
                 {item.imageUrl ? (
-                  <TouchableOpacity onPress={() => { setViewingImageUrl(item.imageUrl); setImageViewerVisible(true); }} style={{ marginTop: 8 }}>
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open the photo" onPress={() => { setViewingImageUrl(item.imageUrl); setImageViewerVisible(true); }} style={{ marginTop: 8 }}>
                     <Image source={{ uri: item.imageUrl }} style={styles.messageImage} />
                   </TouchableOpacity>
                 ) : null}
                 <TouchableOpacity onPress={() => navigation.navigate('OrderTrackingScreen', { orderId: item.customCakeId, isCustomRequest: true })}>
-                  <Text style={styles.trackLink}>Track Request →</Text>
+                  <Text style={[styles.trackLink, isMe && styles.messageTextMe]}>Track Request →</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -409,7 +409,7 @@ function MessageScreen() {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" style={styles.backBtn} onPress={() => navigation.goBack()}>
             <Ionicons name="chevron-back" size={28} color={COLORS.black} />
           </TouchableOpacity>
           {/* logo */}
@@ -438,7 +438,7 @@ function MessageScreen() {
             <Text style={styles.bannerTitle}>Inquiring about: {productInfo.name}</Text>
             <Text style={styles.bannerPrice}>{toNumber(productInfo.price) > 0 ? `PKR ${toNumber(productInfo.price).toLocaleString()}` : 'Price on request'}</Text>
           </View>
-          <TouchableOpacity onPress={() => setShowBanner(false)}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={() => setShowBanner(false)}>
             <Text style={styles.bannerClose}>✕</Text>
           </TouchableOpacity>
         </GlassCard>
@@ -479,7 +479,7 @@ function MessageScreen() {
             <Image source={{ uri: selectedImage.uri || selectedImage }} style={styles.previewImage} />
 
             {/* Button to remove the selected photo before sending */}
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Remove the photo"
               style={styles.removePreviewBtn}
               onPress={() => setSelectedImage(null)}
               disabled={isUploadingImage}
@@ -494,7 +494,7 @@ function MessageScreen() {
         {/* Bottom chat bar: attach button, message box
         , camera button, and send button */}
         <View style={styles.inputContainer}>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Attach"
             style={styles.attachBtn}
             onPress={() => setAttachMenuVisible(!attachMenuVisible)}
           >
@@ -513,13 +513,13 @@ function MessageScreen() {
 
           {/* Quick camera button shown when no text or photo is entered */}
           {inputText.length === 0 && !selectedImage ? (
-            <TouchableOpacity style={styles.cameraBtn} onPress={() => handlePickImage(true)}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Take a photo" style={styles.cameraBtn} onPress={() => handlePickImage(true)}>
               <Text style={styles.cameraIcon}>📷</Text>
             </TouchableOpacity>
           ) : null}
 
           {/* Send button to send the typed message or selected photo */}
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Send"
             style={[styles.sendBtn, (!inputText.trim() && !selectedImage) && styles.sendBtnDisabled]}
             onPress={handleSendText}
             disabled={(!inputText.trim() && !selectedImage) || isUploadingImage}
@@ -559,7 +559,7 @@ function MessageScreen() {
             {/* Pop-up header with title and close (X) button */}
             <View style={styles.modalHeaderRow}>
               <Text style={styles.modalTitle}>Share an Order</Text>
-              <TouchableOpacity onPress={() => setOrderModalVisible(false)}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={() => setOrderModalVisible(false)}>
                 <Text style={styles.closeIconText}>✕</Text>
               </TouchableOpacity>
             </View>
@@ -578,7 +578,7 @@ function MessageScreen() {
                   if (status === 'delivered') return COLORS.primary;
                   if (status === 'cancelled' || status === 'rejected') return COLORS.error;
                   if (status === 'confirmed') return COLORS.primaryDark;
-                  return '#FF9500';
+                  return '#B45309';
                 };
                 return (
                   <View style={[styles.orderListItem, SHADOWS.medium]}>
@@ -626,7 +626,7 @@ function MessageScreen() {
       <Modal visible={imageViewerVisible} transparent={false} animationType="fade">
         <SafeAreaView style={styles.imageViewerContainer}>
           {/* Close (X) button for full-screen photo viewer */}
-          <TouchableOpacity style={styles.closeImageBtn} onPress={() => setImageViewerVisible(false)}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" style={styles.closeImageBtn} onPress={() => setImageViewerVisible(false)}>
             <Text style={styles.closeImageText}>✕</Text>
           </TouchableOpacity>
           {/* Zoomable container showing the tapped chat photo */}
@@ -703,7 +703,7 @@ const styles = StyleSheet.create({
   trackLink: { color: COLORS.primaryDark, fontWeight: 'bold', marginTop: 8, fontSize: 13 },
   messageFooter: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', marginTop: 4 },
   timestamp: { fontSize: 10 },
-  timestampMe: { color: 'rgba(255,255,255,0.7)' },
+  timestampMe: { color: COLORS.white },
   timestampOther: { color: COLORS.gray },
   readReceipt: { color: COLORS.white, fontSize: 10, marginLeft: 4 },
   typingContainer: { paddingHorizontal: SIZES.spacingMd, marginBottom: SIZES.spacingMd },

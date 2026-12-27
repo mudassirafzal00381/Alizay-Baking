@@ -533,7 +533,7 @@ const CustomCakeBuilderScreen = () => {
     <View style={styles.container}>
       {/* Top header bar with Back button (goes to previous step or exits screen) and title */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => step > 1 ? setStep(step - 1) : navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" onPress={() => step > 1 ? setStep(step - 1) : navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={COLORS.black} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Custom Order Builder</Text>
@@ -592,7 +592,7 @@ const CustomCakeBuilderScreen = () => {
       <Modal visible={showSuccess} transparent animationType="fade" onRequestClose={() => { setShowSuccess(false); navigation.goBack(); }}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back"
               style={{ position: 'absolute', top: 20, left: 20, zIndex: 10 }}
               onPress={() => {
                 setShowSuccess(false);
@@ -641,7 +641,7 @@ const styles = StyleSheet.create({
   catImage: { width: 60, height: 60, marginBottom: 12, borderRadius: 12 },
   catEmoji: { fontSize: 40, marginBottom: 12 },
   catName: { fontSize: 15, fontWeight: '700', color: COLORS.gray, textAlign: 'center' },
-  catNameActive: { color: COLORS.primary },
+  catNameActive: { color: COLORS.primaryDark },
   activeCheck: { position: 'absolute', top: 10, right: 10, backgroundColor: COLORS.primary, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 
   // Step 2 question labels, option pills, and text input styles
@@ -665,7 +665,7 @@ const styles = StyleSheet.create({
   dateBtn: { backgroundColor: COLORS.lightGray, borderRadius: 8, padding: 12 },
 
   uploadBox: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: COLORS.primary, borderRadius: 12, padding: 20, alignItems: 'center', backgroundColor: 'rgba(135,206,235,0.05)', marginBottom: 20 },
-  uploadLabel: { color: COLORS.primary, fontWeight: '600', marginTop: 6 },
+  uploadLabel: { color: COLORS.primaryDark, fontWeight: '600', marginTop: 6 },
   uploadSub: { fontSize: 12, color: COLORS.gray, marginTop: 2 },
   uploadedBox: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: COLORS.lightGray, borderRadius: 12, padding: 14, marginBottom: 20 },
   uploadedRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -685,7 +685,7 @@ const styles = StyleSheet.create({
   // Bottom Previous, Next, and Submit button styles
   navButtons: { flexDirection: 'row', paddingHorizontal: 16, paddingBottom: Platform.OS === 'ios' ? 50 : 40, paddingTop: 10, gap: 12, backgroundColor: COLORS.white },
   prevBtn: { flex: 1, height: 54, borderRadius: 16, borderWidth: 1.5, borderColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
-  prevBtnText: { color: COLORS.primary, fontWeight: 'bold', fontSize: 16 },
+  prevBtnText: { color: COLORS.primaryDark, fontWeight: 'bold', fontSize: 16 },
   nextBtn: { flex: 1, height: 54, borderRadius: 16, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
   nextBtnText: { color: COLORS.white, fontWeight: 'bold', fontSize: 16 },
 

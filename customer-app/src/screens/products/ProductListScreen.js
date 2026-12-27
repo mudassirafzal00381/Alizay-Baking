@@ -141,12 +141,12 @@ const ProductListScreen = () => {
       {/* Top bar with Back, Title, and Sort icon */}
       <View style={styles.header}>
         {/* u  Back button */}
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={COLORS.black} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{title || 'Products'}</Text>
         {/* u Show or hide sort menu */}
-        <TouchableOpacity onPress={() => setShowSort(!showSort)} style={styles.filterBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Sort" onPress={() => setShowSort(!showSort)} style={styles.filterBtn}>
           <Ionicons name="filter" size={20} color={COLORS.black} />
         </TouchableOpacity>
       </View>
@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
     color: COLORS.gray,
   },
   sortOptionTextActive: {
-    color: COLORS.primary,
+    color: COLORS.primaryDark,
     fontWeight: 'bold',
   },
   // Filter pills styles

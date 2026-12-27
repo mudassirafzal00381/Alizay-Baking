@@ -53,6 +53,21 @@ const readTime = (text) => {
 };
 // `time` as 17:30; use readTime for what somebody has typed
 const isTooSoon = (day, time, hours, now = new Date()) => hours > 0 && moment(day, time) < now.getTime() + hours * HOUR;
+
+// A typed time has to be one when the bakery is open, and not over yet. "9" can mean morning or
+// evening: it is refused only when neither fits. '' means: fine. Without saved hours nothing is closed.
+const typedTimeProblem = (settings, day, text, now = new Date()) => {
+  const { openTime: open, closeTime: close } = settings || {};
+  const last = readTime(text);
+  const early = /\d\s*(am|pm)/i.test(text) || last < '12:00' ? last : `${String(Number(last.slice(0, 2)) - 12).padStart(2, '0')}${last.slice(2)}`;
+  const written = Number(/\d{1,2}/.exec(String(text))?.[0]);
+  const times = written > 12 ? [last] : [...new Set([early, last])]; // 17:30 has one meaning
+  const isOpen = (time) => !TIME.test(open) || !TIME.test(close) || open === close
+    || (open < close ? time >= open && time <= close : time >= open || time <= close);
+  const openTimes = times.filter(isOpen);
+  if (openTimes.length === 0) return `We are open from ${clock(open)} to ${clock(close)}. Please choose a time in between.`;
+  return openTimes.every((time) => isTooSoon(day, time, 0.0001, now)) ? 'This time has passed. Please choose a later one.' : '';
+};
 const earliestText = (hours, now = new Date()) => {
   const there = new Date(Math.ceil((now.getTime() + hours * HOUR) / HOUR) * HOUR + 5 * HOUR);
   const names = (list, i) => list.split(' ')[i];
@@ -63,4 +78,4 @@ const earliestText = (hours, now = new Date()) => {
 const MAP_LINK = /https:\/\/(?:maps\.app\.goo\.gl\/[\w-]+|goo\.gl\/maps\/[\w-]+|(?:www\.)?google\.com(?:\.pk)?\/maps[/?@][\w\-.~:/?#@!$&()*+,;=%]*|maps\.google\.com\/(?:maps)?\?[\w\-.~:/?@!$&()*+,;=%]*)/;
 const readMapLink = (text) => { const link = MAP_LINK.exec(String(text || ''))?.[0] || ''; return link.length <= 500 ? link : ''; };
 
-export { areasOf, customLead, earliestText, feeFor, findArea, hoursNeeded, isTooSoon, leadHours, MAX_LEAD, readMapLink, readTime, slotsOf };
+export { areasOf, customLead, earliestText, feeFor, findArea, hoursNeeded, isTooSoon, leadHours, MAX_LEAD, readMapLink, readTime, slotsOf, typedTimeProblem };

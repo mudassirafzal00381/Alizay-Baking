@@ -271,15 +271,15 @@ function ProductDetail() {
             <Ionicons name="gift-outline" size={80} color={COLORS.gray} />
           )}
           {/*  u Floating Back button in top-left corner */}
-          <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" style={styles.backBtn} onPress={() => navigation.goBack()}>
             <Ionicons name="arrow-back" size={22} color={COLORS.black} />
           </TouchableOpacity>
           {/*u  Floating Share and Favorite (heart) buttons in top-right corner */}
           <View style={styles.topRightBtns}>
-            <TouchableOpacity style={styles.glassCircle} onPress={handleShare}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Share" style={styles.glassCircle} onPress={handleShare}>
               <Ionicons name="share-outline" size={20} color={COLORS.black} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.glassCircle} onPress={() => toggleFavorite(product.id)}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={isFavorited(product.id) ? 'Remove from favorites' : 'Add to favorites'} style={styles.glassCircle} onPress={() => toggleFavorite(product.id)}>
               <Ionicons
                 name={isFavorited(product.id) ? "heart" : "heart-outline"}
                 size={20}
@@ -300,7 +300,7 @@ function ProductDetail() {
         <GlassCard style={styles.infoCard}>
           <Text style={styles.productName}>{product.name}</Text>
           {isCake(product.category) && (
-            <Text style={{ fontSize: 15, color: COLORS.primary, fontWeight: '700', marginBottom: 8 }}>
+            <Text style={{ fontSize: 15, color: COLORS.primaryDark, fontWeight: '700', marginBottom: 8 }}>
               {formatPrice(basePrice)}{basePrice > 0 ? ' / lb' : ''}
             </Text>
           )}
@@ -392,7 +392,7 @@ function ProductDetail() {
                   <Ionicons name="image" size={30} color={COLORS.primary} />
                   <Text style={styles.uploadedText}>Image selected</Text>
                 </View>
-                <TouchableOpacity onPress={() => setDesignImage(null)}><Ionicons name="close-circle" size={24} color={COLORS.error} /></TouchableOpacity>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Remove the photo" onPress={() => setDesignImage(null)}><Ionicons name="close-circle" size={24} color={COLORS.error} /></TouchableOpacity>
               </View>
             ) : (
               <TouchableOpacity style={styles.uploadBox} onPress={pickDesignImage}>
@@ -408,14 +408,14 @@ function ProductDetail() {
           <GlassCard style={styles.quantityCard}>
             <Text style={styles.sectionTitle}>Select Quantity</Text>
             <View style={styles.quantityStepperRow}>
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="One less"
                 style={styles.stepperBtn}
                 onPress={() => setQuantity(prev => Math.max(1, prev - 1))}
               >
                 <Ionicons name="remove" size={20} color={COLORS.primary} />
               </TouchableOpacity>
               <Text style={styles.quantityText}>{quantity}</Text>
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="One more"
                 style={styles.stepperBtn}
                 onPress={() => setQuantity(prev => prev + 1)}
               >
@@ -491,7 +491,7 @@ function ProductDetail() {
       {/* u chat ad buy  */}
       <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         {/* Open live Chat screen asking about this specific product */}
-        <TouchableOpacity style={styles.chatIconBtn} onPress={() => navigation.navigate('MessageScreen', { productInfo: { id: product.id, name: product.name, price: totalPrice } })}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Chat about this product" style={styles.chatIconBtn} onPress={() => navigation.navigate('MessageScreen', { productInfo: { id: product.id, name: product.name, price: totalPrice } })}>
           <Ionicons name="chatbubble-ellipses-outline" size={24} color={COLORS.primary} />
         </TouchableOpacity>
         {/* Show UPDATE CART when editing an item, or ADD and BUY NOW for a new order */}
@@ -540,13 +540,13 @@ const styles = StyleSheet.create({
   ratingText: { fontSize: 13, color: COLORS.gray },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
   originalPrice: { fontSize: 16, color: COLORS.gray, textDecorationLine: 'line-through' },
-  currentPrice: { fontSize: 24, fontWeight: 'bold', color: COLORS.primary },
+  currentPrice: { fontSize: 24, fontWeight: 'bold', color: COLORS.primaryDark },
   discountBadge: { backgroundColor: COLORS.error, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   discountBadgeText: { color: COLORS.white, fontSize: 11, fontWeight: 'bold' },
   availRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 },
   availText: { fontSize: 13, fontWeight: '600' },
   description: { fontSize: 14, color: COLORS.gray, lineHeight: 21 },
-  readMore: { color: COLORS.primary, fontWeight: '600', fontSize: 13, marginTop: 4 },
+  readMore: { color: COLORS.primaryDark, fontWeight: '600', fontSize: 13, marginTop: 4 },
   // Cake customization form inputs and photo upload box styles
   customCard: { marginHorizontal: 16, marginBottom: 16, padding: 20 },
   sectionTitle: { fontSize: 18, fontWeight: 'bold', color: COLORS.black, marginBottom: 16 },
@@ -557,7 +557,7 @@ const styles = StyleSheet.create({
   textArea: { backgroundColor: COLORS.lightGray, borderRadius: 12, padding: 14, fontSize: 14, color: COLORS.black, minHeight: 80, borderWidth: 1, borderColor: 'transparent' },
   uploadBox: { borderWidth: 1.5, borderColor: COLORS.primary, borderStyle: 'dashed', borderRadius: 12, padding: 20, alignItems: 'center', backgroundColor: 'rgba(135, 206, 235, 0.05)' },
   weightInput: { backgroundColor: COLORS.lightGray, borderRadius: 12, padding: 14, fontSize: 14, color: COLORS.black, borderWidth: 1, borderColor: COLORS.lightGray },
-  uploadText: { color: COLORS.primary, fontWeight: '600', marginTop: 6 },
+  uploadText: { color: COLORS.primaryDark, fontWeight: '600', marginTop: 6 },
   uploadedImageBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: COLORS.lightGray, borderRadius: 12, padding: 14 },
   uploadedPreview: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   uploadedText: { color: COLORS.success, fontWeight: '600' },
@@ -568,7 +568,7 @@ const styles = StyleSheet.create({
   summaryValue: { fontSize: 14, fontWeight: '600', color: COLORS.black },
   divider: { height: 1, backgroundColor: COLORS.lightGray, marginVertical: 10 },
   totalLabel: { fontSize: 18, fontWeight: 'bold', color: COLORS.black },
-  totalValue: { fontSize: 20, fontWeight: 'bold', color: COLORS.primary },
+  totalValue: { fontSize: 20, fontWeight: 'bold', color: COLORS.primaryDark },
   sectionSpacing: { marginTop: 8, marginBottom: 24 },
   seeAllReviews: { color: COLORS.gray, textAlign: 'center', marginTop: 8, fontWeight: '500' },
   // Sticky bottom action bar (Chat, Add to Cart, Buy Now) styles

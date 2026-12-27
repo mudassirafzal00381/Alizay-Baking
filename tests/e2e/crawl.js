@@ -13,7 +13,7 @@ import { chromium } from 'playwright';
 import react from '@vitejs/plugin-react';
 import { build, preview } from 'vite';
 import { fakeFirebase, mobileAliases, mobileSource, root } from '../config/aliases.js';
-import { checkText, clickAt, listClickable, openTab, printProblems, problems, report, runJobs, settle, WORKERS } from './browser.js';
+import { checkAccess, checkText, clickAt, listClickable, openTab, printProblems, problems, report, runJobs, settle, WORKERS } from './browser.js';
 
 process.env.NODE_ENV = 'development'; // React prints its warnings only in this mode
 const onlySizes = process.argv[3] === 'sizes'; // npm run crawl mobile sizes: only the small phone with large text
@@ -76,6 +76,7 @@ const crawlAdmin = async (browser, summary) => {
     await runJobs(tabs, paths.map((address) => ({ place: `${who} ${address}`, address })), async (tab, { address, place }) => {
       await load(tab, address);
       await tab.check();
+      await checkAccess(tab, { colours: false }); // the staff's own screens: names only
       if (viewport.width < 500) {
         const wide = await tab.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         if (wide > 5) report(place, `WIDER THAN THE PHONE by ${wide}px`);
@@ -150,6 +151,7 @@ const crawlMobile = async (browser, summary) => {
       const tabs = await Promise.all(Array.from({ length: WORKERS }, () => openTab(browser, url, user, { width: 320, height: 568 })));
       await runJobs(tabs, screens.filter((s) => s.user === user), async (tab, screen) => {
         await open(tab, screen);
+        await checkAccess(tab);
         await checkText(tab, 1);
         await checkText(tab, 1.3);
         if (process.env.SHOTS) await tab.page.screenshot({ path: path.join(process.env.SHOTS, `small_${screen.place.replace(/\W+/g, '_').slice(0, 60)}.png`) });

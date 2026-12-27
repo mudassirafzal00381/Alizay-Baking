@@ -7,6 +7,7 @@ import { bakeryData, productData } from '../../website/src/lib/data.js';
 import { androidLinks, appleLinks, jsonOrNothing } from '../../website/src/lib/appLinks.js';
 import { idInPath, productPath } from '../../website/src/lib/format.js';
 import { dayChoices, hourChoices } from '../../website/src/lib/slots.js';
+import { typedTimeProblem } from '../../customer-app/src/utils/delivery.js';
 import { addToCart, readCart, setQuantity } from '../../website/src/lib/client/cart.js';
 import Footer from '../../website/src/components/Footer.js';
 import TestBanner from '../../website/src/components/TestBanner.js';
@@ -53,6 +54,14 @@ describe('day and hour', () => {
     expect(hourChoices(settings, false, late)).toEqual(['9:00 AM - 10:00 AM', '10:00 AM - 11:00 AM', '11:00 AM - 12:00 PM']);
     expect(hourChoices(settings, true, new Date('2026-12-26T05:30:00Z'))).toEqual(['11:00 AM - 12:00 PM']); // 10:30 there
     expect(hourChoices(settings, true, new Date('2026-12-26T09:00:00Z'))).toEqual([]);
+  });
+
+  it('offers no hour that the server refuses, for all opening times', () => {
+    for (const [openTime, closeTime] of [['09:00', '21:00'], ['09:30', '20:30'], ['16:00', '02:00'], ['10:00', '00:00']]) {
+      const hours = hourChoices({ openTime, closeTime }, false, late);
+      expect(hours.length).toBeGreaterThan(5);
+      hours.forEach((hour) => expect(typedTimeProblem({ openTime, closeTime }, '2026-12-29', hour, late), hour).toBe(''));
+    }
   });
 });
 

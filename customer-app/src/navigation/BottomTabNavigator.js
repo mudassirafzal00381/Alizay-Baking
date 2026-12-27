@@ -47,7 +47,7 @@ const BottomTabNavigator = () => {
           else if (route.name === 'AccountTab') iconName = focused ? 'person' : 'person-outline';
           return <Ionicons name={iconName} size={24} color={color} />;
         },
-        tabBarActiveTintColor: COLORS.primary,
+        tabBarActiveTintColor: COLORS.primaryDark,
         tabBarInactiveTintColor: COLORS.gray,
 
         //  bottom tab bar's height and spacing according phone screen

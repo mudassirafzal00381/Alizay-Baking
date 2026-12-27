@@ -170,7 +170,7 @@ div.message { display: grid; gap: 14px; }
 .words-page p { max-width: 66ch; }
 .areas { columns: 2; gap: 24px; }
 .badges { display: flex; flex-wrap: wrap; gap: 8px; }
-.badges li { padding: 4px 12px; border-radius: 999px; background: var(--rose-pale); color: var(--rose-deep); font-weight: 700; font-size: 15px; }
+.badges li { padding: 4px 12px; border-radius: 999px; background: var(--rose-pale); color: var(--rose-dark); font-weight: 700; font-size: 15px; }
 .good { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 20px; }
 .good h2 { font-size: 20px; }
 details { border-bottom: 1px solid var(--line); }

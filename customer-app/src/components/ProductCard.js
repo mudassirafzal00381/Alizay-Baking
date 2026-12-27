@@ -80,7 +80,7 @@ const ProductCard = ({ product, onPress, onAddToCart }) => {
         )}
 
         {/* Favorite heart toggle button */}
-        <TouchableOpacity
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={isFavorited(product.id) ? 'Remove from favorites' : 'Add to favorites'}
           style={styles.favBtn}
           onPress={(e) => {
             e.stopPropagation && e.stopPropagation();
@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
   discountedPrice: {
     fontSize: 15,
     fontWeight: 'bold',
-    color: COLORS.primary,
+    color: COLORS.primaryDark,
   },
   ratingRow: {
     flexDirection: 'row',

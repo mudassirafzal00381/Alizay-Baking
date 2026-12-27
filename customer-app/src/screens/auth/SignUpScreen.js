@@ -105,7 +105,7 @@ const SignUpScreen = ({ navigation }) => {
           {...options.props}
         />
         {options.togglePassword && (
-          <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={showPassword ? 'Hide password' : 'Show password'} onPress={() => setShowPassword(!showPassword)}>
             <Ionicons
               name={showPassword ? "eye-off-outline" : "eye-outline"}
               size={20}
@@ -128,7 +128,7 @@ const SignUpScreen = ({ navigation }) => {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Top header with back button */}
         <View style={styles.header}>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back"
             style={styles.backBtn}
             onPress={() => navigation.goBack()}
           >
@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   loginText: {
-    color: COLORS.primary,
+    color: COLORS.primaryDark,
     fontWeight: 'bold',
     fontSize: 14,
   },
