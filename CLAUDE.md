@@ -51,4 +51,5 @@ npm test              # unit tests with an in-memory Firebase
 npm run test:rules    # security rules and placeOrder in the real emulators (needs Java 25)
 npm run build
 npm run crawl         # opens every page; heavy, run "admin", "mobile" and "website" separately on a small computer
+npm run crawl mobile sizes   # only the small phone with large letters, under a minute
 ```

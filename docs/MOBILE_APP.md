@@ -120,9 +120,9 @@ Har line ko **aik chhote aur aik bare Android phone, aur aik iPhone** par karein
 - [ ] Order bhejte waqt internet band: do dafa dabane par bhi aik hi order
 - [ ] Phone settings mein sab se bara text: koi button chhupe nahi
 - [ ] Android back button: checkout mein aik qadam peeche
-- [ ] Keyboard khule to field aur button nazar aayein (checkout, chat, custom cake)
-- [ ] App ko zabardasti band karein: cart wahi rahe
-- [ ] Phone ki storage taqreeban bhari ho
+- [ ] Keyboard khule to field aur button nazar aayein (checkout, chat, custom cake, product ka cake message, review, Account mein Edit)
+- [ ] Cart mein 7-8 alag cakes dalein, app ko zabardasti band karein: cart aur tasveerein wahi rahein
+- [ ] Phone ki storage taqreeban bhari ho: login ke baad cart khali na ho
 - [ ] Order Again, Share, Saved Address
 - [ ] Rating ki window sirf store se install app mein aati hai, aur har dafa nahi
 - [ ] Maintenance on/off
