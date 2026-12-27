@@ -92,6 +92,12 @@ describe('sign in and layout', () => {
     expect(screen.getByText('Page not found')).toBeVisible();
   });
 
+  it('opens the dashboard for somebody who signed in at /login', async () => {
+    await openPage('/login');
+    expect(await screen.findByText('Dashboard Overview')).toBeVisible();
+    expect(window.location.pathname).toBe('/');
+  });
+
   it('opens and closes the menu on phones', async () => {
     const user = userEvent.setup();
     const { container } = await openPage('/');

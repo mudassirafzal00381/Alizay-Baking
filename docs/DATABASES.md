@@ -50,6 +50,10 @@ Us window ko kaam ke baad band kar dein.
 
 `alizay-baking-staging`, 27 Dec 2026 ko bana. Firestore Mumbai (`asia-south1`), production mode, Email/Password login on. Config dono `environments.js` mein hai aur chhupi hui cheez nahi. **Service account ki JSON file ya password kabhi code ya chat mein na dalein.** Asal customers ka data yahan kabhi copy na karein.
 
+Test menu aur 3 test accounts (Owner, Staff, Customer): `npm run staging:fill`. Dobara chalane par menu wapas shuru wali haalat mein aata hai. Emails aur passwords `staging-accounts.local` mein hain, jo git mein nahi jati. **Yeh file kisi ko na bhejein.**
+
+Admin panel staging par: `$env:DATABASE = "staging"; npm run dev`. Website: `$env:DATABASE = "staging"; npm --prefix website run dev`. App: `customer-app` mein `$env:EXPO_PUBLIC_DATABASE = "staging"; npx expo start`.
+
 ## Purani seed scripts
 
 `customer-app/seed_*.js` asal menu ko delete kar ke dobara likhti thin, aur `seed_reviews.js` banawati reviews daalti thi. Ab ye pehli line par ruk jati hain.

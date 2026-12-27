@@ -9,6 +9,7 @@ import { idInPath, productPath } from '../../website/src/lib/format.js';
 import { dayChoices, hourChoices } from '../../website/src/lib/slots.js';
 import { addToCart, readCart, setQuantity } from '../../website/src/lib/client/cart.js';
 import Footer from '../../website/src/components/Footer.js';
+import TestBanner from '../../website/src/components/TestBanner.js';
 import Facts from '../../website/src/components/Facts.js';
 
 // Next.js brings its own React, which cannot be mixed with the one of the tests
@@ -58,6 +59,11 @@ it('finds a product again from its address, whatever its name and id are', () =>
   for (const id of ['abc--def', 'A1b2', 'x-y']) {
     expect(idInPath(productPath({ id, name: 'Rose & "Oud" -- Cake / 2' }).split('/').at(-1))).toBe(id);
   }
+});
+
+it('says that it is a test, but never on the real website', () => {
+  expect(render(<TestBanner database="staging" />).container.textContent).toBe('Test database (staging)');
+  expect(render(<TestBanner database="production" />).container.textContent).toBe('');
 });
 
 it('invites to the app only when it is in a store', () => {

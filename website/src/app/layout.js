@@ -4,6 +4,7 @@ import BottomBar from '../components/BottomBar';
 import Campaign from '../components/Campaign';
 import Footer from '../components/Footer';
 import Header from '../components/Header';
+import TestBanner from '../components/TestBanner';
 import { whatsappLink } from '../lib/contact';
 import { getShop } from '../lib/shop';
 import { IN_GOOGLE, SITE_URL } from '../lib/site';
@@ -29,6 +30,7 @@ const RootLayout = async ({ children }) => {
     <html lang="en-PK" className={`${title.variable} ${text.variable}`}>
       <body>
         <a className="skip" href="#main">Skip to the page</a>
+        <TestBanner />
         <Header />
         <main id="main">{children}</main>
         <Footer settings={settings} />
