@@ -42,7 +42,7 @@ const Stack = createStackNavigator();
 // Main app screen stack
 const AppNavigator = ({ initialRouteName }) => {
   return (
-    <Stack.Navigator initialRouteName={initialRouteName} screenOptions={{ headerShown: false }}>
+    <Stack.Navigator initialRouteName={initialRouteName} screenOptions={{ headerShown: false, cardStyle: { flex: 1 } }}>
       {/* Welcome, login and sign up */}
       <Stack.Screen name="Splash" component={SplashScreen} />
       <Stack.Screen name="Login" component={LoginScreen} />
