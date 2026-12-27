@@ -9,6 +9,7 @@ const { checkTotal } = require('./orderTotals');
 const { createPaymentApi } = require('./payments');
 const { createProblemApi } = require('./problems');
 const { buildPushMessages, goneTokens, wantsPush } = require('./push');
+const { createReviewApi } = require('./reviews');
 const { createSpamGuard } = require('./spam');
 const { createTeamApi } = require('./team');
 const { createVisitApi } = require('./visits');
@@ -81,6 +82,9 @@ exports.finishDeletedOrder = here.firestore
 /** Crashes and errors of the app, without personal data. See problems.js. */
 const problems = createProblemApi({ db, FieldValue, HttpsError });
 exports.reportProblem = calls.onCall(problems.reportProblem);
+
+/** "Report" under a review in the app. See reviews.js. */
+exports.reportReview = here.runWith({ enforceAppCheck: process.env.REQUIRE_APP_CHECK === 'true', maxInstances: 3 }).https.onCall(createReviewApi({ db, FieldValue, HttpsError }).reportReview);
 
 /**
  * Helper to send messages via Expo Push API

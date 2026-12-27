@@ -6,17 +6,19 @@ import { Star, CheckCircle, XCircle, Loader2 } from 'lucide-react';
 
 const fetchReviews = async () => {
   const querySnapshot = await getDocs(collection(db, 'reviews'));
-  return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  // Reported reviews first
+  return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })).sort((a, b) => (b.reports || 0) - (a.reports || 0));
 };
 
 // The customer app shows a review when `isApproved` is true; older reviews have no `status`
 const getStatus = (review) => review.status || (review.isApproved ? 'Approved' : 'Pending');
 
-const updateReviewStatus = async ({ reviewId, status }) => {
+const updateReviewStatus = async ({ reviewId, status, reports }) => {
   const reviewRef = doc(db, 'reviews', reviewId);
   await updateDoc(reviewRef, { 
     status, 
-    isApproved: status === 'Approved' 
+    isApproved: status === 'Approved',
+    ...(reports > 0 ? { reports: 0 } : {}), // looked at
   });
 };
 
@@ -37,8 +39,8 @@ const Reviews = () => {
     }
   });
 
-  const handleStatus = (reviewId, newStatus) => {
-    mutation.mutate({ reviewId, status: newStatus });
+  const handleStatus = (review, newStatus) => {
+    mutation.mutate({ reviewId: review.id, status: newStatus, reports: review.reports });
   };
 
   return (
@@ -89,21 +91,22 @@ const Reviews = () => {
                     }}>
                       {getStatus(rev)}
                     </span>
+                    {rev.reports > 0 && <div style={{ marginTop: '6px', color: '#b91c1c', fontSize: '0.85rem', fontWeight: 600 }}>🚩 Reported by {rev.reports}</div>}
                   </td>
                   <td>
                     <div style={{ display: 'flex', gap: '0.5rem' }}>
                       <button 
-                        title="Approve Review"
-                        disabled={mutation.isPending || getStatus(rev) === 'Approved'}
-                        onClick={() => handleStatus(rev.id, 'Approved')} 
-                        style={{ background: 'none', border: 'none', color: '#15803d', cursor: 'pointer', opacity: getStatus(rev) === 'Approved' ? 0.3 : 1 }}
+                        title={rev.reports > 0 ? 'Keep this review' : 'Approve Review'}
+                        disabled={mutation.isPending || (getStatus(rev) === 'Approved' && !rev.reports)}
+                        onClick={() => handleStatus(rev, 'Approved')} 
+                        style={{ background: 'none', border: 'none', color: '#15803d', cursor: 'pointer', opacity: getStatus(rev) === 'Approved' && !rev.reports ? 0.3 : 1 }}
                       >
                         <CheckCircle size={20}/>
                       </button>
                       <button 
                         title="Reject Review"
                         disabled={mutation.isPending || getStatus(rev) === 'Rejected'}
-                        onClick={() => handleStatus(rev.id, 'Rejected')} 
+                        onClick={() => handleStatus(rev, 'Rejected')} 
                         style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', opacity: getStatus(rev) === 'Rejected' ? 0.3 : 1 }}
                       >
                         <XCircle size={20}/>

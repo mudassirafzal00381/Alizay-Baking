@@ -18,6 +18,7 @@ import { useRecentlyViewed } from '../../hooks/useRecentlyViewed';
 import { collection, query, where, getDocs, doc, getDoc } from 'firebase/firestore';
 import { db } from '../../firebase/config';
 import ReviewCard from '../../components/ReviewCard';
+import { ratingOf, useReviews } from '../../utils/reviews';
 import ProductCard from '../../components/ProductCard';
 import { getAllProducts } from '../../firebase/productService';
 import { useFavorites } from '../../context/FavoritesContext';
@@ -63,6 +64,8 @@ function ProductDetail() {
 
   //w  States for approved customer reviews and related items in the same category
   const [productReviews, setProductReviews] = useState([]);
+  const { shown: shownReviews, report: reportReview } = useReviews(productReviews);
+  const stars = ratingOf(shownReviews);
   const [relatedProducts, setRelatedProducts] = useState([]);
 
   //  o Fetches product details from Firebase when editing a cart item or opening a link.
@@ -125,7 +128,7 @@ function ProductDetail() {
       const q = query(collection(db, 'reviews'), where('productId', '==', product.id), where('isApproved', '==', true));
       const snap = await getDocs(q);
       const data = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setProductReviews(data.slice(0, 3));
+      setProductReviews(data);
     } catch (e) { console.error('Failed to load reviews', e); }
   };
 
@@ -306,8 +309,8 @@ function ProductDetail() {
           )}
           {/* Star rating and total review count */}
           <View style={styles.ratingRow}>
-            <View style={styles.starsRow}>{renderStars(toNumber(product.rating))}</View>
-            <Text style={styles.ratingText}>{product.reviewCount > 0 ? `${product.rating || 0} (${product.reviewCount} reviews)` : product.rating || 'No reviews yet'}</Text>
+            <View style={styles.starsRow}>{renderStars(stars.average)}</View>
+            <Text style={styles.ratingText}>{stars.count > 0 ? `${stars.average} (${stars.count} ${stars.count === 1 ? 'review' : 'reviews'})` : 'No reviews yet'}</Text>
           </View>
           {/* Original price (crossed out if discounted), current price, and discount badge */}
           <View style={styles.priceRow}>
@@ -464,11 +467,11 @@ function ProductDetail() {
 
         {/* u Customer Reviews section
          (shown only if this product has approved reviews) */}
-        {productReviews.length > 0 && (
+        {shownReviews.length > 0 && (
           <View style={styles.sectionSpacing}>
             <Text style={[styles.sectionTitle, { marginLeft: 16 }]}>Customer Reviews</Text>
-            {productReviews.map(review => (
-              <View key={review.id} style={{ marginHorizontal: 16 }}><ReviewCard review={review} /></View>
+            {shownReviews.slice(0, 3).map(review => (
+              <View key={review.id} style={{ marginHorizontal: 16 }}><ReviewCard review={review} onReport={reportReview} /></View>
             ))}
           </View>
         )}

@@ -26,7 +26,6 @@ const SORT_OPTIONS = [
   { label: 'Default', value: 'default' },
   { label: 'Price: Low to High', value: 'price_asc' },
   { label: 'Price: High to Low', value: 'price_desc' },
-  { label: 'Rating', value: 'rating' },
 ];
 
 // Main product list screen
@@ -115,13 +114,12 @@ const ProductListScreen = () => {
     }
   };
 
-  // Sort by the price the customer pays (after discount) or by rating
+  // Sort by the price the customer pays (after discount)
   const finalPrice = (p) => toNumber(p.price) * (1 - getDiscount(p.discount) / 100);
   const sortedProducts = [...products].sort((a, b) => {
     switch (sortBy) {
       case 'price_asc': return finalPrice(a) - finalPrice(b);
       case 'price_desc': return finalPrice(b) - finalPrice(a);
-      case 'rating': return toNumber(b.rating) - toNumber(a.rating);
       default: return 0;
     }
   });

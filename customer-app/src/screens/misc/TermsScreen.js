@@ -72,6 +72,12 @@ export default function TermsScreen() {
           You are responsible for maintaining the confidentiality of your account information and for all activities under your account. Ensure your delivery address and contact number are accurate to avoid delivery issues.
         </Text>
 
+        {/* Section 7: What nobody may write or send; the stores ask for this */}
+        <Text style={styles.heading}>7. Reviews, Messages and Pictures</Text>
+        <Text style={styles.paragraph}>
+          Reviews must be true and about your own order. Not allowed in reviews, messages or pictures: insults, threats, hatred, sexual or violent content, adverts, private details of other people, and pictures that you may not use. We read every review before others can see it. You can report a review in the app, and we remove what breaks these rules and can block the account behind it.
+        </Text>
+
         {/* Extra space at bottom of page */}
         <View style={{ height: 40 }} />
       </ScrollView>

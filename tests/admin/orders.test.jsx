@@ -158,4 +158,12 @@ describe('reviews', () => {
     await user.click(screen.getByTitle('Approve Review'));
     await waitFor(() => expect(getData('reviews/r1')).toMatchObject({ status: 'Approved', isApproved: true }));
   });
+
+  it('shows a reported review, which can be kept', async () => {
+    const user = userEvent.setup();
+    await openPage('/reviews', { docs: { 'reviews/r1': { userName: 'Sara', rating: 5, isApproved: true, status: 'Approved', reports: 2 } } });
+    expect(await screen.findByText(/Reported by 2/)).toBeVisible();
+    await user.click(screen.getByTitle('Keep this review'));
+    await waitFor(() => expect(getData('reviews/r1')).toMatchObject({ status: 'Approved', isApproved: true, reports: 0 }));
+  });
 });

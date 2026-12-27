@@ -94,6 +94,9 @@ describe('requests, notifications and reviews', () => {
   refused('a book as a review', () => review({ comment: 'A'.repeat(3001) }));
   refused('other things in a review', () => review({ image: SVG }));
   refused('Staff writes a better review for a customer', () => updateDoc(at('owner', 'reviews/shown'), { comment: 'The best bakery' }));
+  allowed('Staff sets reports of a review back', () => updateDoc(at('staff', 'reviews/shown'), { reports: 0, status: 'Approved', isApproved: true }));
+  refused('Staff invents reports', () => updateDoc(at('staff', 'reviews/shown'), { reports: 9 }));
+  refused('a customer reports without the server', () => updateDoc(at('customer', 'reviews/shown'), { reports: 1 }));
   allowed('Staff shows a review', () => updateDoc(at('staff', 'reviews/waiting'), { isApproved: true, status: 'Approved' }));
 });
 

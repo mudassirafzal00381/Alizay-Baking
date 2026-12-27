@@ -17,6 +17,7 @@ const Terms = async () => {
     ['Payment', 'You pay in cash when you receive or collect your order. For custom cakes and large orders we can ask for a part in advance. You see the amount before you agree. Pay it only to the accounts on our Contact page.'],
     ['Cancelling and problems', 'See "Refund and cancellation".'],
     ['Your account', 'Keep your password to yourself, and give us an address and mobile number that are right. Orders in another person\'s name are not allowed.'],
+    ['Reviews, messages and pictures', 'Reviews must be true and about your own order. Not allowed: insults, threats, hatred, sexual or violent content, adverts, private details of other people, and pictures that you may not use. We remove what breaks these rules and can block the account behind it.'],
   ]} />
   );
 };

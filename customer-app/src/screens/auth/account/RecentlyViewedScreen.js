@@ -6,7 +6,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useRecentlyViewed } from '../../../hooks/useRecentlyViewed';
 import { getAllProducts } from '../../../firebase/productService';
-import { PRODUCTS } from '../../../constants/dummyData';
 import COLORS from '../../../constants/colors';
 import { SIZES } from '../../../constants/theme';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,10 +25,10 @@ export default function RecentlyViewedScreen() {
     const fetchAllProducts = async () => {
       try {
         const dbProducts = await getAllProducts();
-        setProducts(dbProducts.length > 0 ? dbProducts : PRODUCTS);
+        setProducts(dbProducts);
       } catch (error) {
         console.error('Failed to load products in recently viewed screen:', error);
-        setProducts(PRODUCTS);
+        setProducts([]);
       } finally {
         setLoading(false);
       }

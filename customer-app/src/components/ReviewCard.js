@@ -2,12 +2,12 @@
 // with the customer's initials, name, date, and review comment
 
 import React from 'react';
-import { StyleSheet, View, Text } from 'react-native';
+import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
 import { COLORS } from '../constants/colors';
 import { formatTimeAgo } from '../utils/date';
 
 // Review card component
-const ReviewCard = ({ review }) => {
+const ReviewCard = ({ review, onReport }) => {
   return (
     <View style={styles.cardContainer}>
       <View style={styles.card}>
@@ -27,6 +27,12 @@ const ReviewCard = ({ review }) => {
         <Text style={styles.comment} numberOfLines={4}>
           {review.comment}
         </Text>
+
+        {onReport && (
+          <TouchableOpacity accessibilityRole="button" onPress={() => onReport(review)} style={styles.reportBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <Text style={styles.reportText}>Report</Text>
+          </TouchableOpacity>
+        )}
 
       </View>
     </View>
@@ -58,6 +64,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 16,
+  },
+  reportBtn: {
+    alignSelf: 'flex-end',
+    marginTop: 10,
+  },
+  reportText: {
+    fontSize: 12,
+    color: COLORS.gray,
+    textDecorationLine: 'underline',
   },
   avatar: {
     width: 48,

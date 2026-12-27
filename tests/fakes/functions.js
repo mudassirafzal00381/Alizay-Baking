@@ -4,6 +4,7 @@ import accountModule from '../../functions/account.js';
 import ordersModule from '../../functions/orders.js';
 import paymentsModule from '../../functions/payments.js';
 import problemsModule from '../../functions/problems.js';
+import reviewsModule from '../../functions/reviews.js';
 import teamModule from '../../functions/team.js';
 import visitsModule from '../../functions/visits.js';
 import { state, write, clone, newId, remove, FieldOp, FirebaseError } from './store.js';
@@ -86,7 +87,7 @@ export const adminAuth = {
 };
 
 const tools = { db: adminDb, auth: adminAuth, FieldValue, HttpsError };
-const api = { ...ordersModule.createOrderApi(tools), ...accountModule.createAccountApi(tools), ...problemsModule.createProblemApi(tools), ...paymentsModule.createPaymentApi(tools), ...teamModule.createTeamApi(tools), ...visitsModule.createVisitApi(tools) };
+const api = { ...ordersModule.createOrderApi(tools), ...accountModule.createAccountApi(tools), ...problemsModule.createProblemApi(tools), ...paymentsModule.createPaymentApi(tools), ...teamModule.createTeamApi(tools), ...reviewsModule.createReviewApi(tools), ...visitsModule.createVisitApi(tools) };
 
 export const getFunctions = () => ({ type: 'functions' });
 export const connectFunctionsEmulator = () => {};

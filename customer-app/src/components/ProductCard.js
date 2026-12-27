@@ -1,4 +1,4 @@
-// shows the product picture, name, price, rating, and discount.
+// shows the product picture, name, price, and discount.
 //  Customers can add products to their cart, view details
 // mark them as favorites.
 
@@ -96,7 +96,7 @@ const ProductCard = ({ product, onPress, onAddToCart }) => {
         </TouchableOpacity>
       </View>
 
-      {/* Name, price, rating, and Add button */}
+      {/* Name, price, and Add button */}
       <View style={styles.info}>
         <Text style={styles.name} numberOfLines={2}>{product.name}</Text>
 
@@ -110,13 +110,6 @@ const ProductCard = ({ product, onPress, onAddToCart }) => {
           ) : (
             <Text style={styles.discountedPrice}>{formatPrice(price)}</Text>
           )}
-        </View>
-
-        {/* Star rating and review count */}
-        <View style={styles.ratingRow}>
-          <Ionicons name="star" size={12} color="#FBBF24" />
-          <Text style={styles.ratingText}>{product.rating || 'New'}</Text>
-          {product.reviewCount > 0 && <Text style={styles.reviewCount}>({product.reviewCount})</Text>}
         </View>
 
         {/* Add to cart button */}
@@ -217,21 +210,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: 'bold',
     color: COLORS.primaryDark,
-  },
-  ratingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    marginBottom: 8,
-  },
-  ratingText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.black,
-  },
-  reviewCount: {
-    fontSize: 12,
-    color: COLORS.gray,
   },
   addBtn: {
     backgroundColor: COLORS.primary,

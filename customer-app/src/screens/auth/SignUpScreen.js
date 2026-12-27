@@ -160,6 +160,14 @@ const SignUpScreen = ({ navigation }) => {
               )}
             </TouchableOpacity>
 
+            {/* What the customer agrees to, before the account is made */}
+            <Text style={styles.agreeText}>
+              By creating an account you accept our{' '}
+              <Text accessibilityRole="link" style={styles.agreeLink} onPress={() => navigation.navigate('TermsScreen')}>Terms</Text>
+              {' '}and our{' '}
+              <Text accessibilityRole="link" style={styles.agreeLink} onPress={() => navigation.navigate('PrivacyScreen')}>Privacy Policy</Text>.
+            </Text>
+
             {/* Login screen link */}
             <View style={styles.footer}>
               <Text style={styles.footerText}>Already have an account? </Text>
@@ -263,6 +271,18 @@ const styles = StyleSheet.create({
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
+  },
+  agreeText: {
+    color: COLORS.gray,
+    fontSize: 13,
+    lineHeight: 20,
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  agreeLink: {
+    color: COLORS.primaryDark,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
   },
   footerText: {
     color: COLORS.gray,

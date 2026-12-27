@@ -24,6 +24,10 @@ describe('information screens', () => {
     act(() => seed({ 'settings/global': { email: 'shop@example.test' } }));
     expect(await screen.findByText(/emailing shop@example\.test/)).toBeInTheDocument();
   });
+  it('says what nobody may write in a review', async () => {
+    renderApp(<TermsScreen />);
+    expect(await screen.findByText(/insults, threats, hatred.*report a review.*block the account/s)).toBeInTheDocument();
+  });
   it('says the truth about delivery charges, cancelling and ordering early', async () => {
     const read = (file) => readFileSync(`customer-app/src/screens/${file}`, 'utf8');
     expect(read('cart/CartScreen.js')).not.toContain('calculated after checkout');

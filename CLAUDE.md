@@ -42,6 +42,7 @@ Work on one stage at a time, only when the owner asks for it.
 - Orders: made only in `functions/orders.js` (`placeOrder`, `requestCustomOrder`). Number, source, history and roll-out: `docs/ORDERS.md`.
 - Roles: Owner and Staff in `users/{uid}.role`. Keep `src/context/access.js` and `firestore.rules` in step.
 - What is tested, known gaps, load and cost numbers: `docs/TESTING.md`; checklist for people with a phone: `docs/Phone_Checklist.pdf` (made from `phone-checklist.html`).
+- Play Store and App Store: `docs/STORES.md` (forms, mock review, steps), texts in `store/listing.json`, pictures in `store/graphics/`. Reported reviews: `functions/reviews.js`. Stars come only from real reviews (`customer-app/src/utils/reviews.js`).
 - Security review, limits, two-step login, App Check plan: `docs/SECURITY.md`; hacked account or leaked data: `docs/INCIDENT.md`. Money: only `functions/payments.js` (payments, refunds; daily totals in `src/pages/Payments.jsx`; gateway comparison: `docs/PAYMENTS.md`). Access alerts: `functions/team.js`. Floods: `functions/spam.js`, `limits.js`. Browser limits (CSP): `vercel.json`, `website/src/proxy.js`.
 - Areas, time slots, preparation time, map links: `functions/delivery.js` and its twin `customer-app/src/utils/delivery.js` (keep in step). Food facts and shared sentences: `customer-app/src/utils/shopWords.js`. Visit counts: `functions/visits.js`. Guide and proposals: `docs/PAKISTAN.md`; 90-day plan: `docs/MARKETING.md`.
 - Which database is used: `environments.js` next to each `firebase/config.js`. See `docs/DATABASES.md`.
@@ -54,6 +55,7 @@ npm test              # unit tests with an in-memory Firebase
 npm run test:rules    # security rules and placeOrder in the real emulators (needs Java 25)
 npm run test:load     # many orders at once in the emulator, about a minute
 npm run build
+npm run check:build path/to/app.aab   # the finished file for the store (.aab or .ipa)
 npm run check:secrets # secret keys in the code; add "history" for every commit
 npm run crawl         # opens every page; heavy, run "admin", "mobile" and "website" separately on a small computer
 npm run crawl mobile sizes   # only the small phone with large letters, under a minute

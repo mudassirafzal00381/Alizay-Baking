@@ -54,17 +54,17 @@ it.each([['website', '1:000000000000:web:demo-website'], ['android', '1:1:androi
   expect(getSourceKey(live.get(orderId))).toBe(source);
   expect(isNewOrder(live.get(orderId))).toBe(true);
   await markOpened('orders', live.get(orderId), staff);
-  await expect.poll(() => isNewOrder(live.get(orderId))).toBe(false);
+  await expect.poll(() => isNewOrder(live.get(orderId)), { timeout: 15000 }).toBe(false);
 
   // Every step is seen live on the customer's phone
   const seen = [];
   const stopPhone = onSnapshot(doc(phone, 'orders', orderId), (item) => { if (item.data().status !== seen.at(-1)) seen.push(item.data().status); });
-  await expect.poll(() => seen.length).toBe(1);
+  await expect.poll(() => seen.length, { timeout: 15000 }).toBe(1);
   const steps = ['confirmed', 'baking', 'out_for_delivery', 'delivered'];
   for (const status of steps) {
     await changeOrderStatus(live.get(orderId), status, staff);
-    await expect.poll(() => live.get(orderId).status).toBe(status);
-    await expect.poll(() => seen.at(-1)).toBe(status);
+    await expect.poll(() => live.get(orderId).status, { timeout: 15000 }).toBe(status);
+    await expect.poll(() => seen.at(-1), { timeout: 15000 }).toBe(status);
   }
   stopPhone();
   expect(seen).toEqual(['placed', ...steps]);

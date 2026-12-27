@@ -47,6 +47,7 @@ import CategoryCard from '../../components/CategoryCard';
 import QuickActionCard from '../../components/QuickActionCard';
 import ProductCard from '../../components/ProductCard';
 import ReviewCard from '../../components/ReviewCard';
+import { useReviews } from '../../utils/reviews';
 import SectionHeader from '../../components/SectionHeader';
 import NotificationBadge from '../../components/NotificationBadge';
 import { HomeScreenSkeleton } from '../../components/SkeletonLoader';
@@ -73,6 +74,7 @@ const HomeScreen = () => {
   const [banners, setBanners] = useState([]);
   const [products, setProducts] = useState([]);
   const [reviews, setReviews] = useState([]);
+  const { shown: shownReviews, report: reportReview } = useReviews(reviews);
   const [dbCategories, setDbCategories] = useState([]);
   const [dbQuickActions, setDbQuickActions] = useState([]);
   const [homeSliders, setHomeSliders] = useState([]);
@@ -633,8 +635,8 @@ const HomeScreen = () => {
             <View style={styles.sectionSpacing}>
               <SectionHeader title="Our Customer Reviews" />
               <FlatList
-                data={reviews}
-                renderItem={({ item }) => <ReviewCard review={item} />}
+                data={shownReviews}
+                renderItem={({ item }) => <ReviewCard review={item} onReport={reportReview} />}
                 keyExtractor={item => item.id}
                 horizontal
                 showsHorizontalScrollIndicator={false}

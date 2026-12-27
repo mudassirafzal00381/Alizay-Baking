@@ -276,7 +276,9 @@ service cloud.firestore {
         && request.resource.data.rating >= 1
         && request.resource.data.rating <= 5;
       // Shown or hidden, but never rewritten: that would be a false review
-      allow update: if isStaff() && changed().hasOnly(['status', 'isApproved']);
+      // `reports` is counted by the server (reviews.js); staff can only set it back after looking
+      allow update: if isStaff() && changed().hasOnly(['status', 'isApproved', 'reports'])
+        && (!changed().hasAny(['reports']) || request.resource.data.reports == 0);
       allow delete: if isOwner();
     }
 
