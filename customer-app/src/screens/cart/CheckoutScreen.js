@@ -533,7 +533,7 @@ function CheckoutScreen() {
             <GlassCard style={[styles.paymentCard, isSelected && styles.paymentCardSelected]}>
               <Text style={styles.paymentIcon}>{method.icon}</Text>
               <View style={styles.paymentInfo}>
-                <Text style={styles.paymentLabel}>{method.label}</Text>
+                <Text style={styles.paymentLabel}>{fulfillmentType === 'pickup' ? method.pickupLabel : method.label}</Text>
                 <Text style={styles.paymentDesc}>{method.description}</Text>
               </View>
               <View style={[styles.radioCircle, isSelected && styles.radioCircleSelected]} />

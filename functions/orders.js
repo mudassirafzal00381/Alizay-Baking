@@ -441,6 +441,7 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
       deliveryTime: found.deliveryTime || '',
       totalAmount: toNumber(found.isCustomRequest ? found.quotePrice : found.totalAmount),
       advancePaid: toNumber(found.advancePaid),
+      refunded: toNumber(found.refunded),
       advanceRequired: toNumber(found.advanceRequired),
       items: found.isCustomRequest
         ? [{ name: found.category || 'Custom Cake', quantity: 1, size: '' }]

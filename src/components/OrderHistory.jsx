@@ -3,12 +3,13 @@ import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { History } from 'lucide-react';
 import { db } from '../firebase/config';
 import { toDate } from '../utils/format';
-import { paymentWay } from '../services/payments';
+import { paymentWay } from '../utils/paymentWays';
 import { statusLabel } from '../utils/orderStatus';
 
+const MONEY = { payment: 'confirmed', payment_removed: 'removed', refund: 'given back', refund_removed: 'given back: removed' };
 const describe = (line) => {
   if (line.action === 'created') return `Order created (${statusLabel(line.to)})`;
-  if (['payment', 'payment_removed'].includes(line.action)) return `PKR ${Number(line.amount).toLocaleString()} ${paymentWay(line.method)} ${line.action === 'payment' ? 'confirmed' : 'removed'}`;
+  if (MONEY[line.action]) return `PKR ${Number(line.amount).toLocaleString()} ${paymentWay(line.method)} ${MONEY[line.action]}`;
   return `${statusLabel(line.from)} → ${statusLabel(line.to)}`;
 };
 

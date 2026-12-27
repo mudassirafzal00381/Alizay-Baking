@@ -1,7 +1,7 @@
 // Stage 5: what somebody with a free customer account, or with a stolen password, may try.
 import { describe, it } from 'vitest';
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { addDoc, collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { orderFor, requestFor } from './helpers.js';
 import { OWNERS, setUp, TEAM } from './people.js';
 
@@ -98,6 +98,9 @@ describe('requests, notifications and reviews', () => {
 describe('money', () => {
   const line = { amount: 500, method: 'bank', reference: 'ABC123', by: 'staff', byName: 'Sam' };
   onlyFor('look at the payments of an order', TEAM, async (db) => getDocs(collection(db, 'orders/mine/payments')));
+  onlyFor('see the money of all orders together', OWNERS, async (db) => getDocs(collectionGroup(db, 'payments')));
+  onlyFor('hide a refund', [], (db) => updateDoc(doc(db, 'orders/mine'), { refunded: 0, moneyHeld: 0 }));
+  refused('an order that says that money was given back', () => addDoc(collection(as.customer, 'orders'), orderFor('customer', { refunded: 100, moneyHeld: 100 })));
   onlyFor('save a payment without the server', [], (db) => setDoc(doc(db, 'orders/mine/payments/p1'), line));
   onlyFor('mark an order as paid', [], (db) => updateDoc(doc(db, 'orders/mine'), { advancePaid: 1150 }));
   onlyFor('free a used transaction ID', [], (db) => deleteDoc(doc(db, 'paymentReferences/x')));

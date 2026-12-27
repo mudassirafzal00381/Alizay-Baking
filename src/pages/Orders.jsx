@@ -11,11 +11,13 @@ import OrderHistory from '../components/OrderHistory';
 import PaymentPanel from '../components/PaymentPanel';
 import SourceBadge, { NewBadge } from '../components/SourceBadge';
 import { changeOrderStatus, markOpened } from '../services/orders';
+import { confirmPayment } from '../services/payments';
 import { downloadCsv, ordersToCsv } from '../utils/csv';
 import { isCake, todayString, toNumber } from '../utils/format';
 import { customerPhoto, openImage } from '../utils/image';
 import { getSourceKey, SOURCES } from '../utils/orderSource';
 import { FINAL_STATUSES, isNewOrder, ORDER_STATUSES, orderCode, paymentLabel, statusLabel } from '../utils/orderStatus';
+import { moneyOf, PAYMENT_STATES, paymentState } from '../utils/payment';
 import { printSlip } from '../utils/slips';
 import { useLiveOrders } from '../utils/useLiveOrders';
 import { Download, Plus, Printer, Search, Filter, Eye, Edit, Trash, Loader2, X, ShoppingBag, Calendar, MapPin, User } from 'lucide-react';
@@ -34,6 +36,7 @@ const Orders = () => {
   const [searchTerm, setSearchTerm] = useState(searchParams.get('search') || '');
   const [statusFilter, setStatusFilter] = useState('All Statuses');
   const [sourceFilter, setSourceFilter] = useState('all');
+  const [paymentFilter, setPaymentFilter] = useState('all');
   const [isAdding, setIsAdding] = useState(false);
 
   // Sync search box with URL (a new search from the results page)
@@ -66,6 +69,20 @@ const Orders = () => {
     }
   });
 
+  // The open window can be older than a payment that was just confirmed in it
+  const newest = (order) => orders.find(({ id }) => id === order.id) || order;
+
+  // The rest is normally paid at the door. Without this line the daily totals would miss it.
+  const askForCash = async (order) => {
+    const { left } = moneyOf(newest(order));
+    if (left <= 0 || !window.confirm(`Has the customer paid the rest, PKR ${left.toLocaleString()}, in cash?\n\nOK saves it as cash received. Cancel leaves it open.`)) return;
+    try {
+      await confirmPayment({ key: crypto.randomUUID(), orderId: order.id, amount: left, method: 'cash' });
+    } catch (error) {
+      alert(`The order is delivered, but the cash was not saved: ${error.message}`);
+    }
+  };
+
   // Returns true when the new status has been saved
   const saveStatus = async (order, status) => {
     if (mutation.isPending) return false;
@@ -73,14 +90,16 @@ const Orders = () => {
       !window.confirm(`This order is already "${statusLabel(order.status)}". Change it to "${statusLabel(status)}" and notify the customer?`)) {
       return false;
     }
-    const missing = toNumber(order.advanceRequired) - toNumber(order.advancePaid);
+    const missing = moneyOf(newest(order)).advanceOpen;
     if (['confirmed', 'baking'].includes(status) && missing > 0 &&
       !window.confirm(`The advance of PKR ${missing.toLocaleString()} has not been confirmed yet. Continue without it?`)) {
       return false;
     }
     try {
       // undefined: ignored, because another change is still being saved
-      return Boolean(await mutation.mutateAsync({ order, status }));
+      const isSaved = Boolean(await mutation.mutateAsync({ order, status }));
+      if (isSaved && status === 'delivered') await askForCash(order);
+      return isSaved;
     } catch {
       return false; // onError has told the admin
     }
@@ -99,7 +118,7 @@ const Orders = () => {
   });
 
   // The open order as it is now: a payment can be confirmed while the window is open
-  const liveOrder = orders.find(order => order.id === selectedOrder?.id) || selectedOrder;
+  const liveOrder = selectedOrder && newest(selectedOrder);
 
   // Confirm before deleting an order
   const handleDeleteOrder = (order) => {
@@ -139,7 +158,8 @@ const Orders = () => {
 
     const matchesStatus = statusFilter === 'All Statuses' || (order.status || 'placed') === statusFilter;
     const matchesSource = sourceFilter === 'all' || getSourceKey(order) === sourceFilter;
-    return matchesSearch && matchesStatus && matchesSource;
+    const matchesPayment = paymentFilter === 'all' || paymentState(order) === paymentFilter;
+    return matchesSearch && matchesStatus && matchesSource && matchesPayment;
   });
 
 
@@ -170,8 +190,8 @@ const Orders = () => {
       {/* Search box and status filter */}
 
 
-      <div className="glass-panel" style={{ padding: '1rem', borderRadius: 'var(--radius-md)', marginBottom: '2rem', display: 'flex', gap: '1rem', background: 'rgba(255, 255, 255, 0.4)' }}>
-        <div style={{ flex: 1, display: 'flex', alignItems: 'center', background: 'white', padding: '0.5rem 1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--glass-border)' }}>
+      <div className="glass-panel" style={{ padding: '1rem', borderRadius: 'var(--radius-md)', marginBottom: '2rem', display: 'flex', flexWrap: 'wrap', gap: '1rem', background: 'rgba(255, 255, 255, 0.4)' }}>
+        <div style={{ flex: '1 1 240px', display: 'flex', alignItems: 'center', background: 'white', padding: '0.5rem 1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--glass-border)' }}>
           <Search size={18} style={{ color: 'var(--color-text-muted)', marginRight: '0.5rem' }} />
           <input
             type="text"
@@ -211,6 +231,15 @@ const Orders = () => {
           <option value="all">All Sources</option>
           {Object.entries(SOURCES).map(([key, { emoji, label }]) => <option key={key} value={key}>{emoji} {label}</option>)}
         </select>
+        <select
+          style={{ background: 'white', padding: '0.5rem 1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--glass-border)', outline: 'none', fontFamily: 'Outfit', cursor: 'pointer' }}
+          aria-label="Filter by payment"
+          value={paymentFilter}
+          onChange={(e) => setPaymentFilter(e.target.value)}
+        >
+          <option value="all">All Payments</option>
+          {Object.entries(PAYMENT_STATES).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
+        </select>
       </div>
 
       {/* Same-Day Pending Approvals Section */}
@@ -240,7 +269,7 @@ const Orders = () => {
                     <span style={{ fontWeight: '700', color: 'var(--color-primary)' }}>#{orderCode(order)} {isNewOrder(order) && <NewBadge />}</span>
                     <SourceBadge order={order} />
                     <span style={{ fontSize: '0.8rem', fontWeight: '600', color: '#64748b', background: '#e2e8f0', padding: '2px 8px', borderRadius: '4px' }}>
-                      {paymentLabel(order.paymentMethod)}
+                      {paymentLabel(order)}
                     </span>
                   </div>
                   <div style={{ fontSize: '0.875rem' }}>
@@ -403,13 +432,14 @@ const Orders = () => {
                     {/* Payment method and total bill */}
                     <td>
                       <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', marginBottom: '2px' }}>
-                        {paymentLabel(order.paymentMethod)}
+                        {paymentLabel(order)}
                       </div>
                       <div style={{ fontWeight: '600', fontSize: '0.9rem' }}>
                         Total: PKR {Math.round(total).toLocaleString()}
                       </div>
                       {toNumber(order.advancePaid) > 0 && <div style={{ fontSize: '0.75rem', color: '#15803d' }}>Received: PKR {toNumber(order.advancePaid).toLocaleString()}</div>}
-                      {toNumber(order.advanceRequired) > toNumber(order.advancePaid) && !FINAL_STATUSES.includes(order.status) && <div style={{ fontSize: '0.75rem', color: '#b91c1c', fontWeight: 600 }}>Advance needed</div>}
+                      {toNumber(order.refunded) > 0 && <div style={{ fontSize: '0.75rem', color: '#475569' }}>Given back: PKR {toNumber(order.refunded).toLocaleString()}</div>}
+                      <div style={{ fontSize: '0.75rem', color: PAYMENT_STATES[paymentState(order)].color, fontWeight: 600 }}>{PAYMENT_STATES[paymentState(order)].label}</div>
                       {order.fulfillmentType !== 'pickup' && order.deliveryFee > 0 && (
                         <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: '2px' }}>
                           Delivery Fee: PKR {Math.round(order.deliveryFee).toLocaleString()}
@@ -703,7 +733,7 @@ const Orders = () => {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
                     <span>Payment Method:</span>
-                    <strong>{paymentLabel(selectedOrder.paymentMethod)}</strong>
+                    <strong>{paymentLabel(selectedOrder)}</strong>
                   </div>
                   {selectedOrder.fulfillmentType !== 'pickup' && selectedOrder.deliveryFee > 0 && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>

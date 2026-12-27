@@ -41,7 +41,7 @@ Work on one stage at a time, only when the owner asks for it.
 - Cloud Functions: `functions/`. Database rules: `firestore.rules`.
 - Orders: made only in `functions/orders.js` (`placeOrder`, `requestCustomOrder`). Number, source, history and roll-out: `docs/ORDERS.md`.
 - Roles: Owner and Staff in `users/{uid}.role`. Keep `src/context/access.js` and `firestore.rules` in step.
-- Security review, limits, two-step login, App Check plan: `docs/SECURITY.md`; hacked account or leaked data: `docs/INCIDENT.md`. Money: only `functions/payments.js`. Access alerts: `functions/team.js`. Floods: `functions/spam.js`, `limits.js`. Browser limits (CSP): `vercel.json`, `website/src/proxy.js`.
+- Security review, limits, two-step login, App Check plan: `docs/SECURITY.md`; hacked account or leaked data: `docs/INCIDENT.md`. Money: only `functions/payments.js` (payments, refunds; daily totals in `src/pages/Payments.jsx`; gateway comparison: `docs/PAYMENTS.md`). Access alerts: `functions/team.js`. Floods: `functions/spam.js`, `limits.js`. Browser limits (CSP): `vercel.json`, `website/src/proxy.js`.
 - Which database is used: `environments.js` next to each `firebase/config.js`. See `docs/DATABASES.md`.
 
 ## Checks

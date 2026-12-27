@@ -37,6 +37,7 @@ exports.trackOrder = calls.onCall(orders.trackOrder);
 const payments = createPaymentApi({ db, FieldValue, HttpsError });
 exports.confirmPayment = calls.onCall(payments.confirmPayment);
 exports.cancelPayment = calls.onCall(payments.cancelPayment);
+exports.refundPayment = calls.onCall(payments.refundPayment);
 
 /** New roles, logins on a new device, lost phones. See team.js. */
 const team = createTeamApi({ db, auth, FieldValue, HttpsError });

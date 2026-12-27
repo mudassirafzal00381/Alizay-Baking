@@ -327,7 +327,7 @@ function MessageScreen() {
                   )}
                   {item.orderInfo.paymentMethod && (
                     <Text style={[styles.messageText, isMe ? styles.messageTextMe : styles.messageTextOther, { fontSize: 11, fontStyle: 'italic' }]}>
-                      💵 COD
+                      💵 {item.orderInfo.fulfillmentType === 'pickup' ? 'Cash at Pickup' : 'COD'}
                     </Text>
                   )}
                 </View>

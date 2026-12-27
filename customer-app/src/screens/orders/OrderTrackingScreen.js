@@ -167,6 +167,9 @@ function OrderTrackingScreen() {
   // Bar follows the real step instead of a fixed 60%
   const progress = `${Math.round(((currentStatusIndex + 1) / timelineSteps.length) * 100)}%`;
 
+  // On a cancelled order, money that was given back no longer counts as paid
+  const received = (order?.advancePaid || 0) + (['cancelled', 'rejected'].includes(order?.status) ? order.refunded || 0 : 0);
+
   // Main Order Tracking screen layout
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
@@ -324,17 +327,23 @@ function OrderTrackingScreen() {
                   <Text style={styles.summaryText}>Total Amount</Text>
                   <Text style={[styles.summaryValue, { fontWeight: 'bold', color: COLORS.primaryDark }]}>PKR {Math.round(order.totalAmount || 0).toLocaleString()}</Text>
                 </View>
-                {order.advancePaid > 0 && (
+                {received > 0 && (
                   <>
                     <View style={styles.summaryRow}>
                       <Text style={styles.summaryText}>Advance Paid</Text>
-                      <Text style={styles.summaryValue}>PKR {Math.round(order.advancePaid).toLocaleString()}</Text>
+                      <Text style={styles.summaryValue}>PKR {Math.round(received).toLocaleString()}</Text>
                     </View>
-                    <View style={styles.summaryRow}>
+                    {!['cancelled', 'rejected'].includes(order.status) && <View style={styles.summaryRow}>
                       <Text style={styles.summaryText}>Still to Pay</Text>
-                      <Text style={styles.summaryValue}>PKR {Math.max(0, Math.round((order.totalAmount || 0) - order.advancePaid)).toLocaleString()}</Text>
-                    </View>
+                      <Text style={styles.summaryValue}>PKR {Math.max(0, Math.round((order.totalAmount || 0) - received)).toLocaleString()}</Text>
+                    </View>}
                   </>
+                )}
+                {order.refunded > 0 && (
+                  <View style={styles.summaryRow}>
+                    <Text style={styles.summaryText}>Given Back to You</Text>
+                    <Text style={styles.summaryValue}>PKR {Math.round(order.refunded).toLocaleString()}</Text>
+                  </View>
                 )}
               </View>
             )

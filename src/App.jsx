@@ -12,6 +12,7 @@ import SecurityGate from './components/SecurityGate';
 import Dashboard from './pages/Dashboard';
 import Products from './pages/Products';
 import Orders from './pages/Orders';
+import Payments from './pages/Payments';
 import CustomOrders from './pages/CustomOrders';
 import Users from './pages/Users';
 import Messages from './pages/Messages';
@@ -106,6 +107,7 @@ function App() {
             <Route path="users" element={ownerPage(<Users />)} />
             <Route path="notifications" element={ownerPage(<Notifications />)} />
             <Route path="builder-options" element={ownerPage(<BuilderOptions />)} />
+            <Route path="payments" element={ownerPage(<Payments />)} />
             <Route path="settings" element={ownerPage(<Settings />)} />
             <Route path="*" element={<NotFound />} />
           </Route>

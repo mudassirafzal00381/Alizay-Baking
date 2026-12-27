@@ -47,6 +47,7 @@ export const PAYMENT_METHODS = [
   {
     key: 'cod',
     label: 'Cash on Delivery',
+    pickupLabel: 'Cash at Pickup',
     icon: '💵',
     description: 'Pay when you receive'
   }

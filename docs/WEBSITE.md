@@ -67,4 +67,4 @@ Link ke aakhir mein `?utm_source=instagram&utm_campaign=eid` lagayein. Order ke 
 
 - Coupon: Stage 7.
 - Link se app ka khulna: code tayyar hai, domain aur store ki chabi chahiye (`MOBILE_APP.md`).
-- Online payment: Stage 6.
+- Online payment: gateway ka faisla baqi hai (`PAYMENTS.md`).

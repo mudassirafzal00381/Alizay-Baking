@@ -20,6 +20,7 @@ export const collection = (base, ...segs) => {
   const path = join(base, segs);
   return { type: 'collection', path, id: path.split('/').pop() };
 };
+export const collectionGroup = (_db, name) => ({ type: 'collectionGroup', path: name });
 export const doc = (base, ...segs) => {
   if (base.type === 'collection' && segs.length === 0) segs = [newId()];
   checkSegments(segs);
@@ -31,9 +32,9 @@ export const doc = (base, ...segs) => {
 export const where = (field, op, value) => ({ kind: 'where', field, op, value });
 export const orderBy = (field, dir = 'asc') => ({ kind: 'orderBy', field, dir });
 export const limit = (n) => ({ kind: 'limit', n });
-export const query = (base, ...parts) => ({ type: 'query', path: base.path, parts: [...(base.parts || []), ...parts] });
+export const query = (base, ...parts) => ({ type: 'query', group: base.type === 'collectionGroup' || base.group, path: base.path, parts: [...(base.parts || []), ...parts] });
 
-const comparable = (v) => (v instanceof Timestamp ? v.toMillis() : v);
+const comparable = (v) => (v instanceof Timestamp ? v.toMillis() : v instanceof Date ? v.getTime() : v);
 const matches = (data, { field, op, value }) => {
   const a = comparable(data[field]);
   const b = comparable(value);
@@ -62,7 +63,7 @@ const docSnap = (path) => {
 
 const runQuery = (q) => {
   const depth = q.path.split('/').length + 1;
-  let paths = [...state().docs.keys()].filter((p) => p.startsWith(`${q.path}/`) && p.split('/').length === depth);
+  let paths = [...state().docs.keys()].filter((p) => (q.group ? p.split('/').at(-2) === q.path : p.startsWith(`${q.path}/`) && p.split('/').length === depth));
   for (const part of q.parts || []) {
     if (part.kind === 'where') paths = paths.filter((p) => matches(state().docs.get(p), part));
     if (part.kind === 'orderBy') {

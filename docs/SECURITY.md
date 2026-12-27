@@ -51,6 +51,8 @@ Purane rules par 165 mein se 56 naye tests fail hote hain, naye rules par sab pa
 - **Advance:** Settings > Advance Payment. Pehle official accounts likhein, phir percent aur kis raqam se. Meri raye: 50%, PKR 5,000 se, aur har custom cake par.
 - **Official numbers aur accounts:** Settings mein aik dafa. Website par Contact, app mein FAQs & Support. Wahin likha hai: "We never ask for your OTP or PIN."
 
+Wapsi, rozana hisaab aur gateway: `PAYMENTS.md`.
+
 ## Do-qadmi login lagana (sirf malik)
 
 Firebase ka qaida (27 Dec 2026, firebase.google.com/docs/auth/web/totp-mfa): console mein iska button nahi, aur project "Identity Platform" par upgrade hona chahiye. Muft (Spark) plan par bhi ho jata hai, card nahi mangta: rozana 3,000 users ki had. Upgrade wapas nahi hota.

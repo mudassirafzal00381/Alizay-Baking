@@ -135,6 +135,6 @@ describe('everything else is closed', () => {
   onlyFor('read the errors of the app', OWNERS, (db) => all(db, 'appProblems'));
   onlyFor('remove an error of the app', OWNERS, (db) => deleteDoc(doc(db, 'appProblems/x')));
   onlyFor('write an error of the app', [], (db) => setDoc(doc(db, 'appProblems/x'), { count: 1 }));
-  onlyFor('read an unknown collection', [], (db) => all(db, 'payments'));
-  onlyFor('write to an unknown collection', [], (db) => addDoc(collection(db, 'payments'), { paid: true }));
+  onlyFor('read an unknown collection', [], (db) => all(db, 'unknown'));
+  onlyFor('write to an unknown collection', [], (db) => addDoc(collection(db, 'unknown'), { paid: true }));
 });

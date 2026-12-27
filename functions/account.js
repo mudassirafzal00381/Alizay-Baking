@@ -8,7 +8,7 @@ const NAME = 'Deleted customer';
 
 // Only what a bill needs. A list of what stays, so that a new field can never be forgotten.
 const ORDER_FIELDS = ['orderNumber', 'source', 'claimedPlatform', 'channel', 'appVersion', 'fulfillmentType', 'deliveryDate', 'paymentMethod',
-  'subtotal', 'deliveryFee', 'discount', 'totalAmount', 'expectedTotal', 'totalMismatch', 'advancePaid', 'advanceRequired', 'isCustom', 'status', 'createdAt',
+  'subtotal', 'deliveryFee', 'discount', 'totalAmount', 'expectedTotal', 'totalMismatch', 'advancePaid', 'moneyHeld', 'refunded', 'advanceRequired', 'isCustom', 'status', 'createdAt',
   'updatedAt', 'openedAt', 'openedBy', 'lastChange'];
 const LINE_FIELDS = ['productId', 'productName', 'productCategory', 'productPrice', 'originalPrice', 'unitPrice', 'discount', 'quantity', 'isCake', 'weight', 'sizeMultiplier'];
 const pick = (from, fields) => Object.fromEntries(fields.filter((key) => from?.[key] !== undefined).map((key) => [key, from[key]]));

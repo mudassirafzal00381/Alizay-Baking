@@ -4,9 +4,6 @@ import { db, functions } from '../firebase/config';
 
 // Only the server saves money (functions/payments.js): it checks the role, the amount and
 // whether the transaction ID was used before.
-export const PAYMENT_WAYS = [['bank', 'Bank transfer'], ['raast', 'Raast'], ['jazzcash', 'JazzCash'], ['easypaisa', 'Easypaisa'], ['cash', 'Cash']];
-export const paymentWay = (method) => PAYMENT_WAYS.find(([key]) => key === method)?.[1] || 'Payment';
-
 const ask = async (name, data) => {
   try {
     return (await httpsCallable(functions, name)(data)).data;
@@ -18,6 +15,7 @@ const ask = async (name, data) => {
   }
 };
 export const confirmPayment = (payment) => ask('confirmPayment', payment);
+export const refundPayment = (refund) => ask('refundPayment', refund);
 export const cancelPayment = (orderId, paymentId) => ask('cancelPayment', { orderId, paymentId });
 
 export const markPhoneChecked = (order, person) =>

@@ -13,7 +13,8 @@ import {
   Archive,
   Bell,
   Wrench,
-  LogOut
+  LogOut,
+  Wallet
 } from 'lucide-react';
 import { signOut } from 'firebase/auth';
 import { auth } from '../firebase/config';
@@ -33,6 +34,7 @@ const Sidebar = ({ open = false, onNavigate }) => {
     { name: 'Inventory', icon: <Archive size={20} />, path: '/inventory' },
     { name: 'Orders', icon: <ListOrdered size={20} />, path: '/orders' },
     { name: 'Custom Orders', icon: <Wand2 size={20} />, path: '/custom-orders' },
+    { name: 'Payments', icon: <Wallet size={20} />, path: '/payments' },
     { name: 'Users', icon: <Users size={20} />, path: '/users' },
     { name: 'Messages', icon: <MessageSquare size={20} />, path: '/messages' },
     { name: 'Reviews', icon: <Star size={20} />, path: '/reviews' },

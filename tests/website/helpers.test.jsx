@@ -10,6 +10,7 @@ import { dayChoices, hourChoices } from '../../website/src/lib/slots.js';
 import { addToCart, readCart, setQuantity } from '../../website/src/lib/client/cart.js';
 import Footer from '../../website/src/components/Footer.js';
 import TestBanner from '../../website/src/components/TestBanner.js';
+import Money from '../../website/src/components/Money.js';
 import Facts from '../../website/src/components/Facts.js';
 
 // Next.js brings its own React, which cannot be mixed with the one of the tests
@@ -25,6 +26,16 @@ describe('links that open the app', () => {
     expect(appleLinks(undefined)).toBeNull();
     expect(appleLinks('ABCDE12345').applinks.details[0].appIDs).toEqual(['ABCDE12345.com.alizaybaking.app']);
     expect(jsonOrNothing(null).status).toBe(404);
+  });
+});
+
+describe('the money of an order', () => {
+  const text = (order) => render(<dl><Money order={{ totalAmount: 5000, status: 'confirmed', ...order }} /></dl>).container.textContent;
+  it('never asks for cash on a cancelled order, and shows what was given back', () => {
+    expect(text({})).toMatch(/^To pay in cash.*5,000$/);
+    expect(text({ advancePaid: 2000 })).toMatch(/Advance paid.*2,000.*To pay in cash.*3,000/);
+    expect(text({ status: 'cancelled', refunded: 2000 })).toMatch(/Advance paid.*2,000.*Given back to you.*2,000/);
+    expect(text({ status: 'cancelled', refunded: 2000 })).not.toContain('To pay in cash');
   });
 });
 

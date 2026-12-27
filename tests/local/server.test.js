@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, getDocs, onSnapshot, orderBy, query, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, collectionGroup, doc, getDoc, getDocs, onSnapshot, orderBy, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import { FUNCTIONS_REGION, PORTS, PROJECTS } from '../../src/firebase/environments.js';
 import { getSourceKey } from '../../src/utils/orderSource.js';
 import { addDocs, createAccount } from './data.js';
@@ -114,6 +114,23 @@ describe('money and access on the real server', () => {
     expect((await pay(first, 'staff')).result).toEqual({ advancePaid: 500 });
     expect((await pay(second, 'staff')).error).toMatchObject({ status: 'FAILED_PRECONDITION', details: { reason: 'used-before' } });
     expect((await call('cancelPayment', { orderId: first, paymentId: `pay-${first}` }, { person: 'staff' })).error.status).toBe('PERMISSION_DENIED');
+  });
+
+  it('gives money back only when the owner does it, and the owner sees all payments together', async () => {
+    const { orderId } = (await call('placeOrder', order({ channel: 'phone' }), { person: 'staff' })).result;
+    expect((await call('confirmPayment', { key: `pay-${orderId}`, orderId, amount: 500, method: 'cash' }, { person: 'staff' })).result).toEqual({ advancePaid: 500 });
+    await env.withSecurityRulesDisabled((context) => updateDoc(doc(context.firestore(), 'orders', orderId), { status: 'cancelled' }));
+    const back = (person) => call('refundPayment', { key: `back-${orderId}`, orderId, amount: 500, method: 'cash', reason: 'Cancelled in time' }, { person });
+    expect((await back('customer')).error.status).toBe('PERMISSION_DENIED');
+    expect((await back('staff')).error.status).toBe('PERMISSION_DENIED');
+    await addDocs({ [`users/boss${run}`]: { name: 'Olivia', role: 'owner' } });
+    await createAccount({ uid: `boss${run}`, email: `boss${run}@example.test`, password });
+    tokens.boss = await signIn(`boss${run}@example.test`);
+    expect((await back('boss')).result).toEqual({ advancePaid: 0 });
+    expect((await back('boss')).result).toEqual({ advancePaid: 0 });
+    // The same question as the page Payments asks
+    const all = await getDocs(query(collectionGroup(env.authenticatedContext(`boss${run}`).firestore(), 'payments'), where('at', '>=', new Date(Date.now() - 600000)), where('at', '<', new Date(Date.now() + 600000)), orderBy('at', 'desc')));
+    expect(all.docs.map((item) => item.data()).filter((line) => line.orderId === orderId).map(({ type, amount }) => [type, amount])).toEqual([['refund', 500], ['payment', 500]]);
   });
 
   it('writes down a new role that nobody gave in the admin panel', async () => {

@@ -40,9 +40,9 @@ export default function TermsScreen() {
         </Text>
 
         {/* Section 2: No return or refund policy for baked goods */}
-        <Text style={styles.heading}>2. No Return/Refund Policy</Text>
+        <Text style={styles.heading}>2. Returns and Refunds</Text>
         <Text style={styles.paragraph}>
-          Due to the perishable nature of our products, all orders are final once confirmed. We do not offer returns or refunds. If you have an issue with the quality of your received item, please contact us via the Chat feature within 2 hours of delivery for assistance.
+          Due to the perishable nature of our products, all orders are final once confirmed. We do not take baked goods back. If you have paid an advance and cancel in time, or if we cannot make your order, you get the advance back. If you have an issue with the quality of your received item, please contact us via the Chat feature within 2 hours of delivery for assistance.
         </Text>
 
         {/* Section 3: Advance notice and rules for custom cakes */}

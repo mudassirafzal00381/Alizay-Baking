@@ -27,7 +27,7 @@ export const isNewOrder = (order) =>
 export const PAYMENT_METHODS_MAP = {
   cod: 'Cash on Delivery 💵'
 };
-export const paymentLabel = (method) => PAYMENT_METHODS_MAP[method] || PAYMENT_METHODS_MAP.cod;
+export const paymentLabel = (order) => (order.fulfillmentType === 'pickup' ? 'Cash at Pickup 💵' : PAYMENT_METHODS_MAP[order.paymentMethod] || PAYMENT_METHODS_MAP.cod);
 
 // Message sent to the customer when the status of an order changes
 export const getStatusMessage = (order, status) => {

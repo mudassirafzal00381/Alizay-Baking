@@ -62,8 +62,8 @@ export default function OrderConfirmationScreen() {
 
   // Turn payment key into a readable name (defaults to Cash on Delivery)
   const getPaymentLabel = (key) => {
-    const method = PAYMENT_METHODS.find(m => m.key === key);
-    return method ? method.label : 'Cash on Delivery';
+    const method = PAYMENT_METHODS.find(m => m.key === key) || PAYMENT_METHODS[0];
+    return orderData.fulfillmentType === 'pickup' ? method.pickupLabel : method.label;
   };
 
   // Go back to the Home screen and reset navigation history

@@ -12,7 +12,7 @@ export const getRole = (profile) => {
 };
 
 export const OWNER_PATHS = [
-  '/products', '/categories', '/quick-actions', '/users', '/notifications', '/builder-options', '/settings',
+  '/products', '/categories', '/quick-actions', '/users', '/notifications', '/builder-options', '/settings', '/payments',
 ];
 
 export const AccessContext = createContext({ user: null, person: null, profile: null, role: null, isOwner: false });

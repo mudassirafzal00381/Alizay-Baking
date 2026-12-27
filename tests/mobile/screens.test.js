@@ -192,6 +192,14 @@ describe('order tracking', () => {
     await act(async () => seed({ 'orders/o1': { ...due, advancePaid: 2000 } }));
     expect(screen.queryByText(/in advance/)).toBeNull();
   });
+  it('shows money that was given back, and asks for nothing more on a cancelled order', async () => {
+    await open(OrderTrackingScreen, { orderId: 'o1' }, { 'orders/o1': { ...ORDER, totalAmount: 4000, status: 'cancelled', advancePaid: 500, refunded: 1500 } });
+    await press('View');
+    expect(screen.getByText('Given Back to You')).toBeInTheDocument();
+    expect(screen.getByText('PKR 1,500')).toBeInTheDocument();
+    expect(screen.getByText('PKR 2,000')).toBeInTheDocument(); // the advance that was paid
+    expect(screen.queryByText('Still to Pay')).toBeNull();
+  });
   it('says "ready for pickup" for pickup orders', async () => {
     await open(OrderTrackingScreen, { orderId: 'o1' }, { 'orders/o1': { ...ORDER, fulfillmentType: 'pickup', status: 'out_for_delivery' } });
     expect(pageText()).toContain('Ready for Pickup');

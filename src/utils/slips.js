@@ -40,7 +40,7 @@ export const buildSlip = (order, kind) => {
     ${isKitchen ? row('Notes for the baking team', order.bakeryNotes) : `
       ${toNumber(order.deliveryFee) > 0 ? `<p>Delivery charges: ${money(order.deliveryFee)}</p>` : ''}
       ${toNumber(order.advancePaid) > 0 ? `<p>Total: ${money(order.totalAmount)}</p><p>Advance paid: ${money(order.advancePaid)}</p>` : ''}
-      <p class="total">To collect: ${money(due)}</p><p>${escapeHtml(paymentLabel(order.paymentMethod))}</p>`}
+      <p class="total">To collect: ${money(due)}</p><p>${escapeHtml(paymentLabel(order))}</p>`}
   </body></html>`;
 };
 

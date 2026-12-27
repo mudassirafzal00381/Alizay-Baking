@@ -48,7 +48,7 @@ service cloud.firestore {
     function bakeryFields() {
       return ['orderNumber', 'source', 'channel', 'claimedPlatform', 'appVersion', 'campaign', 'openedAt', 'openedBy',
         'lastChange', 'totalMismatch', 'expectedTotal', 'bakeryNotes', 'customOrderId', 'convertedOrderId',
-        'advanceRequired', 'phoneVerified', 'phoneCheckedBy', 'phoneCheckedAt'];
+        'advanceRequired', 'phoneVerified', 'phoneCheckedBy', 'phoneCheckedAt', 'moneyHeld', 'refunded'];
     }
 
     match /users/{uid} {
@@ -135,7 +135,7 @@ service cloud.firestore {
           && request.resource.data.get('claimedPlatform', '') == before.get('claimedPlatform', '')
           && request.resource.data.get('orderNumber', '') == before.get('orderNumber', '')
           && request.resource.data.get('advancePaid', 0) == 0
-          && !('channel' in request.resource.data);
+          && !request.resource.data.keys().hasAny(['channel', 'moneyHeld', 'refunded']);
       }
 
       allow read: if isStaff() || (signedIn() && (resource == null || resource.data.userId == request.auth.uid));
@@ -190,6 +190,9 @@ service cloud.firestore {
         allow update, delete: if false;
       }
     }
+
+    // All payments of all orders together, for the daily totals
+    match /{path=**}/payments/{paymentId} { allow read: if isOwner(); }
 
     match /customOrders/{id} {
       allow read: if isStaff() || (signedIn() && (resource == null || resource.data.userId == request.auth.uid));
