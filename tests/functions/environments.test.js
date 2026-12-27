@@ -1,6 +1,7 @@
 // Test copies must never reach the real bakery by accident
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { createRequire } from 'node:module';
+import { describe, expect, it, vi } from 'vitest';
 import * as panel from '../../src/firebase/environments.js';
 import * as app from '../../customer-app/src/firebase/environments.js';
 import { pickDatabase } from '../../vite.config.js';
@@ -14,6 +15,21 @@ describe('which database is used', () => {
     expect(app.PORTS).toEqual(panel.PORTS);
     const { auth, firestore, functions } = json('firebase.json').emulators;
     expect({ auth: auth.port, firestore: firestore.port, functions: functions.port }).toEqual(panel.PORTS);
+  });
+
+  it('every function runs where the app, the website and the panel look for it', () => {
+    vi.stubEnv('GCLOUD_PROJECT', 'demo-alizay-baking');
+    const api = createRequire(import.meta.url)('../../functions/index.js');
+    expect(app.FUNCTIONS_REGION).toBe(panel.FUNCTIONS_REGION);
+    for (const [name, { __endpoint }] of Object.entries(api)) expect([name, __endpoint?.region]).toEqual([name, [panel.FUNCTIONS_REGION]]);
+    vi.unstubAllEnvs();
+  });
+
+  it('staging is ready and is its own project in every value', () => {
+    const { production } = panel.PROJECTS;
+    const staging = panel.chooseProject('staging');
+    expect(staging.projectId).toBe(json('.firebaserc').projects.staging);
+    for (const key of Object.keys(staging)) expect([key, staging[key]]).not.toEqual([key, production[key]]);
   });
 
   it('only "production" is the real bakery', () => {

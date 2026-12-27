@@ -26,7 +26,7 @@ Server khud qeemat, discount, delivery fee, stock, status, number aur source tay
 ## Live karne se pehle
 
 1. **Blaze plan**: Cloud Functions is ke baghair deploy nahi hotin. Har mahine 20 lakh calls muft hain, phir $0.40 fi 10 lakh (https://firebase.google.com/pricing, 26 Dec 2026 ko dekha). Card lagana parta hai; Google Cloud mein "budget alert" zaroor lagayein. Alert sirf batata hai, kharcha rokta nahi.
-2. **Region**: Firebase Console > Firestore mein database ki jagah dekhein. Functions us ke qareeb honi chahiyein. Abhi `us-central1` likha hai; badalna ho to pehle deploy se pehle `functions/index.js` aur dono `environments.js` mein aik saath.
+2. **Region**: tay ho chuka: Mumbai (`asia-south1`), kyun ke asal aur staging dono databases wahin hain.
 3. Tarteeb: `GO_LIVE.md`.
 
 ## Aakhri qadam: purani app band karna

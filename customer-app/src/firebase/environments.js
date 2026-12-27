@@ -11,8 +11,15 @@ export const PROJECTS = {
     appId: '1:248332314974:web:54463403be70bca228c7cf',
     measurementId: 'G-3EQHW15VNV',
   },
-  // Online test project. Paste its config here after creating it: see docs/DATABASES.md
-  staging: null,
+  // Online test project, never with data of real customers. See docs/DATABASES.md
+  staging: {
+    apiKey: 'AIzaSyDJC65KsFdOZsoFxZDRMM7fyG_U0IsXawk',
+    authDomain: 'alizay-baking-staging.firebaseapp.com',
+    projectId: 'alizay-baking-staging',
+    storageBucket: 'alizay-baking-staging.firebasestorage.app',
+    messagingSenderId: '148749772267',
+    appId: '1:148749772267:web:11a19076146ee1f85d65ae',
+  },
   // Emulator on this computer. Names that start with "demo-" can never reach a real project.
   local: {
     apiKey: 'demo-key',
@@ -25,9 +32,9 @@ export const PROJECTS = {
 
 export const PORTS = { auth: 9099, firestore: 8085, functions: 5001 };
 
-// Where the Cloud Functions run. Choose it before the first deploy (see docs/GO_LIVE.md);
+// Where the Cloud Functions run: Mumbai, next to both databases.
 // functions/index.js must use the same place.
-export const FUNCTIONS_REGION = 'us-central1';
+export const FUNCTIONS_REGION = 'asia-south1';
 
 // Stops with a clear message instead of quietly using another database
 export const chooseProject = (name) => {

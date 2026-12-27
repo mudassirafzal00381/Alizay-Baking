@@ -12,7 +12,7 @@ const collection = (name) => ({
 const firestore = Object.assign(() => ({ collection }), { FieldValue: { serverTimestamp: () => 'now' } });
 const trigger = () => ({ onCreate: (handler) => handler, onUpdate: (handler) => handler });
 const chain = { document: trigger, onCall: (handler) => handler, onRequest: (handler) => handler };
-const functionsModule = { firestore: chain, https: { ...chain, HttpsError: Error }, config: () => ({}), runWith: () => functionsModule };
+const functionsModule = { firestore: chain, https: { ...chain, HttpsError: Error }, config: () => ({}), runWith: () => functionsModule, region: () => functionsModule };
 
 const originalLoad = Module._load;
 Module._load = function load(name, ...rest) {

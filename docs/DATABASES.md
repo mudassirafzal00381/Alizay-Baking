@@ -3,7 +3,7 @@
 | Naam | Kis liye | Asal customers ka data? |
 |---|---|---|
 | `local` | Aap ke computer par test. Band karte hi sab bhool jata hai | Nahi |
-| `staging` | Internet par test project, doosron ko dikhane ke liye. **Abhi bana nahi** | Nahi |
+| `staging` | Internet par test project, doosron ko dikhane ke liye. | Nahi |
 | `production` | Asal bakery (`alizay-baking`) | **Haan** |
 
 Jis screen par neeche ya upar "Test database" likha ho, wo asal bakery nahi hai.
@@ -46,14 +46,9 @@ $env:DATABASE = "production"; npm run dev
 
 Us window ko kaam ke baad band kar dein.
 
-## Staging banana (sirf aap kar sakte hain)
+## Staging project
 
-1. https://console.firebase.google.com par **Create a project**: naam `alizay-baking-staging`.
-2. Authentication mein **Email/Password** on karein. Firestore Database banayein (production mode).
-3. Project settings mein **Web app** add karein aur `firebaseConfig` copy karein.
-4. Claude ko wo config dein. Ye chhupi hui cheez nahi hoti. **Service account ki JSON file ya password kabhi na dein.**
-
-Config in dono files mein `staging: null` ki jagah jata hai: `src/firebase/environments.js` aur `customer-app/src/firebase/environments.js`.
+`alizay-baking-staging`, 27 Dec 2026 ko bana. Firestore Mumbai (`asia-south1`), production mode, Email/Password login on. Config dono `environments.js` mein hai aur chhupi hui cheez nahi. **Service account ki JSON file ya password kabhi code ya chat mein na dalein.** Asal customers ka data yahan kabhi copy na karein.
 
 ## Purani seed scripts
 

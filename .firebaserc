@@ -1,5 +1,6 @@
 {
   "projects": {
-    "production": "alizay-baking"
+    "production": "alizay-baking",
+    "staging": "alizay-baking-staging"
   }
 }

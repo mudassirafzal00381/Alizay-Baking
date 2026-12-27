@@ -10,6 +10,9 @@ const { buildPushMessages, goneTokens, wantsPush } = require('./push');
 
 admin.initializeApp();
 
+// Mumbai, next to the database. Keep the same as FUNCTIONS_REGION in environments.js
+const here = functions.region('asia-south1');
+
 const orders = createOrderApi({
   db: admin.firestore(),
   FieldValue,
@@ -20,20 +23,20 @@ const orders = createOrderApi({
  * Orders and custom cake requests from the website, the app and the admin panel.
  * See orders.js. Direct saving from old app versions is still allowed in firestore.rules.
  */
-exports.placeOrder = functions.https.onCall(orders.placeOrder);
-exports.requestCustomOrder = functions.https.onCall(orders.requestCustomOrder);
-exports.trackOrder = functions.https.onCall(orders.trackOrder);
+exports.placeOrder = here.https.onCall(orders.placeOrder);
+exports.requestCustomOrder = here.https.onCall(orders.requestCustomOrder);
+exports.trackOrder = here.https.onCall(orders.trackOrder);
 
 /** "Delete my account" in the app and on the website. See account.js. */
 const accounts = createAccountApi({ db: admin.firestore(), auth: admin.auth(), HttpsError: functions.https.HttpsError });
-exports.deleteAccount = functions.runWith({ timeoutSeconds: 300 }).https.onCall(accounts.deleteAccount);
-exports.finishDeletedOrder = functions.firestore
+exports.deleteAccount = here.runWith({ timeoutSeconds: 300 }).https.onCall(accounts.deleteAccount);
+exports.finishDeletedOrder = here.firestore
   .document('orders/{orderId}')
   .onUpdate((change) => accounts.finishOrder(change.after.ref, change.after.data()));
 
 /** Crashes and errors of the app, without personal data. See problems.js. */
 const problems = createProblemApi({ db: admin.firestore(), FieldValue, HttpsError: functions.https.HttpsError });
-exports.reportProblem = functions.https.onCall(problems.reportProblem);
+exports.reportProblem = here.https.onCall(problems.reportProblem);
 
 /**
  * Helper to send messages via Expo Push API
@@ -83,7 +86,7 @@ const forgetTokens = (tokens) => Promise.all(tokens.map(async (token) => {
  * notification when the status of an order changes, so a second trigger on the order
  * would send every update twice.
  */
-exports.broadcastNotification = functions.firestore
+exports.broadcastNotification = here.firestore
   .document('notifications/{notificationId}')
   .onCreate(async (snap) => {
     const data = snap.data();
@@ -127,7 +130,7 @@ async function getPushTokens(notification) {
  * it can be changed. Give such an order a number, compare the total with the menu and mark
  * the order when it does not match. Orders from placeOrder already have both.
  */
-exports.checkOrderTotal = functions.firestore
+exports.checkOrderTotal = here.firestore
   .document('orders/{orderId}')
   .onCreate(async (snap) => {
     const order = snap.data();
@@ -154,7 +157,7 @@ exports.checkOrderTotal = functions.firestore
  */
 const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY || 'YOUR_STRIPE_SECRET_KEY');
 
-exports.createPaymentIntent = functions.https.onCall(async (data, context) => {
+exports.createPaymentIntent = here.https.onCall(async (data, context) => {
   if (!context.auth) {
     throw new functions.https.HttpsError('unauthenticated', 'User must be logged in.');
   }
