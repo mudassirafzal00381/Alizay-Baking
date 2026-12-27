@@ -40,8 +40,8 @@ const Product = async ({ params }) => {
       <Facts data={productData(product)} />
       <CountStep step="product" />
       <div className="band product">
-        <Image src={product.photo} alt={product.name} width={900} height={1125} sizes="(max-width: 800px) 100vw, 45vw" preload />
-        <div>
+        <div className="frame"><Image src={product.photo} alt={product.name} width={900} height={1125} sizes="(max-width: 800px) 100vw, 45vw" preload /></div>
+        <div className="details">
           <p className="path"><Link href="/menu">Menu</Link>{category && <> / <Link href={categoryPath(category)}>{category.name}</Link></>}</p>
           <h1>{product.name}</h1>
           <Price product={product} />

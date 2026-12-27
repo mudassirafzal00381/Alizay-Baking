@@ -4,6 +4,7 @@ import { useCart } from '../lib/client/cart';
 
 const CartLink = ({ className, long }) => {
   const count = (useCart() || []).reduce((sum, line) => sum + line.quantity, 0);
-  return <Link className={className} href="/cart" prefetch={false}>{long ? `Cart: ${count} ${count === 1 ? 'item' : 'items'}` : `Cart (${count})`}</Link>;
+  const words = long ? `Cart: ${count} ${count === 1 ? 'item' : 'items'}` : `Cart (${count})`;
+  return <Link className={className} href="/cart" prefetch={false}><span key={count} className={count > 0 ? 'bump' : undefined}>{words}</span></Link>;
 };
 export default CartLink;

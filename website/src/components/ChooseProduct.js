@@ -45,7 +45,9 @@ const ChooseProduct = ({ product }) => {
           <label><span>Weight in pounds</span>
             <input type="number" inputMode="decimal" min="0.5" max="100" step="0.5" value={weight} onChange={(e) => change(setWeight)(e.target.value)} aria-invalid={!weightOk} />
           </label>
+          <div className="pills" role="group" aria-label="Quick choice of weight">{['1', '2', '3', '5'].map((one) => <button key={one} type="button" aria-pressed={weight === one} onClick={() => change(setWeight)(one)}>{one} lb</button>)}</div>
           <label><span>Message on the cake <small>(optional)</small></span><input type="text" maxLength={100} value={message} onChange={(e) => change(setMessage)(e.target.value)} placeholder="Happy Birthday Sara" /></label>
+          {message.trim() && <p className="plaque" aria-hidden="true">{message}</p>}
           <label><span>Anything else we should know <small>(optional)</small></span><textarea rows={3} maxLength={1000} value={notes} onChange={(e) => change(setNotes)(e.target.value)} placeholder="Colours, less sugar, no nuts" /></label>
           <PhotoField label="Picture of the design you like" value={photo} onChange={change(setPhoto)} />
         </>

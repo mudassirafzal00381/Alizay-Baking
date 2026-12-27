@@ -1,6 +1,7 @@
 'use client';
 import Image from 'next/image';
 import Link from 'next/link';
+import cupcakes from '../../../customer-app/assets/products/rose_velvet_cupcake.png';
 import { DELIVERY_CHARGES } from '../../../customer-app/src/constants/orderConstants.js';
 import { deliveryWords } from '../../../customer-app/src/utils/shopWords.js';
 import { priceCart, removeLine, setQuantity, useCart } from '../lib/client/cart';
@@ -16,7 +17,7 @@ export const describe = ({ customization = {} }) => [
 const CartView = ({ menu, rules }) => {
   const cart = useCart();
   if (!cart) return <p className="waiting">Opening your cart...</p>;
-  if (cart.length === 0) return <div className="empty"><p>Your cart is empty.</p><p><Link className="main" href="/menu">See the menu</Link></p></div>;
+  if (cart.length === 0) return <div className="empty"><Image className="cookie" src={cupcakes} alt="" sizes="260px" /><p>Your cart is empty.</p><p><Link className="main" href="/menu">See the menu</Link></p></div>;
   const bill = priceCart(cart, menu, 'delivery', rules);
   const missing = DELIVERY_CHARGES.freeAbove - bill.subtotal;
   return (

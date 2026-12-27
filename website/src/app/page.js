@@ -3,6 +3,7 @@ import Link from 'next/link';
 import donuts from '../../../customer-app/assets/products/pink_donut.png';
 import cupcakes from '../../../customer-app/assets/products/rose_velvet_cupcake.png';
 import truffle from '../../../customer-app/assets/products/chocolate_truffle.png';
+import wedding from '../../../customer-app/assets/products/royal_wedding_cake.png';
 import { deliveryWords } from '../../../customer-app/src/utils/shopWords.js';
 import CakeMaker from '../components/CakeMaker';
 import Categories from '../components/Categories';
@@ -10,7 +11,7 @@ import Facts from '../components/Facts';
 import Products from '../components/Products';
 import Search from '../components/Search';
 import { bakeryData } from '../lib/data';
-import { rupees } from '../lib/format';
+import { categoryPath, rupees } from '../lib/format';
 import { getShop } from '../lib/shop';
 
 export const metadata = { alternates: { canonical: '/' } };
@@ -27,6 +28,7 @@ const Home = async () => {
   // The admin's featured products first, and nothing sold out in the shop window
   const shown = [...products].filter((item) => item.inStock).sort((a, b) => b.featured - a.featured);
   const best = shown.slice(0, shown.length >= 9 ? 9 : shown.length >= 5 ? 5 : 4); // these numbers fill the rows
+  const weddings = categories.find(({ name }) => /wedding/i.test(name));
   return (
     <>
       <Facts data={bakeryData(settings)} />
@@ -37,9 +39,9 @@ const Home = async () => {
           <div className="actions"><Link className="main" href="/menu">See the menu</Link><Link className="second" href="#cake">Design your own</Link></div>
         </div>
         <div className="treats">
-          <Image src={truffle} alt="Chocolate cake with pink buttercream roses on a cake stand" sizes="(max-width: 800px) 75vw, 42vw" preload />
-          <Image src={cupcakes} alt="" sizes="(max-width: 800px) 36vw, 20vw" />
-          <Image src={donuts} alt="" sizes="(max-width: 800px) 30vw, 17vw" />
+          <span><Image src={truffle} alt="Chocolate cake with pink buttercream roses on a cake stand" sizes="(max-width: 800px) 75vw, 42vw" preload /></span>
+          <span><Image src={cupcakes} alt="" sizes="(max-width: 800px) 36vw, 20vw" /></span>
+          <span><Image src={donuts} alt="" sizes="(max-width: 800px) 30vw, 17vw" /></span>
         </div>
       </section>
 
@@ -60,6 +62,13 @@ const Home = async () => {
       {sliders.length > 0 && (
         <section className="band" aria-label="Pictures from the bakery">
           <ul className="slides" tabIndex={0} aria-label="Offers and news">{sliders.map((item) => <li key={item.id}><Image src={item.photo} alt="" width={900} height={506} sizes="(max-width: 800px) 88vw, 560px" /></li>)}</ul>
+        </section>
+      )}
+
+      {weddings && (
+        <section className="big-day">
+          <Image src={wedding} alt="Tall white wedding cake with pink roses down one side" sizes="100vw" />
+          <div><h2>Getting married?</h2><p>Tiers, flowers and your colours, baked for your date.</p><Link className="main" href={categoryPath(weddings)}>See wedding cakes</Link></div>
         </section>
       )}
 
