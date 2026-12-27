@@ -42,6 +42,7 @@ Work on one stage at a time, only when the owner asks for it.
 - Orders: made only in `functions/orders.js` (`placeOrder`, `requestCustomOrder`). Number, source, history and roll-out: `docs/ORDERS.md`.
 - Roles: Owner and Staff in `users/{uid}.role`. Keep `src/context/access.js` and `firestore.rules` in step.
 - Security review, limits, two-step login, App Check plan: `docs/SECURITY.md`; hacked account or leaked data: `docs/INCIDENT.md`. Money: only `functions/payments.js` (payments, refunds; daily totals in `src/pages/Payments.jsx`; gateway comparison: `docs/PAYMENTS.md`). Access alerts: `functions/team.js`. Floods: `functions/spam.js`, `limits.js`. Browser limits (CSP): `vercel.json`, `website/src/proxy.js`.
+- Areas, time slots, preparation time, map links: `functions/delivery.js` and its twin `customer-app/src/utils/delivery.js` (keep in step). Food facts and shared sentences: `customer-app/src/utils/shopWords.js`. Visit counts: `functions/visits.js`. Guide and proposals: `docs/PAKISTAN.md`; 90-day plan: `docs/MARKETING.md`.
 - Which database is used: `environments.js` next to each `firebase/config.js`. See `docs/DATABASES.md`.
 
 ## Checks

@@ -102,6 +102,8 @@ Firestore > Time-to-live mein collection `appProblemLimits`, field `expireAt` bh
 
 Customer khud karta hai: app mein Account > Delete My Account, ya website par `/delete-account`. Store ke form mein yahi website link dena hoga. Naam, phone, address, chat, tasveerein, reviews foran delete. Bills baghair naam ke 6 saal rehte hain (Sales Tax Act 1990 s.24, Income Tax Ordinance 2001 s.174). Khula order pehle poora hota hai. Privacy text khud bhi parh lein; qanooni mashwara nahi hai.
 
+**Store ke form (Data safety / App Privacy), Stage 7 se:** app rozana ginti bhejta hai (app khula, product, cart, checkout) baghair naam, account ya phone ki pehchan ke: "App activity / Product interaction", analytics ke liye, user se jura hua nahi. Address ke saath landmark aur map link bhi "Physical address" mein aate hain. App location ki ijazat nahi mangta. Form bharte waqt store ke apne alfaaz dobara parh lein.
+
 Sirf SMS wale guest website par delete karte hain, kyun ke app ka login email aur password se hai.
 
 ## Asli phone par checklist

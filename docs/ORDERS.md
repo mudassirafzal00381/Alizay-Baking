@@ -23,7 +23,7 @@ Server khud qeemat, discount, delivery fee, stock, status, number aur source tay
 - Advance server tay karta hai (Settings > Advance Payment). Paise sirf bakery confirm karti hai: `SECURITY.md`.
 - History (kis ne, kya, kab) koi nahi badal ya mita sakta, Owner bhi nahi.
 - CSV export sirf Owner ke liye hai, kyun ke us mein customers ke number hain.
-- Stock abhi sirf "hai / nahi hai" dekha jata hai, ginti kam nahi hoti. Delivery ke ilaqay aur slot ki hadd Stage 7 mein.
+- Stock abhi sirf "hai / nahi hai" dekha jata hai, ginti kam nahi hoti. Delivery ke ilaqay, slot ki had aur tayyari ka waqt: `PAKISTAN.md`.
 
 ## Live karne se pehle
 

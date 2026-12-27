@@ -86,6 +86,19 @@ describe('checkout with areas and time slots', () => {
     expect(toasts.at(-1).text2).toMatch(/one of the free times/);
   });
 
+  it('never sends the pin and landmark of an old address with a new one', async () => {
+    seed({ 'users/u1/addresses/a1': { fullName: 'Sara', phone: '03001234567', address: 'Old house', city: 'Lahore', area: 'Saddar', landmark: 'Old school', mapLink: 'https://maps.app.goo.gl/Old', createdAt: new Date(0) } });
+    signedIn();
+    seed({ 'products/p1': COOKIE, 'settings/global': SHOP });
+    saveCart([cartItem('p1', COOKIE)]);
+    renderApp(<CheckoutScreen />);
+    await screen.findByText('Saddar');
+    await waitFor(() => expect(screen.getByDisplayValue('Old school')).toBeInTheDocument());
+    fireEvent.change(screen.getByDisplayValue('Old house'), { target: { value: 'New house' } });
+    expect(screen.queryByDisplayValue('Old school')).toBeNull();
+    expect(screen.queryByDisplayValue('https://maps.app.goo.gl/Old')).toBeNull();
+  });
+
   it('says how long a product needs', async () => {
     await open({}, { leadHours: 72 });
     await press('Continue');

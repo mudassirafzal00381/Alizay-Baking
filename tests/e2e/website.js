@@ -276,7 +276,7 @@ const customRequest = async (tab) => {
   const { page } = tab;
   await open(tab, '/custom-cake');
   await page.getByRole('button', { name: /Send me a code/ }).click();
-  await page.getByText('Please choose a day').waitFor();
+  await page.getByText(/Please choose .+ or later/).waitFor();
   await checkPage(tab);
   await page.getByLabel(/Anything else/).fill('Blue, with a small boat');
   await page.getByLabel('Date').fill(new Date(Date.now() + 4 * 86400000).toISOString().slice(0, 10));

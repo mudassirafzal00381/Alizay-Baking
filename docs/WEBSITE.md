@@ -17,7 +17,7 @@ Login: `customer@...` wala test account jo pehla terminal likhta hai. Guest orde
 | --- | --- |
 | Products, Categories, Home Sliders | Menu, photos, offers (asli discount wale products) |
 | Settings > WhatsApp, phone, email, timings | WhatsApp button, Contact, checkout ke ghante |
-| Settings > Website: address, food licence, delivery areas | Har page ke neeche, "Delivery areas" page |
+| Settings > Website: address, food licence, delivery areas (charges aur slots: `PAKISTAN.md`) | Har page ke neeche, "Delivery areas" page |
 | Settings > Website: Play Store / App Store link | "Get the app" (link khali ho to nazar nahi aata) |
 | Custom cake ke sawal | "Custom cakes" page |
 
