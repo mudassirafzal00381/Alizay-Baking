@@ -39,7 +39,7 @@ h2 { font-size: clamp(30px, 4.4vw, 52px); color: var(--rose-dark); }
 .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; text-decoration: none; font: 400 25px var(--title), serif; color: var(--rose-dark); white-space: nowrap; }
 .brand img { border-radius: 50%; }
 .top nav { display: flex; gap: 24px; }
-.top nav a { text-decoration: none; padding: 10px 0; }
+.top nav a { text-decoration: none; padding: 10px 0; white-space: nowrap; }
 .cart { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 22px; background: var(--peach); color: var(--ink); font-weight: 700; white-space: nowrap; text-decoration: none; }
 
 
@@ -323,3 +323,13 @@ details p { padding-bottom: 16px; }
 @keyframes drop { from { transform: translateY(-46px); } }
 @keyframes rise { from { transform: translateY(50px); } }
 @keyframes flame { from { transform: scaleY(.85) rotate(-4deg); } to { transform: scaleY(1.12) rotate(4deg); } }
+
+/* The smallest phones */
+@media (max-width: 350px) {
+  .top { gap: 6px; }
+  .top nav { font-size: 13.5px; gap: 4px; }
+  .brand { font-size: 20px; gap: 7px; }
+  .brand img { width: 42px; height: 42px; }
+  .top .cart { padding-inline: 12px; font-size: 15px; }
+  .bar a { padding: 0 14px; white-space: nowrap; }
+}

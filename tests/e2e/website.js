@@ -104,6 +104,21 @@ const tabs = [phoneTab, ...await Promise.all(Array.from({ length: Math.min(3, WO
 const desktop = tabs.length > 1 ? tabs.slice(1) : [await newTab(DESKTOP)];
 await runJobs(desktop, pages.map((url) => ({ place: `desktop ${url}`, url })), (tab, job) => visit(tab, job.url));
 
+// The smallest phone: nothing wider than the screen, and no word of the top menu broken in two
+const tiny = await newTab({ width: 320, height: 640 });
+for (const url of ['/', '/menu', '/product/chocolate-truffle-cake--chocolate', '/custom-cake', '/cart', '/checkout']) {
+  tiny.place = `small phone ${url}`;
+  await open(tiny, url);
+  await checkPage(tiny);
+  const broken = await tiny.page.evaluate(() => [...document.querySelectorAll('.top nav a, .top .cart, .bar a')].filter((link) => {
+    const text = document.createRange();
+    text.selectNodeContents(link);
+    return link.checkVisibility() && text.getBoundingClientRect().height > 1.7 * parseFloat(getComputedStyle(link).lineHeight);
+  }).map((link) => link.innerText));
+  if (broken.length) report(tiny.place, `BROKEN INTO TWO LINES ${broken.join(', ')}`);
+}
+await tiny.page.context().close();
+
 // Before the page can react (a slow phone), nothing may be typed that would then be lost
 const slow = await browser.newContext({ javaScriptEnabled: false });
 const still = await slow.newPage();
