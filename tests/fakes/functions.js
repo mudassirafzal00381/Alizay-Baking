@@ -26,23 +26,23 @@ const snapshot = (path) => { const data = state().docs.get(path); return { exist
 const docRef = (path) => ({
   id: path.split('/').pop(), path, collection: (name) => colRef(`${path}/${name}`),
   get: async () => snapshot(path),
-  set: async (data) => write('set', path, data),
+  set: async (data, options = {}) => write('set', path, data, { merge: options.merge === true }),
   update: async (data) => write('update', path, data, { merge: true, mustExist: true }),
   delete: async () => remove(path),
 });
 const colRef = (path) => ({
   doc: (id) => docRef(`${path}/${id || newId()}`),
-  where: (field, _equals, value) => queryOf({ path, wanted: [[field, value]] }),
+  where: (field, sign, value) => queryOf({ path, wanted: [[field, value, sign]] }),
 });
 const queryOf = (query) => ({
   query,
-  where: (field, _equals, value) => queryOf({ ...query, wanted: [...query.wanted, [field, value]] }),
+  where: (field, sign, value) => queryOf({ ...query, wanted: [...query.wanted, [field, value, sign]] }),
   limit: (max) => queryOf({ ...query, max }),
   select: () => queryOf(query),
   get: async () => runQuery(query),
 });
 const runQuery = ({ path, wanted, max }) => ({
-  docs: [...state().docs].filter(([key, data]) => key.startsWith(`${path}/`) && key.split('/').length === path.split('/').length + 1 && wanted.every(([field, value]) => data[field] === value))
+  docs: [...state().docs].filter(([key, data]) => key.startsWith(`${path}/`) && key.split('/').length === path.split('/').length + 1 && wanted.every(([field, value, sign]) => (sign === '>' ? data[field] > value : data[field] === value)))
     .slice(0, max).map(([key]) => snapshot(key)),
 });
 let queue = Promise.resolve(); // one transaction after the other

@@ -220,3 +220,25 @@ describe('orders at the same moment', () => {
     expect(new Set(answers.map((answer) => answer.orderNumber)).size).toBe(8);
   });
 });
+
+// The same code as the scheduled function, with the real library of the server
+it('looks after the bakery, and tells the owner about a fault once', async () => {
+  const load = createRequire(new URL('../../functions/package.json', import.meta.url));
+  process.env.FIRESTORE_EMULATOR_HOST = `127.0.0.1:${PORTS.firestore}`;
+  const { initializeApp, deleteApp } = load('firebase-admin/app');
+  const { FieldValue, getFirestore } = load('firebase-admin/firestore');
+  const app = initializeApp({ projectId }, `watch-${run}`);
+  const db = getFirestore(app);
+  const owner = `watch-owner-${run}`;
+  await addDocs({ [`users/${owner}`]: { name: 'Olivia', role: 'owner' } });
+  const { tellOwners } = load('./team.js').createTeamApi({ db, FieldValue });
+  const { guard, lookAfter } = load('./watch.js').createWatch({ db, FieldValue, HttpsError: class extends Error {}, tellOwners, listBackups: async () => [] });
+  await expect(guard('orders', async () => { throw new Error('broken on purpose'); })()).rejects.toThrow('broken');
+  const results = await lookAfter();
+  expect(Object.entries(results).filter(([, { ok }]) => ok === null).map(([name]) => name)).toEqual(['website']); // no address here; all others could be asked
+  expect(results.orders.text).toMatch(/failed/);
+  await lookAfter();
+  const messages = (await db.collection('notifications').where('userId', '==', owner).get()).docs.map((item) => item.data().body);
+  expect(messages.filter((text) => /Orders failed/.test(text))).toHaveLength(1);
+  await deleteApp(app);
+});

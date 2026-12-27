@@ -305,6 +305,9 @@ service cloud.firestore {
     // How many people visited each day, without names. Written by functions/visits.js only
     match /visitCounts/{day} { allow read: if isStaff(); allow write: if false; }
 
+    // What the automatic check found (functions/watch.js)
+    match /watch/{id} { allow read: if isOwner(); allow write: if false; }
+
     // Errors of the app, saved by functions/problems.js without personal data
     match /appProblems/{id} { allow read, delete: if isOwner(); allow create, update: if false; }
 

@@ -23,6 +23,7 @@ Neeche ki har cheez computer par, nakli (emulator) database par test hui hai. **
 | Button do dafa, ya internet beech mein band | Aik hi order | `tests/local/server.test.js`, `tests/mobile/checkout.test.js` |
 | Payment ho gayi, app band ho gayi | Online payment abhi nahi hai. Advance bakery khud apne account mein dekh kar likhti hai, is liye app band hone se kuch nahi khota | `tests/functions/payments.test.js` |
 | Staff Owner ka kaam kare | Database aur server dono mana karte hain | `tests/rules/` |
+| Server mein kharabi, website band, backup nahi | Malik ko din mein aik dafa khabar (**Stage 10**) | `tests/functions/watch.test.js`, `tests/local/server.test.js`. Asli website, asli backup aur phone ki ghanti par abhi nahi azmaya |
 | Aadhi raat, maheene aur saal ka aakhri din (Pakistan time) | Sahi din | `tests/functions/delivery.test.js` |
 
 ## Eid ka rush (27 December 2026, is computer par)

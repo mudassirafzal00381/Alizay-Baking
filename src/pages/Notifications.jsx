@@ -75,6 +75,7 @@ const Notifications = () => {
       case 'custom_order': return '🍰';
       case 'order': return '📦';
       case 'chat': return '💬';
+      case 'watch': return '🔔';
       default: return '📢';
     }
   };

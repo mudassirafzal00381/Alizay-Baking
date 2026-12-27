@@ -1,5 +1,5 @@
 const functions = require('firebase-functions/v1');
-const { initializeApp } = require('firebase-admin/app');
+const { applicationDefault, initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { FieldValue, getFirestore } = require('firebase-admin/firestore');
 
@@ -13,6 +13,7 @@ const { createReviewApi } = require('./reviews');
 const { createSpamGuard } = require('./spam');
 const { createTeamApi } = require('./team');
 const { createVisitApi } = require('./visits');
+const { createWatch } = require('./watch');
 
 initializeApp();
 const db = getFirestore();
@@ -26,13 +27,24 @@ const here = functions.region('asia-south1');
 const calls = here.runWith({ enforceAppCheck: process.env.REQUIRE_APP_CHECK === 'true', maxInstances: 20 }).https;
 
 const orders = createOrderApi({ db, FieldValue, HttpsError });
+const team = createTeamApi({ db, auth, FieldValue, HttpsError });
+
+/** Every 15 minutes: is everything all right? See watch.js. SITE_URL is set in functions/.env. */
+const listBackups = async () => {
+  const { access_token: token } = await applicationDefault().getAccessToken();
+  const answer = await fetch(`https://firestore.googleapis.com/v1/projects/${process.env.GCLOUD_PROJECT}/locations/-/backups`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) });
+  if (!answer.ok) throw new Error(`Google answered ${answer.status}`); // 403: see docs/GO_LIVE.md
+  return (await answer.json()).backups || [];
+};
+const watch = createWatch({ db, FieldValue, HttpsError, tellOwners: team.tellOwners, listBackups, siteUrl: process.env.SITE_URL });
+exports.lookAfter = here.runWith({ timeoutSeconds: 120, maxInstances: 1 }).pubsub.schedule('every 15 minutes').onRun(() => watch.lookAfter().then(() => null));
 
 /**
  * Orders and custom cake requests from the website, the app and the admin panel.
  * See orders.js. Direct saving from old app versions is still allowed in firestore.rules.
  */
-exports.placeOrder = calls.onCall(orders.placeOrder);
-exports.requestCustomOrder = calls.onCall(orders.requestCustomOrder);
+exports.placeOrder = calls.onCall(watch.guard('orders', orders.placeOrder));
+exports.requestCustomOrder = calls.onCall(watch.guard('orders', orders.requestCustomOrder));
 exports.trackOrder = calls.onCall(orders.trackOrder);
 exports.fullSlots = calls.onCall(orders.fullSlots);
 
@@ -45,12 +57,11 @@ exports.countStep = here.runWith({ maxInstances: 3 }).https.onCall(visits.countS
 
 /** Money that somebody of the bakery has seen in the real account. See payments.js. */
 const payments = createPaymentApi({ db, FieldValue, HttpsError });
-exports.confirmPayment = calls.onCall(payments.confirmPayment);
-exports.cancelPayment = calls.onCall(payments.cancelPayment);
-exports.refundPayment = calls.onCall(payments.refundPayment);
+exports.confirmPayment = calls.onCall(watch.guard('payments', payments.confirmPayment));
+exports.cancelPayment = calls.onCall(watch.guard('payments', payments.cancelPayment));
+exports.refundPayment = calls.onCall(watch.guard('payments', payments.refundPayment));
 
 /** New roles, logins on a new device, lost phones. See team.js. */
-const team = createTeamApi({ db, auth, FieldValue, HttpsError });
 exports.reportLogin = calls.onCall(team.reportLogin);
 exports.resetTwoStep = calls.onCall(team.resetTwoStep);
 exports.watchAccess = here.firestore

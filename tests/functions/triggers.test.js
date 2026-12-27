@@ -7,18 +7,19 @@ const docs = {};
 const collection = (name) => ({
   get: async () => ({ docs: Object.entries(docs[name] || {}).map(([id, data]) => ({ id, data: () => data })) }),
   where: (field, _equals, value) => ({ get: async () => ({ docs: Object.entries(docs[name] || {}).filter(([, data]) => data[field] === value).map(([id]) => ({ ref: { update: async (change) => Object.assign(docs[name][id], change) } })) }) }),
-  doc: (id) => ({ get: async () => ({ exists: Boolean(docs[name]?.[id]), data: () => docs[name]?.[id] }) }),
+  doc: (id) => ({ get: async () => ({ exists: Boolean(docs[name]?.[id]), data: () => docs[name]?.[id] }), set: async (data) => { docs[name] = { ...docs[name], [id]: { ...docs[name]?.[id], ...data } }; } }),
 });
 const trigger = () => ({ onCreate: (handler) => handler, onUpdate: (handler) => handler, onWrite: (handler) => handler });
 const chain = { document: trigger, onCall: (handler) => handler, onRequest: (handler) => handler };
-const functionsModule = { firestore: chain, https: { ...chain, HttpsError: Error }, config: () => ({}), runWith: () => functionsModule, region: () => functionsModule };
+chain.schedule = () => ({ onRun: (handler) => handler });
+const functionsModule = { pubsub: chain, firestore: chain, https: { ...chain, HttpsError: class extends Error {} }, config: () => ({}), runWith: () => functionsModule, region: () => functionsModule };
 
 const originalLoad = Module._load;
 Module._load = function load(name, ...rest) {
   if (name === 'firebase-functions' || name === 'firebase-functions/v1') return functionsModule;
   if (name === 'firebase-admin/app') return { initializeApp() {} };
   if (name === 'firebase-admin/auth') return { getAuth: () => ({}) };
-  if (name === 'firebase-admin/firestore') return { getFirestore: () => ({ collection }), FieldValue: { serverTimestamp: () => 'now' } };
+  if (name === 'firebase-admin/firestore') return { getFirestore: () => ({ collection }), FieldValue: { serverTimestamp: () => 'now', increment: (by) => by } };
   return originalLoad.call(this, name, ...rest);
 };
 afterAll(() => { Module._load = originalLoad; });
@@ -94,3 +95,12 @@ describe('total of a new order', () => {
     expect(bad.ref.update).toHaveBeenCalledWith({ totalMismatch: true, expectedTotal: 350 });
   });
 });
+
+// functions/watch.js counts faults only when index.js puts it around these functions
+it.each([['placeOrder', 'orders'], ['requestCustomOrder', 'orders'], ['confirmPayment', 'payments'], ['cancelPayment', 'payments'], ['refundPayment', 'payments']])(
+  'a fault inside %s is counted for the owner', async (name, kind) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const breaks = () => { throw new TypeError('broken on purpose'); };
+    await expect(api[name](new Proxy({}, { ownKeys: breaks, get: breaks }), { get auth() { return breaks(); } })).rejects.toThrow('broken on purpose');
+    expect(Object.values(docs.watch || {})).toEqual([{ [kind]: 1 }]);
+  });

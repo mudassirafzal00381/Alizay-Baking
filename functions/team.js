@@ -24,14 +24,17 @@ const createTeamApi = ({ db, auth, FieldValue, HttpsError }) => {
   const profileOf = async (uid) => (await db.collection('users').doc(uid).get()).data();
   const nameOf = (profile, uid) => String(profile?.name || profile?.email || uid).slice(0, 100);
 
-  // One line for the owner, and a message on the phone of every owner who has the app
-  const writeEvent = async (id, event, text) => {
-    const stamp = FieldValue.serverTimestamp();
-    await db.collection('securityEvents').doc(id).set({ ...event, text, at: stamp });
+  // A message on the phone of every owner who has the app, and in the admin panel
+  const tellOwners = async (id, { type, title }, text) => {
     const lists = await Promise.all(OWNER_ROLES.map(async (role) => (await db.collection('users').where('role', '==', role).get()).docs));
-    await Promise.all(lists.flat().map((owner) => db.collection('notifications').doc(`security_${id}_${owner.id}`).set({
-      userId: owner.id, title: 'Security: please check', body: text, type: 'security', isRead: false, createdAt: stamp,
+    await Promise.all(lists.flat().map((owner) => db.collection('notifications').doc(`${id}_${owner.id}`).set({
+      userId: owner.id, title, body: text, type, isRead: false, createdAt: FieldValue.serverTimestamp(),
     })));
+  };
+  // The same, with a line that stays in Settings > Security
+  const writeEvent = async (id, event, text) => {
+    await db.collection('securityEvents').doc(id).set({ ...event, text, at: FieldValue.serverTimestamp() });
+    await tellOwners(`security_${id}`, { type: 'security', title: 'Security: please check' }, text);
   };
 
   // Runs after every change of an account. `id` is the same when Firebase runs it twice.
@@ -85,7 +88,7 @@ const createTeamApi = ({ db, auth, FieldValue, HttpsError }) => {
     return { done: true };
   };
 
-  return { reportLogin, resetTwoStep, watchAccess, writeEvent };
+  return { reportLogin, resetTwoStep, tellOwners, watchAccess, writeEvent };
 };
 
 module.exports = { createTeamApi, getRole, roleOfLogin };

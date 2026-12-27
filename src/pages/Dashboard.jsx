@@ -10,6 +10,7 @@ import { getDashboardMetrics } from '../utils/metrics';
 import { statusLabel } from '../utils/orderStatus';
 import { useLiveOrders } from '../utils/useLiveOrders';
 import SourceBadge from '../components/SourceBadge';
+import SystemCheck from '../components/SystemCheck';
 import SourceReport from '../components/SourceReport';
 import './Dashboard.css';
 
@@ -139,6 +140,7 @@ const Dashboard = () => {
               </div>
             </div>
           </div>
+          {isOwner && <SystemCheck />}
           <SourceReport orders={live.orders} />
           {/* graph  */}
 

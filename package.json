@@ -15,6 +15,7 @@
     "test:load": "node tools/firebase/run.js emulators:exec --only firestore --project demo-alizay-baking \"node tests/local/load.js\"",
     "db": "node tools/firebase/run.js emulators:exec --only auth,firestore,functions --inspect-functions 9229 --project demo-alizay-baking \"node tests/local/start.js\"",
     "check:build": "node tools/stores/check-build.mjs",
+    "check:live": "node tools/launch/check-live.js",
     "check:secrets": "node tools/security/secrets.js",
     "staging:fill": "node tools/staging/fill.js",
     "tools:install": "npm --prefix tools/firebase ci",

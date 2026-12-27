@@ -36,6 +36,7 @@ Work on one stage at a time, only when the owner asks for it.
 - Admin panel: `src/` (React 19, Vite, React Query). Hosted on Vercel.
 - Customer app: `customer-app/` (Expo SDK 58, React Native).
 - Customer website: `website/` (Next.js, server-rendered). Prices, stock and database settings are imported from `customer-app/src`; menu data in `website/src/lib/shop.js`, browser code in `website/src/lib/client`. Guide and go-live: `docs/WEBSITE.md`. `npm --prefix website run dev` opens it on port 3200.
+- Launch order, way back, alerts: `docs/GO_LIVE.md`; daily, weekly and monthly work, 30-day review: `docs/ROUTINE.md`; printable guides: `docs/Owner_Guide.pdf`, `docs/Staff_Guide.pdf` (made from the `.html` files). The check every 15 minutes: `functions/watch.js`, shown by `src/components/SystemCheck.jsx`.
 - App builds, store IDs, push, links and the checklist for real phones: `docs/MOBILE_APP.md`. Pages that need an account are wrapped in `needsLogin` (`customer-app/src/components/LoginPrompt.js`).
 - Account deletion: `functions/account.js`. Error reports: `functions/problems.js`. Pausing the app or forcing an update: `settings/app`, read by `AppGate.js`.
 - Cloud Functions: `functions/`. Database rules: `firestore.rules`.
@@ -56,6 +57,7 @@ npm run test:rules    # security rules and placeOrder in the real emulators (nee
 npm run test:load     # many orders at once in the emulator, about a minute
 npm run build
 npm run check:build path/to/app.aab   # the finished file for the store (.aab or .ipa)
+npm run check:live -- local http://localhost:3200   # looks at an online bakery from outside; production only with the owner's yes
 npm run check:secrets # secret keys in the code; add "history" for every commit
 npm run crawl         # opens every page; heavy, run "admin", "mobile" and "website" separately on a small computer
 npm run crawl mobile sizes   # only the small phone with large letters, under a minute
