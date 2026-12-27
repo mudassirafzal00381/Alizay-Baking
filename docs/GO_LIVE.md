@@ -76,6 +76,8 @@ Naye rules lagne mein **kai minute** lag sakte hain (Google ke mutabiq). 5 minut
 
 ## 4. Admin panel
 
+**Pehle yeh faisla:** GitHub ke `main` par 5 commits hain (ecoversalhub, 22 aur 23 October 2026) jo is kaam mein **nahi** hain: promo codes, JazzCash, Easypaisa screenshot, Analytics, AI cake designer, PDF invoices, Storage. Dono ka `placeOrder`, rules aur admin login (wahan `admins` collection, yahan `users.role`) alag hai, is liye dono sath nahi chal sakte aur merge seedha nahi hota. Force push kabhi nahi. Un ka kaam `fix/security-loopholes` branch mein bhi mehfooz hai.
+
 GitHub par `main` mein merge karein; Vercel khud live karta hai. Panel refresh karein, login karein, aik order ka status badal kar dekhein.
 
 **Wapsi:** Vercel > project > **Instant Rollback**, aur sath hi qadam 3 ki wapsi (dono aik doosre ke sath chalte hain). Muft Vercel plan sirf **aik** qadam peeche ja sakta hai, aur wapsi ke baad naya code khud live nahi hota jab tak rollback khatam na karein.
