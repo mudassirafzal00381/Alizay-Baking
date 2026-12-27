@@ -6,6 +6,7 @@ import { loadPhoto } from '../../website/src/lib/photo.js';
 import { pickDatabase } from '../../website/src/lib/database.js';
 import { calculateCartTotals } from '../../customer-app/src/utils/pricing.js';
 import { priceCart } from '../../website/src/lib/client/cart.js';
+import { PROJECTS } from '../../customer-app/src/firebase/environments.js';
 
 // Next.js gives an expired copy once more; `saved` is such a copy
 const saved = vi.hoisted(() => ({ value: null }));
@@ -148,4 +149,12 @@ it('uses the real bakery only in a real build', () => {
   expect(pickDatabase('build', {})).toBe('production');
   expect(pickDatabase('build', { VERCEL_ENV: 'preview' })).toBe('staging');
   expect(pickDatabase('build', { DATABASE: 'local' })).toBe('local');
+  expect(pickDatabase('build', { NETLIFY: 'true', CONTEXT: 'production' })).toBe('staging');
+});
+
+it('shows the test menu on Netlify, never the real bakery', async () => {
+  const settings = await readFile(new URL('../../netlify.toml', import.meta.url), 'utf8');
+  expect(settings).toMatch(/^ {2}DATABASE = "staging"$/m);
+  // Public web keys that Netlify would otherwise stop the build for
+  for (const { apiKey } of [PROJECTS.production, PROJECTS.staging]) expect(settings).toContain(apiKey);
 });

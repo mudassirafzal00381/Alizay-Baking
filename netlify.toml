@@ -1,0 +1,17 @@
+# The sample of the customer website on Netlify's free plan (docs/WEBSITE.md).
+# It shows the TEST menu. It must never use the real bakery: see DATABASE below.
+[build]
+  base = "website"
+  command = "npm run build"
+  publish = ".next" # counted from "base"
+  # Every new version costs 15 of the 300 free credits a month, so one is only made when the
+  # website itself changed. The first check lets a build without an earlier version go ahead.
+  ignore = "[ \"$CACHED_COMMIT_REF\" != \"$COMMIT_REF\" ] && git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ../customer-app/src ../customer-app/assets ../netlify.toml"
+
+[build.environment]
+  DATABASE = "staging"
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"
+  # The two Firebase web keys are public by design (customer-app/src/firebase/environments.js).
+  # Without this line Netlify may take them for leaked secrets and stop.
+  SECRETS_SCAN_SMART_DETECTION_OMIT_VALUES = "AIzaSyBvYSQlx1v0gv58WenX44sLskITr44CkqQ,AIzaSyDJC65KsFdOZsoFxZDRMM7fyG_U0IsXawk"

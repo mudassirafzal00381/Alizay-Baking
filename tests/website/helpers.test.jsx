@@ -82,7 +82,7 @@ it('finds a product again from its address, whatever its name and id are', () =>
 });
 
 it('says that it is a test, but never on the real website', () => {
-  expect(render(<TestBanner database="staging" />).container.textContent).toBe('Test database (staging)');
+  expect(render(<TestBanner database="staging" />).container.textContent).toBe('Sample website, orders are not delivered. Test database (staging)');
   expect(render(<TestBanner database="production" />).container.textContent).toBe('');
 });
 

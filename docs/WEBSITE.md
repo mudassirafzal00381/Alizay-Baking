@@ -25,6 +25,19 @@ Login: `customer@...` wala test account jo pehla terminal likhta hai. Guest orde
 
 Jo cheez khali ho, website par nahi dikhti. Koi cheez khud se nahi banayi gayi. Reviews website par nahi hain, kyun ke abhi wale 4 reviews asli nahi.
 
+## Muft namoona: Netlify (test menu)
+
+Doosron ko dikhane ke liye. Menu **staging** wala hai, order nahi lagte, Google mein nahi aata, aur har page par "Sample website, orders are not delivered" likha hota hai. Settings `netlify.toml` mein hain, Netlify unhein khud parhta hai.
+
+1. [app.netlify.com](https://app.netlify.com) par **GitHub se login** karein, **Free** plan. Card na dein.
+2. **Add new project > Import an existing project > GitHub**, aur sirf `Alizay-Baking` repo ki ijazat dein.
+3. Branch `main`. Base directory `website`, build command `npm run build`, publish `website/.next` khud bhara hua hona chahiye. **Deploy** dabayein.
+4. Link `https://....netlify.app` milega. Naam: Project configuration > Change project name.
+
+**Credits:** mahine ke 300 free. Har naya version 15, 1 GB data 20, 10,000 requests 2, server 1 GB-hour 10. Khatam hon to website agle mahine tak ruk jati hai. Is liye version sirf tab banta hai jab website khud badli ho. (docs.netlify.com, 27 Dec 2026)
+
+**Asli bakery ke liye abhi nahi:** pehle Blaze aur functions, phir neeche ke qadam. Tab yehi jagah chalani ho to `netlify.toml` mein `DATABASE` badalna hoga; malik ki haan ke baghair na badlein. Vercel ka free plan karobar ke liye nahi hai (vercel.com/legal/terms, 27 Dec 2026).
+
 ## Live karne se pehle (sirf malik kar sakta hai)
 
 Pehle `GO_LIVE.md` ke qadam poore karein: functions ke baghair website par order nahi ho sakta.

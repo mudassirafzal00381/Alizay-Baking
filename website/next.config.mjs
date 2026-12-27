@@ -16,6 +16,8 @@ export default (phase) => {
       // Both are public by design (docs/WEBSITE.md). The first one only exists in the emulator.
       WEBSITE_APP_ID: database === 'local' ? '1:000000000000:web:demo-website' : process.env.WEBSITE_APP_ID || '',
       APP_CHECK_KEY: process.env.APP_CHECK_KEY || '',
+      // Netlify tells the address of the website only while building
+      ...(process.env.NETLIFY && !process.env.SITE_URL && process.env.URL ? { SITE_URL: process.env.URL } : {}),
     },
     headers: async () => [{
       source: '/:path*',
