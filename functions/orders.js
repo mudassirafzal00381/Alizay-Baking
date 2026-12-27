@@ -1,10 +1,11 @@
 // The one place where orders are made, for the website, the app and the admin panel.
 // Everything that arrives here can have been changed on a phone or in a browser: the
 // server looks up prices, discount, stock and role itself and decides total, status and source.
+const { areasOf, customLead, earliestText, feeFor, findArea, hoursNeeded, isTooSoon, readMapLink, readTime, slotsOf } = require('./delivery');
 const { addOne, fingerprint, readCount } = require('./limits');
 const { CHANNELS, describeSource } = require('./source');
 const { roleOfLogin } = require('./team');
-const { advanceFor, deliveryFeeFor, getDiscount, isCake, lineTotal, toNumber } = require('./orderTotals');
+const { advanceFor, getDiscount, isCake, lineTotal, toNumber } = require('./orderTotals');
 
 const FIRST_NUMBER = 1001;
 const PAYMENT_METHODS = ['cod'];
@@ -134,6 +135,19 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
   };
   const useNumber = (tx, { next }) => tx.set(counterRef, { next: next + 1 });
 
+  // "10:00-13:00" is full when the limit from Settings is reached. The orders themselves are
+  // counted, so a cancelled order gives its place back.
+  const countSlot = async (reader, date, slot) => {
+    const { docs } = await reader(db.collection('orders').where('deliveryDate', '==', date).where('slot', '==', slot).select('status'));
+    return docs.filter((saved) => !['cancelled', 'rejected'].includes(saved.data().status)).length;
+  };
+  const chooseSlot = (settings, id) => {
+    const slots = slotsOf(settings);
+    if (slots.length === 0) return null;
+    return slots.find((slot) => slot.id === id) || refuse('Please choose a time from the list. If you do not see a list, please update the app.', 'failed-precondition', { reason: 'choose-slot' });
+  };
+  const tooSoon = (hours, now) => refuse(`This order needs ${hours} hours. The earliest time is ${earliestText(hours, now)}.`, 'failed-precondition', { reason: 'too-soon', hours });
+
   const readLines = (items) => {
     if (!Array.isArray(items) || items.length === 0) refuse('Your cart is empty.');
     if (items.length > MAX_LINES) refuse('There are too many different items in this order.');
@@ -179,6 +193,7 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
         weight: cake ? size : null,
         sizeMultiplier: pounds,
         customization: { ...item.customization, size, flavor: item.customization.flavor || 'Standard' },
+        ...(product.eggless === true ? { eggless: true } : {}),
       },
     };
   };
@@ -217,7 +232,8 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
 
   const placeOrder = async (data, context) => {
     onlyFields(data, ['key', 'channel', 'client', 'userName', 'userPhone', 'fulfillmentType', 'deliveryAddress', 'deliveryCity',
-      'deliveryDate', 'deliveryTime', 'specialInstructions', 'bakeryNotes', 'paymentMethod', 'items', 'expectedTotal']);
+      'deliveryArea', 'landmark', 'mapLink', 'deliveryDate', 'deliveryTime', 'slot', 'whatsappUpdates', 'specialInstructions', 'bakeryNotes', 'paymentMethod',
+      'items', 'expectedTotal']);
     if (!context.auth) refuse('Please log in to place an order.', 'unauthenticated');
     // The same key from the same person is always the same order: a double-click or a
     // retry after a lost answer finds the order that already exists.
@@ -231,16 +247,25 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
     if (!PAYMENT_METHODS.includes(data.paymentMethod)) refuse('Please select a payment method.');
     const isPickup = data.fulfillmentType === 'pickup';
     const now = clock();
+    const area = isPickup ? '' : text(data.deliveryArea, 'Area', 100);
+    const slotId = text(data.slot, 'Time', 20);
+    const landmark = isPickup ? '' : text(data.landmark, 'Landmark', 150);
+    const pin = isPickup ? '' : text(data.mapLink, 'Map link', 1000);
+    const mapLink = readMapLink(pin);
+    if (pin && !mapLink) refuse('The map link must come from Google Maps. Open your place there, press Share and copy the link.');
     const details = {
       userName: text(data.userName, 'Name', 100, { required: true }),
       deliveryAddress: isPickup ? 'Bakery Pickup' : text(data.deliveryAddress, 'Address', 500, { required: true }),
       deliveryCity: isPickup ? 'Bakery Pickup' : text(data.deliveryCity, 'City', 100, { required: true }),
       deliveryDate: day(data.deliveryDate, now, byStaff ? FAR_DAYS : CUSTOMER_DAYS),
-      deliveryTime: text(data.deliveryTime, 'Time', 60, { required: true }),
+      deliveryTime: text(data.deliveryTime, 'Time', 60, { required: !slotId }),
       specialInstructions: text(data.specialInstructions, 'Note', 2000),
+      ...(landmark ? { landmark } : {}),
+      ...(mapLink ? { mapLink } : {}),
+      ...(data.whatsappUpdates === true ? { whatsappUpdates: true } : {}), // only when the customer said yes
       ...(byStaff ? { bakeryNotes: text(data.bakeryNotes, 'Notes for the baking team', 2000) } : {}),
     };
-    if (!/\d/.test(details.deliveryTime)) refuse('Please enter a time, e.g. 05:30 PM.');
+    if (!slotId && !/\d/.test(details.deliveryTime)) refuse('Please enter a time, e.g. 05:30 PM.');
 
     return inTransaction(async (tx) => {
       const caller = await readCaller(tx, context);
@@ -256,7 +281,19 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
       // A number that was not confirmed with a code is a sign for the bakery to call first
       const phoneVerified = !byStaff && Boolean(phone) && caller.phoneByCode === phone;
       const limit = byStaff ? null : await readDailyLimit(tx, ORDERS_PER_DAY, [`account ${caller.uid}`, ...(phoneVerified ? [] : [`phone ${phone}`])]);
-      const settings = byStaff ? null : (await tx.get(db.collection('settings').doc('global'))).data();
+      const settings = (await tx.get(db.collection('settings').doc('global'))).data();
+      if (area && !findArea(settings, area)) refuse('We do not deliver to this area any more. Please choose your area again.', 'failed-precondition', { reason: 'choose-area' });
+      if (!isPickup && !byStaff && !area && areasOf(settings).length > 0) refuse('Please choose your delivery area. If you do not see a list, please update the app.', 'failed-precondition', { reason: 'choose-area' });
+      // The bakery may type its own time and may put more into a slot than customers can
+      const slot = byStaff && !slotId ? null : chooseSlot(settings, slotId);
+      if (!slot && !details.deliveryTime) refuse('Our delivery times have changed. Please choose a time again.', 'failed-precondition', { reason: 'choose-slot' });
+      if (slot) {
+        details.deliveryTime = slot.label;
+        if (!byStaff && isTooSoon(details.deliveryDate, slot.from, 0.0001, now)) refuse('This time has passed. Please choose a later one.', 'failed-precondition', { reason: 'choose-slot' });
+        if (!byStaff && slot.limit > 0 && await countSlot((query) => tx.get(query), details.deliveryDate, slot.id) >= slot.limit) {
+          refuse(`${slot.label} is full on this day. Please choose another time.`, 'failed-precondition', { reason: 'slot-full' });
+        }
+      }
 
       const products = {};
       for (const item of items) {
@@ -276,9 +313,14 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
         refuse(`Out of stock: ${names}. Please remove it from your cart.`, 'failed-precondition', { reason: 'out-of-stock' });
       }
 
+      if (!byStaff) {
+        const hours = hoursNeeded(settings, items.map((item) => ({ product: products[item.productId], custom: Boolean(item.customization.designImageUrl) })));
+        if (isTooSoon(details.deliveryDate, slot ? slot.from : readTime(details.deliveryTime), hours, now)) tooSoon(hours, now);
+      }
+
       const lines = items.map((item) => (item.productId === undefined ? staffLine(item) : priceLine(item, products[item.productId])));
       const subtotal = lines.reduce((sum, line) => sum + line.total, 0);
-      const deliveryFee = deliveryFeeFor(subtotal, data.fulfillmentType);
+      const deliveryFee = feeFor(settings, subtotal, data.fulfillmentType, area);
       const totalAmount = subtotal + deliveryFee;
       // The customer agreed to the total on the screen; never charge something else silently
       if (data.expectedTotal !== totalAmount) {
@@ -297,6 +339,8 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
         userEmail: byStaff ? '' : caller.email,
         products: lines.map(({ line }) => line),
         fulfillmentType: data.fulfillmentType,
+        ...(area ? { deliveryArea: area } : {}),
+        ...(slot ? { slot: slot.id } : {}),
         paymentMethod: data.paymentMethod,
         subtotal,
         deliveryFee,
@@ -365,6 +409,9 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
       const caller = await readCaller(tx, context);
       const existing = await tx.get(requestRef);
       if (existing.exists) return { requestId: requestRef.id, orderNumber: existing.data().orderNumber };
+      const hours = customLead((await tx.get(db.collection('settings').doc('global'))).data());
+      // A request has a day but no time: the end of that day has to be late enough
+      if (isTooSoon(request.deliveryDate, '23:59', hours, now)) tooSoon(hours, now);
       const limit = await readDailyLimit(tx, REQUESTS_PER_DAY, [`request ${caller.uid}`]);
       const number = await readNumber(tx);
       limit.use();
@@ -449,7 +496,24 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
     };
   };
 
-  return { placeOrder, requestCustomOrder, trackOrder, numberOrder };
+  // Which times of one day are taken, so that nobody chooses one for nothing. No numbers: they
+  // are the bakery's own business. Remembered for half a minute, because anybody may ask.
+  const remembered = new Map();
+  const fullSlots = async (data) => {
+    onlyFields(data, ['date'], 'question');
+    const now = clock();
+    const date = day(data.date, now, CUSTOMER_DAYS);
+    const saved = remembered.get(date);
+    if (saved && now.getTime() - saved.at < 30000) return { full: saved.full };
+    const limited = slotsOf((await db.collection('settings').doc('global').get()).data()).filter((slot) => slot.limit > 0);
+    const counts = await Promise.all(limited.map((slot) => countSlot((query) => query.get(), date, slot.id)));
+    const full = limited.filter((slot, i) => counts[i] >= slot.limit).map((slot) => slot.id);
+    if (remembered.size > 20) remembered.clear();
+    remembered.set(date, { at: now.getTime(), full });
+    return { full };
+  };
+
+  return { placeOrder, requestCustomOrder, fullSlots, trackOrder, numberOrder };
 };
 
 module.exports = { createOrderApi, bakeryDay, normalizePhone, isInStock };

@@ -1,0 +1,64 @@
+// Delivery areas, time slots, preparation time and map links, from Settings (settings/global)
+// and the menu. The app, the website and the admin panel use customer-app/src/utils/delivery.js:
+// keep both files in step (tests/functions/delivery.test.js compares them).
+const { DELIVERY, toNumber } = require('./orderTotals');
+
+const HOUR = 3600000;
+const MAX_LEAD = 120; // customers can choose the next 7 days, so 5 days still leaves a choice
+const CUSTOM_LEAD = 24; // promised in the terms; the owner can change it in Settings
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const listOf = (value) => (Array.isArray(value) ? value : []);
+const areasOf = (settings) => listOf(settings?.deliveryZones)
+  .map((zone) => ({ name: String(zone?.name || '').trim(), fee: Math.max(0, Math.round(toNumber(zone?.fee))), freeAbove: Math.max(0, toNumber(zone?.freeAbove)) }))
+  .filter((zone) => zone.name);
+const findArea = (settings, name) => areasOf(settings).find((zone) => zone.name === name) || null;
+
+// Without a list of areas there is one price for everywhere
+const feeFor = (settings, subtotal, fulfillmentType, areaName) => {
+  if (fulfillmentType === 'pickup') return 0;
+  const { fee, freeAbove } = findArea(settings, areaName) || { fee: DELIVERY.base, freeAbove: DELIVERY.freeAbove };
+  return freeAbove > 0 && subtotal >= freeAbove ? 0 : fee; // 0 means: never free
+};
+
+const clock = (time) => {
+  const [hours, minutes] = time.split(':').map(Number);
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${hours < 12 ? 'AM' : 'PM'}`;
+};
+const slotsOf = (settings) => listOf(settings?.deliverySlots)
+  .filter((slot) => TIME.test(slot?.from) && TIME.test(slot?.to) && slot.from < slot.to)
+  .map(({ from, to, limit }) => ({ id: `${from}-${to}`, from, to, limit: Math.max(0, Math.floor(toNumber(limit))), label: `${clock(from)} - ${clock(to)}` }))
+  .sort((a, b) => a.id.localeCompare(b.id));
+
+const leadHours = (value) => Math.min(MAX_LEAD, Math.max(0, toNumber(value)));
+const customLead = (settings) => ([undefined, null, ''].includes(settings?.customLeadHours) ? CUSTOM_LEAD : leadHours(settings.customLeadHours));
+// `lines`: { product, custom }. The slowest item decides.
+const hoursNeeded = (settings, lines) => Math.max(0, ...lines.map(({ product, custom }) => Math.max(leadHours(product?.leadHours), custom ? customLead(settings) : 0)));
+
+// Pakistan is always 5 hours ahead of UTC
+const moment = (day, time) => Date.parse(`${day}T${time}:00+05:00`);
+// The first time in a text like "5:30 PM", "5 baje" or "10:00 AM - 1:00 PM". When it is not
+// clear, the later meaning counts, so that nobody is refused by mistake.
+const readTime = (text) => {
+  const found = /(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?/i.exec(String(text || ''));
+  let hours = Number(found?.[1]);
+  const minutes = found?.[2] || '00';
+  if (!found || hours > 23 || Number(minutes) > 59) return '23:59';
+  const half = (found[3] || '').toLowerCase();
+  if (half === 'am') hours %= 12;
+  else if (hours < 12) hours += 12;
+  return `${String(hours).padStart(2, '0')}:${minutes}`;
+};
+// `time` as 17:30; use readTime for what somebody has typed
+const isTooSoon = (day, time, hours, now = new Date()) => hours > 0 && moment(day, time) < now.getTime() + hours * HOUR;
+const earliestText = (hours, now = new Date()) => {
+  const there = new Date(Math.ceil((now.getTime() + hours * HOUR) / HOUR) * HOUR + 5 * HOUR);
+  const names = (list, i) => list.split(' ')[i];
+  return `${names('Sunday Monday Tuesday Wednesday Thursday Friday Saturday', there.getUTCDay())}, ${there.getUTCDate()} ${names('January February March April May June July August September October November December', there.getUTCMonth())}, ${clock(`${there.getUTCHours()}:00`)}`;
+};
+
+// A pin from Google Maps, also inside a shared text. Other addresses are refused: the bakery opens this link.
+const MAP_LINK = /https:\/\/(?:maps\.app\.goo\.gl\/[\w-]+|goo\.gl\/maps\/[\w-]+|(?:www\.)?google\.com(?:\.pk)?\/maps[/?@][\w\-.~:/?#@!$&()*+,;=%]*|maps\.google\.com\/(?:maps)?\?[\w\-.~:/?@!$&()*+,;=%]*)/;
+const readMapLink = (text) => { const link = MAP_LINK.exec(String(text || ''))?.[0] || ''; return link.length <= 500 ? link : ''; };
+
+module.exports = { areasOf, customLead, earliestText, feeFor, findArea, hoursNeeded, isTooSoon, leadHours, MAX_LEAD, readMapLink, readTime, slotsOf };

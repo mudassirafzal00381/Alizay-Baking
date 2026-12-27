@@ -11,6 +11,7 @@ const { createProblemApi } = require('./problems');
 const { buildPushMessages, goneTokens, wantsPush } = require('./push');
 const { createSpamGuard } = require('./spam');
 const { createTeamApi } = require('./team');
+const { createVisitApi } = require('./visits');
 
 initializeApp();
 const db = getFirestore();
@@ -32,6 +33,14 @@ const orders = createOrderApi({ db, FieldValue, HttpsError });
 exports.placeOrder = calls.onCall(orders.placeOrder);
 exports.requestCustomOrder = calls.onCall(orders.requestCustomOrder);
 exports.trackOrder = calls.onCall(orders.trackOrder);
+exports.fullSlots = calls.onCall(orders.fullSlots);
+
+/**
+ * Anonymous daily counts of visits. The website asks without loading Firebase, so without App
+ * Check: the numbers are a help, not a proof. Few instances, so that a flood stays cheap. See visits.js.
+ */
+const visits = createVisitApi({ db, FieldValue, HttpsError });
+exports.countStep = here.runWith({ maxInstances: 3 }).https.onCall(visits.countStep);
 
 /** Money that somebody of the bakery has seen in the real account. See payments.js. */
 const payments = createPaymentApi({ db, FieldValue, HttpsError });

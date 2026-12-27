@@ -48,19 +48,21 @@ service cloud.firestore {
     function bakeryFields() {
       return ['orderNumber', 'source', 'channel', 'claimedPlatform', 'appVersion', 'campaign', 'openedAt', 'openedBy',
         'lastChange', 'totalMismatch', 'expectedTotal', 'bakeryNotes', 'customOrderId', 'convertedOrderId',
-        'advanceRequired', 'phoneVerified', 'phoneCheckedBy', 'phoneCheckedAt', 'moneyHeld', 'refunded'];
+        'advanceRequired', 'phoneVerified', 'phoneCheckedBy', 'phoneCheckedAt', 'moneyHeld', 'refunded',
+        'deliveryArea', 'landmark', 'mapLink', 'slot', 'whatsappUpdates'];
     }
 
     match /users/{uid} {
       // What an account may write about itself: never a role or its own block, and not a false email
       function ownFields() {
         return ['uid', 'name', 'email', 'phone', 'address', 'isBlocked', 'createdAt', 'pushToken', 'tokenUpdatedAt', 'orderCount',
-          'readBroadcasts', 'notificationsEnabled', 'offersEnabled'];
+          'readBroadcasts', 'notificationsEnabled', 'offersEnabled', 'whatsappOffers'];
       }
       function fieldsAreFine() {
         let data = request.resource.data;
         return short(data, 'name', 100) && short(data, 'address', 500) && short(data, 'pushToken', 300)
           && (data.get('phone', null) is number || short(data, 'phone', 30))
+          && data.get('whatsappOffers', false) is bool
           && (data.get('orderCount', null) == null || data.orderCount is number)
           && (data.get('readBroadcasts', null) == null || (data.readBroadcasts is list && data.readBroadcasts.join(' ').size() <= 40000));
       }
@@ -91,7 +93,8 @@ service cloud.firestore {
       match /addresses/{id} {
         allow read, delete: if isMe(uid);
         allow create, update: if isMe(uid)
-          && request.resource.data.keys().hasOnly(['fullName', 'phone', 'address', 'city', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['fullName', 'phone', 'address', 'city', 'area', 'landmark', 'mapLink', 'createdAt'])
+          && short(request.resource.data, 'area', 100) && short(request.resource.data, 'landmark', 150) && short(request.resource.data, 'mapLink', 500)
           && request.resource.data.fullName is string && request.resource.data.fullName.size() <= 100
           && request.resource.data.phone is string && request.resource.data.phone.size() <= 20
           && request.resource.data.address is string && request.resource.data.address.size() <= 500
@@ -296,6 +299,9 @@ service cloud.firestore {
     }
     // New roles, blocks, logins and floods, written by the server only
     match /securityEvents/{id} { allow read: if isOwner(); allow write: if false; }
+
+    // How many people visited each day, without names. Written by functions/visits.js only
+    match /visitCounts/{day} { allow read: if isStaff(); allow write: if false; }
 
     // Errors of the app, saved by functions/problems.js without personal data
     match /appProblems/{id} { allow read, delete: if isOwner(); allow create, update: if false; }

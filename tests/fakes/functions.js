@@ -5,6 +5,7 @@ import ordersModule from '../../functions/orders.js';
 import paymentsModule from '../../functions/payments.js';
 import problemsModule from '../../functions/problems.js';
 import teamModule from '../../functions/team.js';
+import visitsModule from '../../functions/visits.js';
 import { state, write, clone, newId, remove, FieldOp, FirebaseError } from './store.js';
 
 export class HttpsError extends Error {
@@ -30,13 +31,17 @@ const docRef = (path) => ({
 });
 const colRef = (path) => ({
   doc: (id) => docRef(`${path}/${id || newId()}`),
-  where: (field, _equals, value) => ({
-    limit: (max) => ({ query: { path, field, value, max } }),
-    get: async () => runQuery({ path, field, value }),
-  }),
+  where: (field, _equals, value) => queryOf({ path, wanted: [[field, value]] }),
 });
-const runQuery = ({ path, field, value, max }) => ({
-  docs: [...state().docs].filter(([key, data]) => key.startsWith(`${path}/`) && key.split('/').length === path.split('/').length + 1 && data[field] === value)
+const queryOf = (query) => ({
+  query,
+  where: (field, _equals, value) => queryOf({ ...query, wanted: [...query.wanted, [field, value]] }),
+  limit: (max) => queryOf({ ...query, max }),
+  select: () => queryOf(query),
+  get: async () => runQuery(query),
+});
+const runQuery = ({ path, wanted, max }) => ({
+  docs: [...state().docs].filter(([key, data]) => key.startsWith(`${path}/`) && key.split('/').length === path.split('/').length + 1 && wanted.every(([field, value]) => data[field] === value))
     .slice(0, max).map(([key]) => snapshot(key)),
 });
 let queue = Promise.resolve(); // one transaction after the other
@@ -54,7 +59,7 @@ export const adminDb = {
           return { exists: data !== undefined, id: ref.id, data: () => clone(data) };
         },
         create: (ref, data) => { changes.push(() => { if (state().docs.has(ref.path)) throw new Error('already exists'); write('add', ref.path, data); }); },
-        set: (ref, data) => { changes.push(() => write('set', ref.path, data)); },
+        set: (ref, data, { merge = false } = {}) => { changes.push(() => write('set', ref.path, data, { merge })); },
         update: (ref, data) => { changes.push(() => write('update', ref.path, data, { merge: true, mustExist: true })); },
         delete: (ref) => { changes.push(() => remove(ref.path)); },
       });
@@ -81,7 +86,7 @@ export const adminAuth = {
 };
 
 const tools = { db: adminDb, auth: adminAuth, FieldValue, HttpsError };
-const api = { ...ordersModule.createOrderApi(tools), ...accountModule.createAccountApi(tools), ...problemsModule.createProblemApi(tools), ...paymentsModule.createPaymentApi(tools), ...teamModule.createTeamApi(tools) };
+const api = { ...ordersModule.createOrderApi(tools), ...accountModule.createAccountApi(tools), ...problemsModule.createProblemApi(tools), ...paymentsModule.createPaymentApi(tools), ...teamModule.createTeamApi(tools), ...visitsModule.createVisitApi(tools) };
 
 export const getFunctions = () => ({ type: 'functions' });
 export const connectFunctionsEmulator = () => {};
