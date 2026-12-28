@@ -20,22 +20,23 @@ const PHONE = '03000000000'; // nobody's number
 // Saved as text inside the document, the way the admin panel saves photos
 const photo = (name) => `data:image/png;base64,${fs.readFileSync(new URL(`../../customer-app/assets/categories/${name}.png`, import.meta.url), 'base64')}`;
 
+// No "Test" in what visitors see (the owner asked, 28 Dec 2026), so also no invented discount
 const MENU = {
   'settings/global': {
     // The bakery's own public details: the sample website shows them (the owner asked, 28 Dec 2026).
     // The address is missing until the owner gives it.
     storeName: 'Alizay Baking', email: 'aleezaybaking@gmail.com', phone: '03061919029', whatsapp: '03336861680',
-    openTime: '09:00', closeTime: '21:00', deliveryAreas: 'Test Area One\nTest Area Two',
+    openTime: '09:00', closeTime: '21:00',
     customPricingTiers: [{ id: 'a', name: 'Standard sponge and cream', price: 1200 }, { id: 'b', name: 'Fondant art', price: 2000 }],
   },
   'categories/birthday': { name: 'Birthday Cakes', emoji: '🎂', status: 'Active', image: photo('chocolate_cake') },
   'categories/wedding': { name: 'Wedding Cakes', emoji: '💍', status: 'Active', image: photo('pink_wedding_cake') },
   'categories/cookies': { name: 'Cookies', emoji: '🍪', status: 'Active', image: photo('cookies') },
   'categories/donuts': { name: 'Donuts', emoji: '🍩', status: 'Active' },
-  'products/chocolate': { name: 'Test Chocolate Cake', category: 'Birthday Cakes', price: 1800, discount: 10, stock: 50, isAvailable: true, featured: true, isFeatured: true, image: photo('chocolate_cake'), description: 'Example product with a discount.', occasion: 'Birthday' },
-  'products/royal': { name: 'Test Wedding Cake', category: 'Wedding Cakes', price: 2500, discount: 0, stock: 50, isAvailable: true, featured: true, isFeatured: true, image: photo('pink_wedding_cake'), description: 'Example product for a large order.' },
-  'products/cookie': { name: 'Test Choco Cookie', category: 'Cookies', price: 200, discount: 0, stock: 100, isAvailable: true, image: photo('cookies'), description: 'Example product at a price per piece.' },
-  'products/donut': { name: 'Test Pink Donut (sold out)', category: 'Donuts', price: 180, discount: 0, stock: 0, isAvailable: false, description: 'Example of a sold out product without a photo.' },
+  'products/chocolate': { name: 'Chocolate Cake', category: 'Birthday Cakes', price: 1800, discount: 0, stock: 50, isAvailable: true, featured: true, isFeatured: true, image: photo('chocolate_cake'), description: 'Chocolate cake for birthdays.', occasion: 'Birthday' },
+  'products/royal': { name: 'Wedding Cake', category: 'Wedding Cakes', price: 2500, discount: 0, stock: 50, isAvailable: true, featured: true, isFeatured: true, image: photo('pink_wedding_cake'), description: 'Pink cake for weddings.' },
+  'products/cookie': { name: 'Choco Cookie', category: 'Cookies', price: 200, discount: 0, stock: 100, isAvailable: true, image: photo('cookies'), description: 'Cookie, price per piece.' },
+  'products/donut': { name: 'Pink Donut', category: 'Donuts', price: 180, discount: 0, stock: 0, isAvailable: false, description: 'Donut with pink icing.' },
   'quick_actions/birthday': { label: 'Birthday', emoji: '🎉', category: 'Birthday Cakes', status: 'Active' },
   'inventory/flour': { item: 'Flour (test)', quantity: '5 kg', threshold: '10 kg' },
 };
