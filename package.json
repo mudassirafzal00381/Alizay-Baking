@@ -18,6 +18,7 @@
     "check:live": "node tools/launch/check-live.js",
     "check:secrets": "node tools/security/secrets.js",
     "staging:fill": "node tools/staging/fill.js",
+    "staging:menu": "node tools/staging/menu.js",
     "tools:install": "npm --prefix tools/firebase ci",
     "firebase": "node tools/firebase/run.js"
   },

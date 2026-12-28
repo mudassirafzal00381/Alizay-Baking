@@ -52,7 +52,7 @@ Us window ko kaam ke baad band kar dein.
 
 Stage 5 ke rules yahan 27 Dec 2026 ko publish hue (asal bakery par abhi Stage 1 wale hain). `firestore.rules` badle to yahan bhi dobara publish karein.
 
-Test menu aur 3 test accounts (Owner, Staff, Customer): `npm run staging:fill`. Dobara chalane par menu wapas shuru wali haalat mein aata hai. Emails aur passwords `staging-accounts.local` mein hain, jo git mein nahi jati. **Yeh file kisi ko na bhejein.**
+Dukan ki settings aur 3 test accounts (Owner, Staff, Customer): `npm run staging:fill`. Asli menu (products aur categories) ki copy: `npm run staging:menu`. Yeh asli database ko sirf parhta hai; asli menu badle to dobara chalayein. Emails aur passwords `staging-accounts.local` mein hain, jo git mein nahi jati. **Yeh file kisi ko na bhejein.**
 
 Admin panel staging par: `$env:DATABASE = "staging"; npm run dev`. Website: `$env:DATABASE = "staging"; npm --prefix website run dev`. App: `customer-app` mein `$env:EXPO_PUBLIC_DATABASE = "staging"; npx expo start`.
 

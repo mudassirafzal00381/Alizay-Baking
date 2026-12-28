@@ -27,7 +27,7 @@ Jo cheez khali ho, website par nahi dikhti. Koi cheez khud se nahi banayi gayi. 
 
 ## Muft namoona: Netlify (test menu)
 
-Doosron ko dikhane ke liye. Menu **staging** wala hai, order nahi lagte, Google mein nahi aata. 28 Dec 2026 se malik ke kehne par "Sample website" ki line nahi hai, aur phone, WhatsApp, email asli hain (`tools/staging/fill.js`). Is liye customer ko pata nahi chalta ke order nahi lagta: checkout par "No answer from the bakery" aur WhatsApp ka link aata hai. Settings `netlify.toml` mein hain, Netlify unhein khud parhta hai.
+Doosron ko dikhane ke liye. Menu asli menu ki **copy** hai (`npm run staging:menu`, khud nahi badalta), order nahi lagte, Google mein nahi aata. 28 Dec 2026 se malik ke kehne par "Sample website" ki line nahi hai, aur phone, WhatsApp, email asli hain (`tools/staging/fill.js`). Is liye customer ko pata nahi chalta ke order nahi lagta: checkout par "No answer from the bakery" aur WhatsApp ka link aata hai. Settings `netlify.toml` mein hain, Netlify unhein khud parhta hai.
 
 1. [app.netlify.com](https://app.netlify.com) par **GitHub se login** karein, **Free** plan. Card na dein.
 2. **Add new project > Import an existing project > GitHub**, aur sirf `Alizay-Baking` repo ki ijazat dein.
