@@ -46,7 +46,7 @@ export const checkLive = async ({ database, site, admin, request = fetch }) => {
     const answer = await ask(new URL(path, base).href);
     const text = await answer.text();
     say(answer.ok, answer.ok ? `${name} opens: ${path}` : `${name} does not open ${path}: ${answer.status}`);
-    if (database === 'production' && /Test database/.test(text)) say(false, `${name} uses the TEST database`);
+    if (database === 'production' && /Test database|name="shop-database" content="(?!production")/.test(text)) say(false, `${name} uses the TEST database`);
     if (path === '/' && answer.ok) {
       const missing = ['content-security-policy', 'x-content-type-options', 'strict-transport-security'].filter((header) => !answer.headers.get(header));
       say(missing.length === 0, missing.length ? `${name} has no protection for the browser: ${missing.join(', ')}` : `${name} protects the browser`);

@@ -23,6 +23,8 @@ export const metadata = {
   openGraph: { siteName: 'Alizay Baking', locale: 'en_PK', type: 'website', images: ['/share.jpg'] },
   robots: IN_GOOGLE ? {} : { index: false, follow: false },
   formatDetection: { telephone: false },
+  // Not visible. tools/launch/check-live.js reads it, so that the real website never uses the test database unnoticed
+  other: { 'shop-database': process.env.SHOP_DATABASE || 'unknown' },
 };
 export const viewport = { width: 'device-width', initialScale: 1, themeColor: '#ffc2d4' };
 

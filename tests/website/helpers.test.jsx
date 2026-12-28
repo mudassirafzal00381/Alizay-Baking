@@ -81,8 +81,9 @@ it('finds a product again from its address, whatever its name and id are', () =>
   }
 });
 
-it('says that it is a test, but never on the real website', () => {
-  expect(render(<TestBanner database="staging" />).container.textContent).toBe('Sample website, orders are not delivered. Test database (staging)');
+it('says that it is a test only on this computer, not on the online sample or the real website', () => {
+  expect(render(<TestBanner database="staging" />).container.textContent).toBe('');
+  expect(render(<TestBanner database="local" />).container.textContent).toBe('Test database (local)');
   expect(render(<TestBanner database="production" />).container.textContent).toBe('');
 });
 

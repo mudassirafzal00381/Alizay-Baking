@@ -28,6 +28,8 @@ it('finds open data without showing it, a missing function and the test database
   expect(JSON.stringify(open.results)).not.toContain('Sara');
   expect(wrong(await run({ missing: 'placeOrder' }))).toMatch(/"placeOrder" is not right: 404/);
   expect(wrong(await run({ page: 'Test database (staging)' }))).toMatch(/uses the TEST database/);
+  expect(wrong(await run({ page: '<meta name="shop-database" content="staging"/>' }))).toMatch(/uses the TEST database/);
+  expect(wrong(await run({ page: '<meta name="shop-database" content="production"/>' }))).toBe('');
 });
 it('only reads, and sends empty questions', async () => {
   const { request } = await run();

@@ -22,7 +22,9 @@ const photo = (name) => `data:image/png;base64,${fs.readFileSync(new URL(`../../
 
 const MENU = {
   'settings/global': {
-    storeName: 'Alizay Baking (TEST)', email: 'shop@example.test', phone: PHONE, whatsapp: PHONE, address: 'Test address, not a real shop',
+    // The bakery's own public details: the sample website shows them (the owner asked, 28 Dec 2026).
+    // The address is missing until the owner gives it.
+    storeName: 'Alizay Baking', email: 'aleezaybaking@gmail.com', phone: '03061919029', whatsapp: '03336861680',
     openTime: '09:00', closeTime: '21:00', deliveryAreas: 'Test Area One\nTest Area Two',
     customPricingTiers: [{ id: 'a', name: 'Standard sponge and cream', price: 1200 }, { id: 'b', name: 'Fondant art', price: 2000 }],
   },

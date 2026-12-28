@@ -1,5 +1,6 @@
-// Reminds everyone that this is not the real bakery, like in the app and the admin panel
-const TestBanner = ({ database = process.env.SHOP_DATABASE }) => (database === 'production' ? null : (
-  <p className="test-banner">{database === 'staging' && 'Sample website, orders are not delivered. '}Test database ({database})</p>
+// Reminds the developer that this is the test database on this computer.
+// Not on the online sample (staging): the owner asked for it without this line on 28 Dec 2026.
+const TestBanner = ({ database = process.env.SHOP_DATABASE }) => (database !== 'local' ? null : (
+  <p className="test-banner">Test database ({database})</p>
 ));
 export default TestBanner;
