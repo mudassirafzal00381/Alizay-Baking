@@ -7,12 +7,19 @@ import { pathToFileURL } from 'node:url';
 import { initializeApp } from 'firebase/app';
 import { getAuth, signInWithEmailAndPassword } from 'firebase/auth';
 import { collection, deleteDoc, doc, getDocs, getFirestore, setDoc } from 'firebase/firestore/lite';
+import { isCake } from '../../customer-app/src/utils/pricing.js';
 import { chooseProject } from '../../src/firebase/environments.js';
 
 // Stars only come from real reviews, so stored numbers are left behind. The category of one
 // cake is misspelled in the real menu; corrected here, or it is missing from its category.
+// Cakes are sold by the pound, but the real menu has the price of the whole two pound cake at
+// those that cost 2,800 (the owner, 28 Dec 2026). When the real menu is corrected, this does nothing.
+const TWO_POUNDS = 2800;
 export const cleanCopy = ({ rating, reviewCount, ...item }) => ({
-  ...item, ...(item.category === 'weednig cakes' ? { category: 'wedding cakes' } : {}),
+  ...item,
+  ...(item.category === 'weednig cakes' ? { category: 'wedding cakes' } : {}),
+  ...(isCake(item.category) && Number(item.price) === TWO_POUNDS
+    ? { price: TWO_POUNDS / 2, description: String(item.description || '').replace(/\s*\(2 pounds?\)/i, '') } : {}),
 });
 
 const copyMenu = async () => {
