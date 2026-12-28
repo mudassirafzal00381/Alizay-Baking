@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { initializeApp } from 'firebase/app';
 import { getAuth, signInWithEmailAndPassword } from 'firebase/auth';
 import { collection, deleteDoc, doc, getDocs, getFirestore, setDoc } from 'firebase/firestore/lite';
-import { isCake } from '../../customer-app/src/utils/pricing.js';
+import totals from '../../functions/orderTotals.js'; // the server's own rules
 import { chooseProject } from '../../src/firebase/environments.js';
 
 // Stars only come from real reviews, so stored numbers are left behind. The category of one
@@ -18,7 +18,7 @@ const TWO_POUNDS = 2800;
 export const cleanCopy = ({ rating, reviewCount, ...item }) => ({
   ...item,
   ...(item.category === 'weednig cakes' ? { category: 'wedding cakes' } : {}),
-  ...(isCake(item.category) && Number(item.price) === TWO_POUNDS
+  ...(totals.isCake(item.category) && Number(item.price) === TWO_POUNDS
     ? { price: TWO_POUNDS / 2, description: String(item.description || '').replace(/\s*\(2 pounds?\)/i, '') } : {}),
 });
 
