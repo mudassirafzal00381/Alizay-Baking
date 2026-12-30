@@ -326,7 +326,7 @@ No migration: only new collections and fields, all of them optional. **The new `
 
 - Unit tests: functions and website 616, admin 211, app 168 passed. Rules and server in the emulators: 1135 passed. Lint, secret check, admin and website build: fine.
 - New: `tests/website/proof.test.jsx`, `tests/admin/ourWork.test.jsx`, and `similarCake` in `tests/e2e/website.js`.
-- Eighteen rules were broken on purpose. Seventeen were noticed at once; for the other one (two bestsellers must not hide the rest of the menu) the test was made stricter, and then it failed as it should.
+- Seventeen rules were broken on purpose. Sixteen were noticed at once; for the other one (two bestsellers must not hide the rest of the menu) the test was made stricter, and then it failed as it should.
 - Crawler: website 84 pages and 3 test orders, admin 100 pages, app 70 screens on the small phone: no problem.
 - One app test ran into its time limit once, while other tests were running. It passed on its own and in the complete run afterwards.
 - Not tested: real phones, real photos, the load test, the live website and servers.
