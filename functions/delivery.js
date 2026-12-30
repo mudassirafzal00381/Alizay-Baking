@@ -1,7 +1,7 @@
 // Delivery areas, time slots, preparation time and map links, from Settings (settings/global)
 // and the menu. The app, the website and the admin panel use customer-app/src/utils/delivery.js:
 // keep both files in step (tests/functions/delivery.test.js compares them).
-const { DELIVERY, toNumber } = require('./orderTotals');
+const { oneFee, toNumber } = require('./orderTotals');
 
 const HOUR = 3600000;
 const MAX_LEAD = 720; // 30 days
@@ -19,7 +19,7 @@ const findArea = (settings, name) => areasOf(settings).find((zone) => zone.name 
 // Without a list of areas there is one price for everywhere
 const feeFor = (settings, subtotal, fulfillmentType, areaName) => {
   if (fulfillmentType === 'pickup') return 0;
-  const { fee, freeAbove } = findArea(settings, areaName) || { fee: DELIVERY.base, freeAbove: DELIVERY.freeAbove };
+  const { fee, freeAbove } = findArea(settings, areaName) || oneFee(settings);
   return freeAbove > 0 && subtotal >= freeAbove ? 0 : fee; // 0 means: never free
 };
 

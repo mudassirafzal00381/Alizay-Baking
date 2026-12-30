@@ -3,7 +3,7 @@ import Products from '../../components/Products';
 import { getShop } from '../../lib/shop';
 import { pageInfo } from '../../lib/site';
 
-export const metadata = pageInfo({ title: 'Offers', path: '/offers', description: 'Products with a lower price at the moment, and free delivery.' });
+export const metadata = pageInfo({ title: 'Offers', path: '/offers', description: 'Products with a lower price at the moment.' });
 
 const Offers = async () => {
   const { products } = await getShop();

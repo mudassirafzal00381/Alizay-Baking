@@ -20,22 +20,26 @@ const fillConversion = (values = {}) => {
 };
 
 describe('custom orders', () => {
-  const openForm = async (docs = { 'customOrders/req00001': request() }) => {
+  const openForm = async (docs = { 'customOrders/req00001': request() }, ready = true) => {
     await openPage('/custom-orders', { docs });
     fireEvent.click(screen.getByTitle('View Specs & Media'));
     fireEvent.click(screen.getByText(/Convert to Formal Order/));
+    if (ready) await waitFor(() => expect(screen.getByText('Confirm & Create Order').closest('button')).toBeEnabled());
   };
 
   it('creates one order on a double-click, also without a chat', async () => {
-    await openForm();
+    await openForm(undefined, false);
     fillConversion({ 'Notes for the baking team': 'No nuts' });
     const button = screen.getByText('Confirm & Create Order');
+    fireEvent.click(button); // too early: the charge is not there yet
+    await waitFor(() => expect(button.closest('button')).toBeEnabled());
+    expect(listData('orders')).toHaveLength(0);
     fireEvent.click(button);
     fireEvent.click(button);
     await waitFor(() => expect(window.alert).toHaveBeenCalledWith('Order created successfully!'));
     const orders = listData('orders');
     expect(orders).toHaveLength(1);
-    expect(orders[0]).toMatchObject({ totalAmount: 5150, deliveryFee: 150, bakeryNotes: 'No nuts', customOrderId: 'req00001', status: 'confirmed' });
+    expect(orders[0]).toMatchObject({ totalAmount: 5300, deliveryFee: 300, bakeryNotes: 'No nuts', customOrderId: 'req00001', status: 'confirmed' });
     // the customer app hides a request that has this field
     expect(getData('customOrders/req00001').convertedOrderId).toBe(orders[0].id);
     expect(getData('chats/chat_u1')).toMatchObject({ userId: 'u1', userUnread: 1 });

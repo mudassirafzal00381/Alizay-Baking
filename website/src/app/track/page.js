@@ -1,4 +1,3 @@
-import { accountLines } from '../../components/Advance';
 import TrackForm from '../../components/TrackForm';
 import { whatsappLink } from '../../lib/contact';
 import { getShop } from '../../lib/shop';
@@ -12,7 +11,7 @@ const Track = async ({ searchParams }) => {
   return (
     <div className="band narrow">
       <h1>Track your order</h1>
-      <TrackForm key={number} number={number} whatsapp={whatsappLink(settings)} accounts={accountLines(settings)} />
+      <TrackForm key={number} number={number} whatsapp={whatsappLink(settings)} />
     </div>
   );
 };

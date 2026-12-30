@@ -1,7 +1,7 @@
 // Price helpers shared by the product, cart, checkout and order screens.
 // Keep the rules in step with functions/orderTotals.js, which re-checks totals.
 
-import { DELIVERY_CHARGES } from '../constants/orderConstants';
+import { DELIVERY_CHARGES } from '../constants/orderConstants.js';
 
 // Turn any saved price value into a safe number (missing or bad values become 0)
 export const toNumber = (value) => {
@@ -38,13 +38,16 @@ export const getItemUnitPrice = (item) => {
 // Price of a full cart/order line, in whole rupees
 export const getItemTotal = (item) => Math.round(getItemUnitPrice(item) * toNumber(item.quantity));
 
-// Subtotal, delivery fee and total. Each line is rounded first so that the
+// The one delivery price while there is no list of areas, from Settings. freeAbove 0 means: never free.
+const amountOr = (value, usual) => (['', null, undefined].includes(value) || !Number.isFinite(Number(value)) ? usual : Math.max(0, Math.round(Number(value))));
+export const oneFee = (settings) => ({ fee: amountOr(settings?.deliveryFee, DELIVERY_CHARGES.base), freeAbove: amountOr(settings?.deliveryFreeAbove, DELIVERY_CHARGES.freeAbove) });
+
+// Subtotal and number of things. The delivery fee is added at the checkout (feeFor). Each line is rounded first so that the
 // lines shown to the customer always add up to the bill.
 export const calculateCartTotals = (items) => {
   const subtotal = items.reduce((sum, item) => sum + getItemTotal(item), 0);
   const itemCount = items.reduce((sum, item) => sum + toNumber(item.quantity), 0);
-  const deliveryFee = itemCount === 0 || subtotal >= DELIVERY_CHARGES.freeAbove ? 0 : DELIVERY_CHARGES.base;
-  return { subtotal, deliveryFee, discount: 0, total: subtotal + deliveryFee, itemCount };
+  return { subtotal, discount: 0, itemCount };
 };
 
 // How much has to be paid before the bakery starts, set by the owner in Settings.

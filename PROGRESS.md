@@ -22,12 +22,14 @@ Live website: https://alizay-baking.netlify.app
 
 - [x] **Phase 2:** event booking: dates, preparation time, closed days, advance, guests (30 December 2026). The code is ready on the branch `website-phase-2`; **not online yet** (see "Phase 2" below)
 
+- [x] **Phase 3:** the same facts everywhere: contact, delivery, questions, policies (30 December 2026). The code is ready on the branch `website-phase-3`; **not online yet**, the saved contact details are **not changed yet**, and Terms, Refunds and Privacy **wait for the owner's approval** (see "Phase 3" below)
+
 The owner has not described the later phases yet. This list is **only a proposal**.
 
 - [ ] the bakery's own photos
 - [ ] product page: smallest weight, flavours, sizes, ingredients and allergens from the owner
 - [ ] occasions: birthday, wedding, Umrah, graduation, and a way to find them
-- [ ] delivery areas and charges, policies, payment accounts, trust
+- [ ] trust: real reviews, food licence
 - [ ] real orders: Blaze plan, server, backup, real database
 - [ ] full test on real phones, own domain, Google, launch
 
@@ -181,4 +183,48 @@ They are in the code (`USUAL` in `functions/delivery.js` and its twin, `advanceF
 - Unit tests: functions and website 422, app 167, admin 187 passed. Rules and server in the emulators: 1050 passed. Lint, secret check, admin and website build: fine.
 - The owner's list is in `tests/functions/booking.test.js` and `tests/website/booking.test.jsx`: same-day custom cake, wedding 60 days ahead, mixed cart, closed date, guest, pickup, delivery, changed price and date. With the old server code 23 of the 31 server tests failed, as they should.
 - Crawler: website 60 pages and 3 test orders, admin 95 pages, app 70 screens (small phone only). Admin and app: no problem. Website: again three connection messages of Firebase while an account was being deleted, as in Phase 1; cause still not examined.
+- Not tested: real phones, sending on WhatsApp, the load test, the live website and servers.
+
+## Phase 3: the same facts everywhere
+
+### Decided by the owner (30 December 2026)
+
+| What | Value | Where to change it |
+| --- | --- | --- |
+| Calls and WhatsApp | one number for both, 0306 1919029 | Settings (needs the database change below) |
+| Email | aleezaybaking@gmail.com is right | Settings |
+| Answers on WhatsApp | 8 AM to 10 PM, every day | Settings > When You Answer Customers |
+| Delivery | PKR 300 everywhere in Muzaffargarh, never free | Settings > Delivery Charge, Free Delivery From; or a list of areas |
+| Venue | delivery only, no setup | `shopFacts.js` |
+| Servings | 4 to 6 people per pound | `shopFacts.js` |
+| Cancelling | free until confirmed; after that final, the advance is not paid back | `shopFacts.js` |
+| Changes after confirmation | until 12 hours before, all cakes | `shopFacts.js` |
+| Eid and busy days | order 2 to 3 days ahead | `shopFacts.js` |
+| Tasting | not offered. Cream, fondant and eggless: yes | `shopFacts.js` |
+| Payment accounts | not on the website or in the app, only in a message | Settings, used by "Message to customer" |
+
+### How it works now
+
+- **One source:** what the owner changes is in Firestore `settings/global`; the code has the values above while a field is empty. Everything else that the bakery promises is in `customer-app/src/utils/shopFacts.js`, with the sentences themselves. Contact, FAQ, Delivery, Checkout, Terms, Refunds and the app's FAQ and Terms use them.
+- **Delivery price:** decided by the server (`oneFee` in `functions/orderTotals.js`), from the same Settings.
+- **Contact form:** writes a message and opens WhatsApp or the email program. Nothing is sent to or saved by the website.
+- **Payment accounts:** the website does not read this field any more. The database itself lets everybody read `settings/global`, as before: do not enter anything there that must stay secret.
+- **Outside Muzaffargarh:** the texts ask customers to write first. The checkout does not refuse another city, because names are spelled in many ways; staff sees the address before confirming.
+
+### Written by us, to be checked by the owner
+
+- "Minimum order: None" in the delivery table (the checkout has none).
+- Fondant or cream, keeping and carrying a cake (fridge, not more than 2 hours outside, less in heat).
+- Terms, Refunds and Privacy, in force from 1 January 2027 (`POLICY_DATE`). They are a draft, not legal advice. Change the date if they go online later.
+
+### Changing the saved contact details
+
+`npm run catalog -- plan staging contact` (or `production`) shows the changes and writes nothing; `apply` saves a backup first and prints the command for `undo`. Rules: `tools/catalog/contact.js`. Test database: WhatsApp number, Instagram, Facebook. Real database: these, plus email and address, which are empty there.
+
+### Tests (30 December 2026)
+
+- Unit tests: functions and website 434, app 166, admin 189 passed. Rules and server in the emulators: 1050 passed. Lint, secret check, admin and website build: fine.
+- `tests/website/facts.test.jsx` reads Contact, FAQ, Delivery, Terms, Refunds and Privacy and compares the facts, with the usual and with changed Settings. Four rules were switched off on purpose (delivery charge missing in the custom order form, account only while an advance is open, empty contact form, website asking for the accounts): each time a test failed, as it should.
+- Found by a test and corrected: a custom order saved very quickly in the admin panel would have had no delivery charge.
+- Crawler: website 60 pages and 3 test orders, no problem (the Firebase messages of Phases 1 and 2 did not come back; one earlier run was useless because the computer went to sleep). App 70 screens on the small phone, no problem. Admin 95 pages, no problem.
 - Not tested: real phones, sending on WhatsApp, the load test, the live website and servers.

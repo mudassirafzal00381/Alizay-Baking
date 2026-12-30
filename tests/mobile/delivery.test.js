@@ -29,7 +29,7 @@ const open = async (settings = SHOP, product = COOKIE) => {
   type(/03/, '0300-1234567');
   if (settings.deliveryZones) await screen.findByText('Saddar');
   type(/street|house/i, 'House 1');
-  type(/city|lahore|karachi/i, 'Lahore');
+  type(/muzaffargarh/i, 'Lahore');
 };
 beforeEach(() => { toasts.length = 0; });
 

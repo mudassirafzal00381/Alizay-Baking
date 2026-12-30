@@ -5,6 +5,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { POLICY_DATE } from '../../utils/shopFacts';
 import COLORS from '../../constants/colors';
 import { SIZES } from '../../constants/theme';
 import { useShopSettings } from '../../hooks/useShopSettings';
@@ -34,12 +35,12 @@ export default function PrivacyScreen() {
       {/* Scrollable Privacy Policy text sections */}
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Policy last updated date */}
-        <Text style={styles.lastUpdated}>Last Updated: Dec 27, 2026</Text>
+        <Text style={styles.lastUpdated}>In force from {POLICY_DATE}</Text>
 
         {/* Section 1: What personal details the app collects */}
         <Text style={styles.heading}>1. Data Collection</Text>
         <Text style={styles.paragraph}>
-          We collect personal information necessary to process your orders and provide a seamless experience. This includes your name, email address, phone number, and delivery address with the landmark and map link, if you add them. If you allow notifications, we save a device push token to send you order updates. Pictures reach us only when you choose or take one yourself.
+          We collect personal information necessary to process your orders and provide a seamless experience. This includes your name, email address, phone number, and delivery address with the landmark and map link, if you add them. If you allow notifications, we save a device push token to send you order updates. Pictures reach us only when you choose or take one yourself. We also keep what you ordered, your reviews, your messages in the chat, and what you paid: the amount, the way and the transaction ID, never a card number, OTP or PIN.
           {"\n"}{"\n"}You can see the menu and the prices without an account.
           {"\n"}{"\n"}When the app has an error, it sends us the kind of error, the place in the app, the phone system and the app version. This report contains nothing about you.
           {"\n"}{"\n"}We count how many people open the app, look at a product, the cart and the checkout. These are only daily numbers, without anything about you or your phone except whether it is Android or iPhone.
@@ -72,7 +73,7 @@ export default function PrivacyScreen() {
         <Text style={styles.heading}>5. Your Rights</Text>
         <Text style={styles.paragraph}>
           You can see and change your details in the Account tab. You can delete your account yourself, in the app under Account, Delete My Account, or on our website. This removes your login, name, email, phone number, addresses, favourites, chat, pictures, reviews and custom cake requests.
-          {"\n"}{"\n"}We keep the bills of your orders for six years, because the tax laws of Pakistan ask for it, but without your name, phone number, email and address. An order that is still open keeps your details until it is finished.
+          {"\n"}{"\n"}We keep the bills of your orders, with what was paid for them, for six years, because the tax laws of Pakistan ask for it, but without your name, phone number, email and address. An order that is still open keeps your details until it is finished.
           {"\n"}{"\n"}Our safety copies of the database are deleted by themselves after 14 weeks at the latest.
         </Text>
 

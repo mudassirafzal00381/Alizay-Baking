@@ -1,5 +1,5 @@
 // The bakery's own details from the admin panel (settings/global), live: phone numbers,
-// official payment accounts and the rules for an advance.
+// the rules for an advance.
 import { useEffect, useState } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase/config';

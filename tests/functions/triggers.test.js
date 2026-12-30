@@ -84,7 +84,7 @@ describe('total of a new order', () => {
   beforeEach(() => { docs.products = { p: { price: 100, category: 'Cookies' } }; });
 
   it('marks only orders with a wrong total', async () => {
-    const good = order(350);
+    const good = order(500);
     const bad = order(1);
     const agreed = order(1, { customOrderId: 'r1' });
     const server = order(1, { source: 'android' }); // priced by placeOrder
@@ -92,7 +92,7 @@ describe('total of a new order', () => {
     expect(good.ref.update).not.toHaveBeenCalled();
     expect(agreed.ref.update).not.toHaveBeenCalled();
     expect(server.ref.update).not.toHaveBeenCalled();
-    expect(bad.ref.update).toHaveBeenCalledWith({ totalMismatch: true, expectedTotal: 350 });
+    expect(bad.ref.update).toHaveBeenCalledWith({ totalMismatch: true, expectedTotal: 500 });
   });
 });
 

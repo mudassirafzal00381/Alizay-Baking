@@ -213,7 +213,7 @@ describe('advance settings', () => {
     expect(screen.getByText(/No account is entered yet/)).toBeVisible();
     await type(user, screen.getByLabelText('Advance in Percent'), '40');
     await type(user, screen.getByLabelText('For Orders From (PKR)'), '3000');
-    await user.type(screen.getByLabelText(/Official Payment Accounts/), 'Example Bank');
+    await user.type(screen.getByLabelText(/Payment Accounts for Your Messages/), 'Example Bank');
     await user.click(screen.getByRole('button', { name: 'Save Settings' }));
     await waitFor(() => expect(getData('settings/global')).toMatchObject({ advancePercent: 40, advanceFrom: 3000, advanceForCustom: true, paymentAccounts: 'Example Bank' }));
     expect(callsTo('set', 'settings/global').length).toBeGreaterThan(0);

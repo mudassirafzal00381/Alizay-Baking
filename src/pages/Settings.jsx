@@ -7,6 +7,8 @@ import DeliverySettings from '../components/DeliverySettings';
 import { prepareDelivery } from '../utils/deliverySettings';
 import MobileAppSettings from '../components/MobileAppSettings';
 import SecuritySettings from '../components/SecuritySettings';
+import { FACTS } from '../../customer-app/src/utils/shopFacts.js';
+import { readMapLink } from '../../customer-app/src/utils/delivery.js';
 import { parsePrice } from '../utils/format';
 import { Save, Loader2, Plus, Trash2, LogOut } from 'lucide-react';
 
@@ -24,6 +26,7 @@ const DEFAULT_SETTINGS = {
   instagram: '',
   facebook: '',
   address: '',
+  mapsLink: '',
   foodLicence: '',
   deliveryAreas: '',
   playStoreLink: '',
@@ -35,6 +38,8 @@ const DEFAULT_SETTINGS = {
   currency: 'PKR',
   openTime: '09:00',
   closeTime: '21:00',
+  replyFrom: FACTS.replyFrom,
+  replyTo: FACTS.replyTo,
   customPricingTiers: []
 };
 
@@ -57,6 +62,7 @@ const getInitialSettings = (saved) => ({
 // Only write here what is true: the website shows it as it is
 const WEBSITE_FIELDS = [
   { key: 'address', label: 'Bakery Address', example: 'House, street, area, city', rows: 2 },
+  { key: 'mapsLink', label: 'Google Maps Link of the Bakery', example: 'https://maps.app.goo.gl/... (empty: a search for the address)' },
   { key: 'foodLicence', label: 'Food Licence Number', example: 'From your food authority licence' },
   { key: 'deliveryAreas', label: 'Delivery Areas Without Charges (one per line)', example: 'One area per line', rows: 4 },
   { key: 'playStoreLink', label: 'Google Play Link', example: 'https:// (when the app is published)' },
@@ -82,6 +88,7 @@ const prepareSettings = (form) => {
   for (const [key, label] of [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['playStoreLink', 'Google Play'], ['appStoreLink', 'App Store']]) {
     if (text(key) && !isWebLink(text(key))) return { problem: `The ${label} link must start with https://` };
   }
+  if (text('mapsLink') && readMapLink(text('mapsLink')) !== text('mapsLink')) return { problem: 'The Google Maps link must start with https://maps.app.goo.gl/ or https://www.google.com/maps' };
   const percent = text('advancePercent') === '' ? 0 : Number(text('advancePercent'));
   const from = text('advanceFrom') === '' ? 0 : Number(text('advanceFrom'));
   if (!Number.isInteger(percent) || percent < 0 || percent > 100) return { problem: 'The advance must be a whole number from 0 to 100 percent.' };
@@ -98,7 +105,7 @@ const prepareSettings = (form) => {
     if (price === null) return { problem: `Please enter a price above 0 for "${name}".` };
     tiers.push({ ...tier, name, price });
   }
-  const cleaned = Object.fromEntries(['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook', 'address', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink', 'paymentAccounts'].map(key => [key, text(key)]));
+  const cleaned = Object.fromEntries(['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook', 'address', 'mapsLink', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink', 'paymentAccounts'].map(key => [key, text(key)]));
   return { data: { ...form, ...cleaned, ...delivery, advancePercent: percent, advanceFrom: from, advanceForCustom: form.advanceForCustom === true, customPricingTiers: tiers } };
 };
 
@@ -159,6 +166,7 @@ const Settings = () => {
     try {
       await setDoc(doc(db, 'settings', 'global'), data, { merge: true });
       queryClient.setQueryData(['settings'], data);
+      queryClient.invalidateQueries({ queryKey: ['order_shop'] });
       setEdited(null);
       alert('Settings saved successfully!');
     } catch (err) {
@@ -334,6 +342,16 @@ const Settings = () => {
             </div>
           </div>
 
+          <div style={{ marginBottom: '2rem' }}>
+            <h3 style={{ marginBottom: '0.5rem' }}>When You Answer Customers</h3>
+            <p style={{ marginBottom: '1rem', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>Shown on the Contact page.</p>
+            <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+              {[['replyFrom', 'Answers from'], ['replyTo', 'Answers until']].map(([key, label]) => (
+                <input key={key} type="time" aria-label={label} value={settings[key] || FACTS[key]} onChange={(e) => setSettings({ ...settings, [key]: e.target.value })} className="glass" style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--glass-border)' }} />
+              ))}
+            </div>
+          </div>
+
           <DeliverySettings settings={settings} setSettings={setSettings} />
 
           <div style={{ marginBottom: '2rem', marginTop: '2rem', borderTop: '1px solid var(--glass-border)', paddingTop: '2rem' }}>
@@ -420,7 +438,7 @@ const Settings = () => {
 
           <div style={{ marginBottom: '2rem', borderTop: '1px solid var(--glass-border)', paddingTop: '2rem' }}>
             <h3 style={{ marginBottom: '0.5rem' }}>Advance Payment</h3>
-            <p style={{ marginBottom: '1rem', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>Protects you from fake orders. Customers see the advance before they order, and pay it to the accounts below.</p>
+            <p style={{ marginBottom: '1rem', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>Protects you from fake orders. Customers see the advance before they order, before the bakery starts.</p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
               {[['advancePercent', 'Advance in Percent', 'e.g. 50'], ['advanceFrom', 'For Orders From (PKR)', 'Empty: not by amount']].map(([key, label, example]) => (
                 <label key={key} style={{ fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>{label}
@@ -432,10 +450,11 @@ const Settings = () => {
               <input type="checkbox" checked={settings.advanceForCustom === true} onChange={(e) => setSettings({ ...settings, advanceForCustom: e.target.checked })} />
               For every custom cake too
             </label>
-            <label style={{ display: 'block', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>Official Payment Accounts (one per line)
+            <label style={{ display: 'block', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>Payment Accounts for Your Messages (one per line)
               <textarea rows={3} maxLength={600} value={settings.paymentAccounts || ''} placeholder={'Bank, account title, IBAN\nJazzCash or Easypaisa, account title, number'} onChange={(e) => setSettings({ ...settings, paymentAccounts: e.target.value })} className="glass" style={{ width: '100%', marginTop: '0.5rem', padding: '0.75rem', border: '1px solid var(--glass-border)', borderRadius: '8px', outline: 'none', font: 'inherit' }} />
             </label>
-            {!String(settings.paymentAccounts || '').trim() && <p style={{ marginTop: '0.4rem', fontSize: '0.85rem', color: '#b45309' }}>No account is entered yet. Until then customers read that you tell them the account when you confirm the order.</p>}
+            <p style={{ marginTop: '0.4rem', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>The website and the app do not show them. They are in the ready message &quot;Message to customer&quot; and in the chat, as long as the advance is open.</p>
+            {!String(settings.paymentAccounts || '').trim() && <p style={{ marginTop: '0.4rem', fontSize: '0.85rem', color: '#b45309' }}>No account is entered yet: write it into the message yourself.</p>}
           </div>
 
           <button className="btn btn-primary" style={{ marginTop: '1rem' }} onClick={handleSave} disabled={isSaving}>

@@ -3,6 +3,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import orderTotals from '../../functions/orderTotals.js';
 import push from '../../functions/push.js';
+import { feeFor } from '../../customer-app/src/utils/delivery.js';
+import { oneFee } from '../../customer-app/src/utils/pricing.js';
 import { OWNER_PATHS } from '../../src/context/access.js';
 
 const { checkTotal } = orderTotals;
@@ -14,23 +16,26 @@ describe('order total check', () => {
   const cake = { productId: 'cake', quantity: 1, sizeMultiplier: 2, customization: { size: '2lb' } };
 
   it('accepts correct totals', () => {
-    expect(checkTotal({ products: [cake], totalAmount: 1950 }, products).matches).toBe(true);
+    expect(checkTotal({ products: [cake], totalAmount: 2100 }, products).matches).toBe(true);
     expect(checkTotal({ products: [cake], totalAmount: 1800, fulfillmentType: 'pickup' }, products).matches).toBe(true);
-    expect(checkTotal({ products: [{ ...cake, customization: { size: '4lb' } }], totalAmount: 3600 }, products).matches).toBe(true);
-    expect(checkTotal({ products: [{ productId: 'cup', quantity: 3, customization: { size: '1pc' } }], totalAmount: 450 }, products).matches).toBe(true);
+    expect(checkTotal({ products: [{ ...cake, customization: { size: '4lb' } }], totalAmount: 3900 }, products).matches).toBe(true);
+    expect(checkTotal({ products: [{ productId: 'cup', quantity: 3, customization: { size: '1pc' } }], totalAmount: 600 }, products).matches).toBe(true);
   });
 
   it('finds changed totals, weights and unknown products', () => {
-    expect(checkTotal({ products: [cake], totalAmount: 1 }, products)).toEqual({ matches: false, expectedTotal: 1950 });
+    expect(checkTotal({ products: [cake], totalAmount: 1 }, products)).toEqual({ matches: false, expectedTotal: 2100 });
     expect(checkTotal({ products: [{ ...cake, sizeMultiplier: 0.1 }], totalAmount: 240 }, products).matches).toBe(false);
     expect(checkTotal({ products: [{ productId: 'gone', quantity: 1 }], totalAmount: 150 }, products).matches).toBe(false);
     expect(checkTotal({ products: [{ ...cake, quantity: -1 }], totalAmount: 0 }, products).matches).toBe(false);
   });
 
-  it('uses the same delivery fee as the customer app', () => {
-    const source = read('customer-app/src/constants/orderConstants.js');
-    expect(source).toContain(`base: ${orderTotals.DELIVERY.base},`);
-    expect(source).toContain(`freeAbove: ${orderTotals.DELIVERY.freeAbove},`);
+  it('uses the same delivery fee as the app and the website', () => {
+    for (const settings of [undefined, {}, { deliveryFee: 0 }, { deliveryFee: '250' }, { deliveryFee: null, deliveryFreeAbove: 3000 }, { deliveryFee: 'x', deliveryFreeAbove: -5 }]) {
+      expect(orderTotals.oneFee(settings)).toEqual(oneFee(settings));
+      for (const sum of [1, 2999, 3000]) for (const type of ['pickup', 'delivery']) expect(orderTotals.deliveryFeeFor(sum, type, settings)).toBe(feeFor(settings, sum, type));
+    }
+    expect(oneFee({})).toEqual({ fee: 300, freeAbove: 0 });
+    expect(checkTotal({ products: [cake], totalAmount: 1900 }, products, { deliveryFee: 100 }).matches).toBe(true);
   });
 });
 

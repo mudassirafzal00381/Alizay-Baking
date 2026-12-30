@@ -3,6 +3,7 @@
 //   npm run catalog -- apply staging                saves a backup file, then changes
 //   ("local" instead of "staging" is a rehearsal in the emulator of npm run db)
 //   npm run catalog -- undo staging <backup file>   puts the old values back
+//   npm run catalog -- plan staging contact         the same for phone, WhatsApp, email, address and links
 // "production" is the real bakery: it asks for the owner's email and password in this window and
 // for the project name. Nothing you type is saved or shown.
 import fs from 'node:fs';
@@ -12,16 +13,17 @@ import { deleteApp, getApps, initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, signInWithEmailAndPassword } from 'firebase/auth';
 import { collection, connectFirestoreEmulator, deleteField, doc, getDoc, getDocs, getFirestore, updateDoc } from 'firebase/firestore/lite';
 import { chooseProject, PORTS } from '../../src/firebase/environments.js';
+import { CONTACT_RULES } from './contact.js';
 import { NOT_OURS, fingerprint, RULES } from './changes.js';
 
 const NOT_SAVED = { notSaved: true }; // JSON has no "undefined"
 
 // One entry for every document that has to change: { path, name, before, after }
-export const makePlan = (menu) => Object.entries(RULES).flatMap(([name, rule]) => (menu[name] || []).flatMap(({ id, ...item }) => {
-  const after = rule(item);
+export const makePlan = (menu, rules = RULES) => Object.entries(rules).flatMap(([name, rule]) => (menu[name] || []).flatMap(({ id, ...item }) => {
+  const after = rule(item, id);
   if ('price' in after || 'discount' in after) throw new Error('This tool must never change a price.');
   if (Object.keys(after).length === 0) return [];
-  return [{ path: `${name}/${id}`, name: item.name || item.label, before: Object.fromEntries(Object.keys(after).map((key) => [key, item[key] === undefined ? NOT_SAVED : item[key]])), after }];
+  return [{ path: `${name}/${id}`, name: item.name || item.label || id, before: Object.fromEntries(Object.keys(after).map((key) => [key, item[key] === undefined ? NOT_SAVED : item[key]])), after }];
 }));
 
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -41,6 +43,7 @@ const ask = (question, hidden = false) => new Promise((resolve) => {
 });
 
 const run = async ([action, target, file]) => {
+  const rules = action !== 'undo' && file === 'contact' ? CONTACT_RULES : RULES;
   if (!['plan', 'apply', 'undo'].includes(action) || !['staging', 'production', 'local'].includes(target)) throw new Error('Use: npm run catalog -- plan|apply|undo staging|production [backup file]');
   const project = chooseProject(target);
   const app = initializeApp(project, 'catalog');
@@ -71,14 +74,14 @@ const run = async ([action, target, file]) => {
     return;
   }
 
-  const menu = Object.fromEntries(await Promise.all(Object.keys(RULES).map(async (name) => [name, (await getDocs(collection(db, name))).docs.map((item) => ({ ...item.data(), id: item.id }))])));
-  if (menu.products.length === 0) throw new Error('No products were found. Nothing was changed.');
-  const changes = makePlan(menu);
+  const menu = Object.fromEntries(await Promise.all(Object.keys(rules).map(async (name) => [name, (await getDocs(collection(db, name))).docs.map((item) => ({ ...item.data(), id: item.id }))])));
+  if (Object.values(menu)[0].length === 0) throw new Error('No documents were found. Nothing was changed.');
+  const changes = makePlan(menu, rules);
   for (const { path, name, before, after } of changes) {
     console.log(`\n${name} (${path})`);
     for (const key of Object.keys(after)) console.log(`  ${key}: ${short(before[key])} -> ${short(after[key])}${key === 'image' ? `   ${NOT_OURS[fingerprint(before.image)]}` : ''}`);
   }
-  console.log(`\n${project.projectId}: ${menu.products.length} products, ${changes.length} documents to change.`);
+  console.log(`\n${project.projectId}: ${Object.values(menu)[0].length} ${Object.keys(menu)[0]} read, ${changes.length} documents to change.`);
   if (action === 'plan' || changes.length === 0) return;
 
   await signIn();

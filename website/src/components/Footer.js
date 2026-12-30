@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { openingTimes, telLink, whatsappLink } from '../lib/contact';
+import { openingTimes, socialLinks, telLink, whatsappLink } from '../lib/contact';
 
 const webLink = (link) => (/^https?:\/\//.test(link || '') ? link : '');
 const PAGES = [
@@ -11,7 +11,7 @@ const PAGES = [
 const Footer = ({ settings }) => {
   const times = openingTimes(settings);
   const whatsapp = whatsappLink(settings);
-  const social = [['Instagram', webLink(settings.instagram)], ['Facebook', webLink(settings.facebook)]].filter(([, link]) => link);
+  const social = socialLinks(settings);
   const apps = [['Google Play', webLink(settings.playStoreLink)], ['App Store', webLink(settings.appStoreLink)]].filter(([, link]) => link);
   return (
     <footer className="foot">
@@ -25,7 +25,7 @@ const Footer = ({ settings }) => {
         <h2>{settings.storeName}</h2>
         {settings.address && <p>{settings.address}</p>}
         {times && <p>Open {times}</p>}
-        {settings.phone && <p>Phone <a href={telLink(settings.phone)}>{settings.phone}</a></p>}
+        {settings.phone && <p>Phone calls <a href={telLink(settings.phone)}>{settings.phone}</a></p>}
         {settings.foodLicence && <p>Food licence {settings.foodLicence}</p>}
         {whatsapp && <a className="whatsapp" href={whatsapp} target="_blank" rel="noopener">Ask on WhatsApp</a>}
       </div>

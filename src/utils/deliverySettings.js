@@ -19,6 +19,8 @@ export const prepareDelivery = (form) => {
     if (!isAmount(zone.freeAbove, 10000000)) return { problem: `Please enter from which amount delivery to "${name}" is free, in whole rupees, or leave it empty.` };
     deliveryZones.push({ name, fee: whole(zone.fee), freeAbove: whole(zone.freeAbove) });
   }
+  if (!isAmount(form.deliveryFee)) return { problem: 'Please enter the delivery charge in whole rupees, or leave it empty.' };
+  if (!isAmount(form.deliveryFreeAbove, 10000000)) return { problem: 'Please enter from which amount delivery is free, in whole rupees, or leave it empty.' };
   const deliverySlots = [];
   for (const { from, to, limit } of form.deliverySlots) {
     if (!from || !to) return { problem: 'Every time slot needs a start and an end.' };
@@ -40,6 +42,6 @@ export const prepareDelivery = (form) => {
     closedDates.push({ date, reason: String(reason || '').trim() });
   }
   closedDates.sort((a, b) => a.date.localeCompare(b.date));
-  const numbers = Object.fromEntries([...hours, ...days, 'maxOrdersPerDay'].map((key) => [key, numberOrEmpty(form[key])]));
+  const numbers = Object.fromEntries([...hours, ...days, 'maxOrdersPerDay', 'deliveryFee', 'deliveryFreeAbove'].map((key) => [key, numberOrEmpty(form[key])]));
   return { data: { deliveryZones, deliverySlots, closedDates, ...numbers } };
 };

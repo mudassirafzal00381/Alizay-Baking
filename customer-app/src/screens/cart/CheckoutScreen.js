@@ -24,6 +24,7 @@ import { normalizePhone, PHONE_ERROR } from '../../utils/validation';
 import { useStepBack } from '../../hooks/useStepBack';
 import { buildDateOptions, toLocalDateString } from '../../utils/date';
 import { areasOf, closedOn, daysAhead, earliestText, feeFor, findArea, hoursNeeded, isCustomLine, isTooSoon, readMapLink, readTime, slotsOf, typedTimeProblem } from '../../utils/delivery';
+import { ACCOUNT_WORDS, FACTS } from '../../utils/shopFacts';
 import { areaPrice, customWords, hoursText } from '../../utils/shopWords';
 import { countStep } from '../../utils/steps';
 import AddressExtras, { MAP_PROBLEM } from '../../components/AddressExtras';
@@ -75,7 +76,7 @@ function CheckoutScreen() {
   // Some orders need a part in advance. The server decides it again with the same rule.
   const advance = advanceFor(shopSettings, total, lines.some(isCustomLine));
   const renderAdvance = () => advance > 0 && (
-    <Text style={[styles.summaryText, { marginTop: 8 }]}>For this order we ask for PKR {advance.toLocaleString()} in advance. You see our payment accounts right after ordering, and we start when it has arrived. The rest is in cash.</Text>
+    <Text style={[styles.summaryText, { marginTop: 8 }]}>For this order we ask for PKR {advance.toLocaleString()} in advance. {ACCOUNT_WORDS} We start when the money has arrived. The rest is in cash.</Text>
   );
 
   // Show billing summary card
@@ -126,7 +127,7 @@ function CheckoutScreen() {
   const [fullName, setFullName] = useState(userData?.name || '');
   const [phone, setPhone] = useState(userData?.phone || '');
   const [address, setAddress] = useState('');
-  const [city, setCity] = useState('');
+  const [city, setCity] = useState(FACTS.area);
   const [landmark, setLandmark] = useState('');
   const [mapLink, setMapLink] = useState('');
   const [whatsappUpdates, setWhatsappUpdates] = useState(false); // only when the customer says yes
@@ -403,7 +404,7 @@ function CheckoutScreen() {
     setFullName(userData?.name || '');
     setPhone(userData?.phone || '');
     setAddress('');
-    setCity('');
+    setCity(FACTS.area);
     setArea('');
     setLandmark('');
     setMapLink('');
@@ -500,7 +501,7 @@ function CheckoutScreen() {
               style={[styles.input, addressErrors.city && styles.inputError]}
               value={city}
               onChangeText={setCity}
-              placeholder="e.g. Lahore, Karachi"
+              placeholder={FACTS.area}
             />
 
             {areas.length > 0 && (

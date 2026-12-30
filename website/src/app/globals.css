@@ -143,6 +143,7 @@ div.message { display: grid; gap: 14px; }
 .bill .total { border-top: 2px solid var(--ink); font-weight: 700; font-size: 19px; }
 .contact > div { border-bottom: 1px solid var(--line); }
 .contact dt { color: var(--soft); }
+.contact small { display: block; }
 .number { font-size: 20px; }
 .number b { font-size: 26px; white-space: nowrap; }
 .found { display: grid; gap: 18px; padding-top: 12px; }
@@ -168,6 +169,18 @@ div.message { display: grid; gap: 14px; }
 .words-page section { display: grid; gap: 10px; }
 .words-page section ul { list-style: disc; padding-left: 22px; }
 .words-page p { max-width: 66ch; }
+.table { border-collapse: separate; border-spacing: 0; width: 100%; border-radius: 12px; border: 1px solid var(--line); overflow: hidden; }
+.table th, .table td { padding: 12px 16px; text-align: left; vertical-align: top; }
+.table thead th { background: var(--rose-pale); color: var(--rose-dark); }
+.table tbody tr + tr > * { border-top: 1px solid var(--line); }
+@media (max-width: 600px) {
+  .table, .table tbody, .table tr, .table tbody th { display: block; }
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table tbody th { background: var(--rose-pale); color: var(--rose-dark); }
+  .table td { display: grid; grid-template-columns: 2fr 3fr; gap: 12px; padding: 8px 16px; }
+  .table td::before { content: attr(data-name); color: var(--soft); }
+  .table tbody tr + tr > td { border-top: 0; }
+}
 .areas { columns: 2; gap: 24px; }
 .badges { display: flex; flex-wrap: wrap; gap: 8px; }
 .badges li { padding: 4px 12px; border-radius: 999px; background: var(--rose-pale); color: var(--rose-dark); font-weight: 700; font-size: 15px; }
@@ -341,3 +354,4 @@ details p { padding-bottom: 16px; }
   .top .cart { padding-inline: 12px; font-size: 15px; }
   .bar a { padding: 0 14px; white-space: nowrap; }
 }
+#write-to-us { margin-bottom: 16px; }

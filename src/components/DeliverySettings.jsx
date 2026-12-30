@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react';
+import { DELIVERY_CHARGES } from '../../customer-app/src/constants/orderConstants.js';
 import { MAX_DAYS, MAX_LEAD, USUAL } from '../../customer-app/src/utils/delivery.js';
 
 const inputStyle = { width: '100%', marginTop: '0.4rem', padding: '0.65rem', border: '1px solid var(--glass-border)', borderRadius: '8px', outline: 'none', font: 'inherit' };
@@ -44,10 +45,19 @@ const DeliverySettings = ({ settings, setSettings }) => (
   <div style={{ marginBottom: '2rem', borderTop: '1px solid var(--glass-border)', paddingTop: '2rem' }}>
     <Rows
       title="Delivery Areas and Charges" addLabel="Add Area" rows={settings.deliveryZones} empty={{ name: '', fee: '', freeAbove: '' }}
-      hint="Customers choose one of these areas and pay its charges. Without a list, delivery is PKR 150 everywhere and free from PKR 3,000."
-      fields={[['name', 'Area', 'text', 'e.g. Saddar'], ['fee', 'Charges (PKR)', 'number', 'e.g. 150'], ['freeAbove', 'Free From (PKR)', 'number', 'Empty: never free']]}
+      hint="Customers choose one of these areas and pay its charges. Without a list, the one charge below counts everywhere."
+      fields={[['name', 'Area', 'text', 'e.g. Saddar'], ['fee', 'Charges (PKR)', 'number', 'e.g. 300'], ['freeAbove', 'Free From (PKR)', 'number', 'Empty: never free']]}
       onChange={(deliveryZones) => setSettings({ ...settings, deliveryZones })}
     />
+    {settings.deliveryZones.length === 0 && (
+      <div style={{ ...rowStyle, marginBottom: '1.75rem' }}>
+        {[['deliveryFee', 'Delivery Charge (PKR)', DELIVERY_CHARGES.base], ['deliveryFreeAbove', 'Free Delivery From (PKR)', DELIVERY_CHARGES.freeAbove || 'never free']].map(([key, label, usual]) => (
+          <label key={key} style={labelStyle}>{label}
+            <input type="number" min={0} className="glass" style={inputStyle} value={settings[key] ?? ''} placeholder={`Empty: ${usual}`} onChange={(e) => setSettings({ ...settings, [key]: e.target.value })} />
+          </label>
+        ))}
+      </div>
+    )}
     <Rows
       title="Time Slots" addLabel="Add Slot" rows={settings.deliverySlots} empty={{ from: '', to: '', limit: '' }}
       hint="Customers choose one of these times for delivery and pickup. A slot closes by itself when it has the most orders for a day. Without a list, customers type a time."

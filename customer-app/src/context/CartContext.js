@@ -207,7 +207,7 @@ export const CartProvider = ({ children }) => {
   // Empty the cart
   const clearCart = () => setCartItems([]);
 
-  // Calculate subtotal, delivery fee (free over PKR 3,000), and final total
+  // Calculate the subtotal. The delivery fee is added at the checkout
   const getCartTotal = () => calculateCartTotals(cartItems);
 
   // Shared cart data, functions, and total item count

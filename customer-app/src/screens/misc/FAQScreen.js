@@ -10,7 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import COLORS from '../../constants/colors';
 import { SIZES, SHADOWS } from '../../constants/theme';
 import { useShopSettings } from '../../hooks/useShopSettings';
-import { customWords, deliveryWords } from '../../utils/shopWords';
+import { sharedQuestions } from '../../utils/shopFacts';
 import WhatsAppButton from '../../components/WhatsAppButton';
 import { OfficialContacts } from '../../components/SafePayment';
 
@@ -28,37 +28,19 @@ const questions = (settings) => [
     q: 'How do I place a custom order?',
     a: 'Go to Home and click on the "Create Your Dream Order" banner under "Design Custom Cakes". You can build custom cakes, cupcakes, donuts, and more. Submit your request, and our admin will provide a custom quote!'
   },
-  // Question 2: Advance booking time
-  {
-    icon: 'time-outline',
-    q: 'How early should I order?',
-    a: `Every product says on its page how early to order it. ${customWords(settings)}`
-  },
-  // Question 3: Delivery options
-  {
-    icon: 'bicycle-outline',
-    q: 'What are the delivery options?',
-    a: `${deliveryWords(settings)} Collecting it from the bakery is free. You see the fee before you order.`
-  },
-  // Question 4: Cash on Delivery payment
-  {
-    icon: 'card-outline',
-    q: 'What payment methods do you accept?',
-    a: 'We accept Cash on Delivery (COD). You can pay in cash when you receive your order. For custom cakes and large orders we can ask for a part in advance; you see that before you order.'
-  },
-  // Question 5: Cancelling an order
+  // The same answers as on the website
+  ...sharedQuestions(settings),
+  // Cancelling and tracking in the app
   {
     icon: 'close-circle-outline',
-    q: 'Can I cancel my order?',
-    a: 'Yes, until the bakery has confirmed it: open the order and tap "Cancel Order". After that we buy fresh ingredients and start baking, so please chat with us if something has changed.'
+    q: 'How do I cancel in the app?',
+    a: 'Until the bakery has confirmed it: open the order and tap "Cancel Order".'
   },
-  // Question 6: Tracking an order
   {
-    icon: 'location-outline',
+    icon: 'navigate-outline',
     q: 'How do I track my order?',
     a: 'Go to Account → Orders. Here you can view the real-time status of your order (e.g., Placed, Confirmed, Delivered).'
   },
-  // Question 7: Reordering favorite items
   {
     icon: 'refresh-outline',
     q: 'Can I reorder something I loved?',

@@ -6,7 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useShopSettings } from '../../hooks/useShopSettings';
-import { customWords, deliveryWords } from '../../utils/shopWords';
+import { ACCOUNT_WORDS, CANCEL_WORDS, CASH_WORDS, CHANGE_WORDS, daysWords, DEPOSIT_BACK, depositWords, leadWords, OUTSIDE, POLICY_DATE, PROBLEM_WORDS, whereWords } from '../../utils/shopFacts';
+import { deliveryWords } from '../../utils/shopWords';
 import COLORS from '../../constants/colors';
 import { SIZES } from '../../constants/theme';
 
@@ -34,7 +35,7 @@ export default function TermsScreen() {
       {/* Scrollable Terms & Conditions text sections */}
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Terms last updated date */}
-        <Text style={styles.lastUpdated}>Last Updated: Dec 27, 2026</Text>
+        <Text style={styles.lastUpdated}>In force from {POLICY_DATE}. For orders placed before that day, the earlier rules apply.</Text>
 
         {/* Section 1: Rules for placing and confirming orders */}
         <Text style={styles.heading}>1. Order Placement and Confirmation</Text>
@@ -43,27 +44,28 @@ export default function TermsScreen() {
         </Text>
 
         {/* Section 2: No return or refund policy for baked goods */}
-        <Text style={styles.heading}>2. Returns and Refunds</Text>
+        <Text style={styles.heading}>2. Cancelling, Changes and Refunds</Text>
         <Text style={styles.paragraph}>
-          Due to the perishable nature of our products, all orders are final once confirmed. We do not take baked goods back. If you have paid an advance and cancel in time, or if we cannot make your order, you get the advance back. If you have an issue with the quality of your received item, please contact us via the Chat feature within 2 hours of delivery for assistance.
+          {CANCEL_WORDS} {CHANGE_WORDS}
+          {'\n\n'}{depositWords(settings) ? `${DEPOSIT_BACK} ` : ''}{PROBLEM_WORDS}
         </Text>
 
         {/* Section 3: Advance notice and rules for custom cakes */}
         <Text style={styles.heading}>3. Custom Order Terms</Text>
         <Text style={styles.paragraph}>
-          {customWords(settings)} The final design may vary slightly from reference images provided, as each cake is handcrafted. Changes to custom orders cannot be made within 12 hours of the scheduled delivery time.
+          {leadWords(settings)} {daysWords(settings)} The final design may vary slightly from reference images provided, as each cake is handcrafted.
         </Text>
 
         {/* Section 4: Delivery area, fee, and timing policy */}
         <Text style={styles.heading}>4. Delivery Policy</Text>
         <Text style={styles.paragraph}>
-          We deliver within the specified city limits. {deliveryWords(settings)} While we strive to deliver within the selected time slot, delays may occur due to traffic or weather conditions.
+          {deliveryWords(settings)} {whereWords(settings)} {OUTSIDE} While we strive to deliver within the selected time slot, delays may occur due to traffic or weather conditions.
         </Text>
 
         {/* Section 5: Cash on Delivery payment rules */}
         <Text style={styles.heading}>5. Payment Terms</Text>
         <Text style={styles.paragraph}>
-          We accept Cash on Delivery (COD): you pay at the time of delivery or bakery pickup. For custom cakes and large orders we can ask for a part in advance. You see the amount before you agree. Pay it only to the accounts shown in the app, and never give anybody your OTP or PIN.
+          {CASH_WORDS} {depositWords(settings) ? `${depositWords(settings)} The rest you pay in cash. ${ACCOUNT_WORDS} ` : ''}Never give anybody your OTP or PIN.
         </Text>
 
         {/* Section 6: Keeping customer account details accurate and safe */}

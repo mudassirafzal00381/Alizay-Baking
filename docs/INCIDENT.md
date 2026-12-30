@@ -12,7 +12,7 @@ Is page ko print kar ke rakhein. **Kuch delete na karein**: saboot bhi mit jayeg
 | Google account chori | g.co/recover. Phir Firebase > Users and permissions mein ajnabi log hatayein |
 | Bohat se fake orders | Firebase > Functions logs ki photo. App rokni ho: Firestore > `settings` > `app` > `maintenance` = `true` |
 | Kharcha achanak barha | Google Cloud > Billing > Budgets & alerts dekhein. Bohat zyada ho to Billing se project alag karein: **orders ruk jayenge** |
-| Koi hamare naam par paise maang raha | Instagram, WhatsApp aur website par likhein: sirf Contact page wale accounts asli hain. Bank ko foran phone |
+| Koi hamare naam par paise maang raha | Instagram, WhatsApp aur website par likhein: hum account sirf apne WhatsApp number (Contact page par) ya app ki chat se dete hain, OTP ya PIN kabhi nahi mangte. Bank ko foran phone |
 | Data mit gaya ya kharab | `BACKUP.md` > "Data kharab ho jaye to" |
 
 ## Pehla ghanta

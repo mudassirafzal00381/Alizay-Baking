@@ -18,7 +18,7 @@ const order = (extra = {}) => ({
   key: newKey(), userName: 'Sara', userPhone: '0300-1234567', fulfillmentType: 'delivery', deliveryAddress: 'House 1', deliveryCity: 'Lahore',
   deliveryDate: '2026-06-18', deliveryTime: '5 PM', paymentMethod: 'cod',
   items: [{ productId: 'cake', quantity: 1, customization: { size: '2lb', message: 'Happy Birthday' } }],
-  expectedTotal: 1950, ...extra,
+  expectedTotal: 2100, ...extra,
 });
 const place = (extra, context = as('sara', ANDROID)) => api.placeOrder(order(extra), context);
 const saved = () => listData('orders');
@@ -76,7 +76,7 @@ describe('what a customer may not decide', () => {
   });
 
   it('refuses a forged total and tells the real one', async () => {
-    await expect(place({ expectedTotal: 1 })).rejects.toMatchObject({ code: 'failed-precondition', details: { reason: 'price-changed', totalAmount: 1950 } });
+    await expect(place({ expectedTotal: 1 })).rejects.toMatchObject({ code: 'failed-precondition', details: { reason: 'price-changed', totalAmount: 2100 } });
     await expect(place({ expectedTotal: undefined })).rejects.toMatchObject({ code: 'failed-precondition' });
     expect(saved()).toHaveLength(0);
   });
@@ -89,15 +89,19 @@ describe('what a customer may not decide', () => {
 
 describe('prices, stock and details', () => {
   it('calculates everything from the menu', async () => {
-    const answer = await place({ items: [{ productId: 'cake', quantity: 1, customization: { size: '2lb' } }, { productId: 'cookie', quantity: 3 }], expectedTotal: 2550 });
-    expect(answer).toMatchObject({ subtotal: 2400, deliveryFee: 150, totalAmount: 2550, status: 'placed' });
-    expect(saved()[0]).toMatchObject({ userId: 'sara', userPhone: '03001234567', userEmail: 'sara@example.test', advancePaid: 0, totalAmount: 2550 });
+    const answer = await place({ items: [{ productId: 'cake', quantity: 1, customization: { size: '2lb' } }, { productId: 'cookie', quantity: 3 }], expectedTotal: 2700 });
+    expect(answer).toMatchObject({ subtotal: 2400, deliveryFee: 300, totalAmount: 2700, status: 'placed' });
+    expect(saved()[0]).toMatchObject({ userId: 'sara', userPhone: '03001234567', userEmail: 'sara@example.test', advancePaid: 0, totalAmount: 2700 });
     expect(saved()[0].products[0]).toMatchObject({ productName: 'Truffle', productPrice: 1000, discount: 10, sizeMultiplier: 2, customization: { size: '2lb' } });
   });
 
-  it('has no delivery fee for pickup and for large orders', async () => {
+  it('takes the delivery fee from Settings: nothing for pickup, free only from the amount the owner set', async () => {
+    const large = { items: [{ productId: 'cake', quantity: 2, customization: { size: '2lb' } }] };
+    expect(await place({ ...large, expectedTotal: 3900 })).toMatchObject({ deliveryFee: 300 }); // never free by itself
+    seed({ 'settings/global': { deliveryFee: 250, deliveryFreeAbove: 3000 } });
+    expect(await place({ expectedTotal: 2050 })).toMatchObject({ deliveryFee: 250 });
     expect(await place({ fulfillmentType: 'pickup', expectedTotal: 1800 })).toMatchObject({ deliveryFee: 0, totalAmount: 1800 });
-    expect(await place({ items: [{ productId: 'cake', quantity: 2, customization: { size: '2lb' } }], expectedTotal: 3600 })).toMatchObject({ deliveryFee: 0 });
+    expect(await place({ ...large, expectedTotal: 3600 })).toMatchObject({ deliveryFee: 0 });
   });
 
   it.each(['gone', 'free', 'deleted'])('refuses the product "%s"', async (productId) => {
@@ -130,16 +134,16 @@ describe('prices, stock and details', () => {
 
   it('never copies a menu photo into the order: the admin panel loads all orders again and again', async () => {
     seed({ 'products/cake': { name: 'Truffle', category: 'Cakes', price: 1000, image: `data:image/jpeg;base64,${'A'.repeat(300000)}` } });
-    await place({ items: [{ productId: 'cake', quantity: 1, customization: { size: '1lb' } }], expectedTotal: 1150 });
+    await place({ items: [{ productId: 'cake', quantity: 1, customization: { size: '1lb' } }], expectedTotal: 1300 });
     expect(JSON.stringify(saved()[0]).length).toBeLessThan(3000);
   });
   it('keeps the photo of the customer, also next to a large menu photo', async () => {
     const big = `data:image/jpeg;base64,${'A'.repeat(500000)}`;
     seed({ 'products/cake': { name: 'Truffle', category: 'Cakes', price: 1000, image: big } });
-    await place({ items: [{ productId: 'cake', quantity: 1, customization: { size: '1lb', designImageUrl: big } }], expectedTotal: 1150 });
+    await place({ items: [{ productId: 'cake', quantity: 1, customization: { size: '1lb', designImageUrl: big } }], expectedTotal: 1300 });
     expect(saved()[0].products[0]).toMatchObject({ image: null, customization: { designImageUrl: big } });
     const two = { quantity: 1, customization: { size: '1lb', designImageUrl: big } };
-    await expect(place({ items: [{ productId: 'cake', ...two }, { productId: 'cake', ...two }], expectedTotal: 2150 })).rejects.toThrow('design photos');
+    await expect(place({ items: [{ productId: 'cake', ...two }, { productId: 'cake', ...two }], expectedTotal: 2300 })).rejects.toThrow('design photos');
   });
 });
 
@@ -158,9 +162,9 @@ describe('who may order', () => {
 
   it('lets the bakery add an order by hand, with its channel and an item that is not on the menu', async () => {
     const items = [{ productId: 'cookie', quantity: 1 }, { name: 'Fondant cake', price: 4000, quantity: 1 }];
-    const answer = await place({ channel: 'whatsapp', items, expectedTotal: 4200, bakeryNotes: 'No nuts' }, as('staff', ADMIN_PANEL));
+    const answer = await place({ channel: 'whatsapp', items, expectedTotal: 4500, bakeryNotes: 'No nuts' }, as('staff', ADMIN_PANEL));
     expect(answer.status).toBe('confirmed');
-    expect(saved()[0]).toMatchObject({ source: 'admin', channel: 'whatsapp', userId: 'guest', bakeryNotes: 'No nuts', totalAmount: 4200 });
+    expect(saved()[0]).toMatchObject({ source: 'admin', channel: 'whatsapp', userId: 'guest', bakeryNotes: 'No nuts', totalAmount: 4500 });
     expect(saved()[0].products[1]).toMatchObject({ productName: 'Fondant cake', priceByStaff: true });
     expect(listData('notifications')).toHaveLength(0);
     await place({ channel: 'walk_in', userPhone: '', fulfillmentType: 'pickup', expectedTotal: 1800 }, as('staff'));
@@ -251,7 +255,7 @@ describe('tracking with order number and mobile number', () => {
     const answer = await track('AB-1001', '+92 300 1234567');
     expect(answer).toEqual({
       orderNumber: 'AB-1001', isCustomRequest: false, status: 'placed', fulfillmentType: 'delivery', deliveryDate: '2026-06-18', deliveryTime: '5 PM',
-      totalAmount: 1950, advancePaid: 0, refunded: 0, advanceRequired: 0, depositReported: false, items: [{ name: 'Truffle', quantity: 1, size: '2lb' }],
+      totalAmount: 2100, advancePaid: 0, refunded: 0, advanceRequired: 0, depositReported: false, items: [{ name: 'Truffle', quantity: 1, size: '2lb' }],
     });
     for (const typed of ['ab 1001', '#AB-1001', ' 1001 ']) expect((await track(typed, '0300-1234567')).orderNumber).toBe('AB-1001');
   });

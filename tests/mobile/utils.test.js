@@ -22,12 +22,6 @@ describe('prices', () => {
     expect(getItemTotal({ quantity: 2 })).toBe(0);
     expect(getMultiplier(null)).toBe(1);
   });
-  it('charges delivery below PKR 3,000 only', () => {
-    const totals = (productPrice) => calculateCartTotals([{ productPrice, quantity: 1 }]);
-    expect(totals(2999)).toMatchObject({ deliveryFee: 150, total: 3149 });
-    expect(totals(3000)).toMatchObject({ deliveryFee: 0, total: 3000 });
-    expect(calculateCartTotals([])).toMatchObject({ deliveryFee: 0, total: 0 });
-  });
   it('makes the shown lines add up to the subtotal', () => {
     const items = [1, 2, 3].map(() => ({ productPrice: 99, discount: 5, quantity: 1 }));
     expect(calculateCartTotals(items).subtotal).toBe(items.reduce((s, i) => s + getItemTotal(i), 0));

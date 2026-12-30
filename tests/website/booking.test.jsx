@@ -76,7 +76,7 @@ describe('checkout', () => {
     process.env.SHOP_DATABASE = 'local';
     vi.stubGlobal('fetch', async () => new Response('{}')); // the count of visits
     cleanup(); clearCart(); lastOrder.write(null); submit.mockReset(); ask.mockClear();
-    submit.mockResolvedValue({ orderNumber: 'AB-1001', status: 'awaiting_confirmation', totalAmount: 2150, advanceRequired: 0 });
+    submit.mockResolvedValue({ orderNumber: 'AB-1001', status: 'awaiting_confirmation', totalAmount: 2300, advanceRequired: 0 });
     session.current = { status: 'out', user: null, profile: null };
     addToCart({ productId: 'cake', name: 'Truffle', quantity: 1, customization: { size: '2lb', message: 'Happy Birthday' } });
   });
@@ -94,13 +94,13 @@ describe('checkout', () => {
     await waitFor(() => expect(lastOrder.read()?.orderNumber).toBe('AB-1001'));
     expect(submit).toHaveBeenCalledTimes(1);
     expect(submit.mock.calls[0].slice(0, 2)).toEqual(['placeOrder', 'guest']);
-    expect(submit.mock.calls[0][2]).toMatchObject({ confirmBy: 'whatsapp', userPhone: '03001234567', expectedTotal: 2150 });
+    expect(submit.mock.calls[0][2]).toMatchObject({ confirmBy: 'whatsapp', userPhone: '03001234567', expectedTotal: 2300 });
     expect(submit.mock.calls[0][2]).not.toHaveProperty('trap');
     cleanup();
-    const after = render(<Confirmation whatsapp="https://wa.me/923000000000" accounts={[]} />);
+    const after = render(<Confirmation whatsapp="https://wa.me/923000000000" />);
     expect(after.container.textContent).toMatch(/AB-1001.*Awaiting confirmation/s);
     const text = new URL(screen.getByRole('link', { name: 'Confirm on WhatsApp' }).href).searchParams.get('text');
-    expect(text).toMatch(/confirm my order AB-1001.*1 x Truffle.*Happy Birthday.*Delivery: .*Total: PKR 2,150/s);
+    expect(text).toMatch(/confirm my order AB-1001.*1 x Truffle.*Happy Birthday.*Delivery: .*Total: PKR 2,300/s);
   });
 
   it('sends no confirmBy for a customer with a login', async () => {
@@ -153,8 +153,8 @@ describe('checkout', () => {
 });
 
 it('shows if the advance is pending, received or confirmed, and never an invented account', () => {
-  const text = (order, accounts = []) => { cleanup(); return render(<Advance order={{ status: 'confirmed', totalAmount: 5000, advanceRequired: 2500, ...order }} accounts={accounts} />).container.textContent; };
-  expect(text({})).toMatch(/Pending.*2,500.*We tell you our payment account/);
+  const text = (order) => { cleanup(); return render(<Advance order={{ status: 'confirmed', totalAmount: 5000, advanceRequired: 2500, ...order }} />).container.textContent; };
+  expect(text({})).toMatch(/Pending.*2,500.*We send you our payment account/);
   expect(text({ depositReported: true })).toContain('Received, we are checking it');
   expect(text({ advancePaid: 2500 })).toMatch(/has arrived.*Confirmed/);
   expect(text({ advanceRequired: 0 })).toBe('');

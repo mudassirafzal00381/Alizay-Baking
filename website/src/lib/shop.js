@@ -16,7 +16,7 @@ export const FRESH_FOR = 45;
 const PRODUCT_FIELDS = ['name', 'category', 'price', 'discount', 'stock', 'isAvailable', 'featured', 'isFeatured', 'description', 'occasion',
   'leadHours', 'ingredients', 'allergens', 'eggless', 'halal', 'priceUnit', 'unitCount', 'hasPhoto', 'photoAlt'];
 const SETTINGS_FIELDS = ['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook', 'openTime', 'closeTime', 'customPricingTiers',
-  'address', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink', 'paymentAccounts', 'advancePercent', 'advanceFrom', 'advanceForCustom', 'deliveryZones', 'deliverySlots', 'customLeadHours',
+  'address', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink', 'mapsLink', 'replyFrom', 'replyTo', 'deliveryFee', 'deliveryFreeAbove', 'advancePercent', 'advanceFrom', 'advanceForCustom', 'deliveryZones', 'deliverySlots', 'customLeadHours',
   'defaultLeadHours', 'weddingLeadHours', 'orderDays', 'eventDays', 'closedDates', 'maxOrdersPerDay'];
 
 // The address changes with the document, so that a photo can be kept for a long time
@@ -70,7 +70,7 @@ export const loadShop = async () => {
 };
 
 // A new name whenever toProduct gets new fields: a copy saved by the previous version does not have them
-const savedShop = unstable_cache(loadShop, ['shop-with-lead-times'], { revalidate: FRESH_FOR });
+const savedShop = unstable_cache(loadShop, ['shop-with-shared-facts'], { revalidate: FRESH_FOR });
 
 // The saved menu is given out once more after it has expired, also hours later when nobody
 // visited in between. Such an old one is loaded again; it is only used when that fails.
@@ -119,6 +119,6 @@ export const toMenu = (products) => Object.fromEntries(products.map(({ id, name,
 // Fees, times and preparation time, as the cart and the checkout need them
 // (not how many orders a day has, only that there is a limit)
 export const toRules = (settings) => ({
-  ...Object.fromEntries(['openTime', 'closeTime', 'deliveryZones', 'deliverySlots', 'defaultLeadHours', 'weddingLeadHours', 'customLeadHours', 'orderDays', 'eventDays', 'closedDates'].map((key) => [key, settings[key]])),
+  ...Object.fromEntries(['openTime', 'closeTime', 'deliveryFee', 'deliveryFreeAbove', 'deliveryZones', 'deliverySlots', 'defaultLeadHours', 'weddingLeadHours', 'customLeadHours', 'orderDays', 'eventDays', 'closedDates'].map((key) => [key, settings[key]])),
   limitDays: dayLimit(settings) > 0,
 });

@@ -1,10 +1,11 @@
+import { useShop } from '../services/shop';
 import { customerLink, mayWrite, riderLink } from '../utils/whatsapp';
 
 const linkStyle = { display: 'inline-block', padding: '6px 12px', borderRadius: '8px', background: '#ccfbf1', color: '#0f766e', fontWeight: 600, fontSize: '0.85rem', textDecoration: 'none' };
 
 // Opens WhatsApp with a ready message. Nothing is sent before somebody presses Send there.
 const OrderContact = ({ order }) => {
-  const customer = customerLink(order);
+  const customer = customerLink(order, useShop().data);
   const rider = riderLink(order);
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center' }}>

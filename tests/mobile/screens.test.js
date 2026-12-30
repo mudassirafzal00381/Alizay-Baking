@@ -183,12 +183,13 @@ describe('order tracking', () => {
     expect(screen.getByText('In Progress...')).toBeInTheDocument();
     expect(pageText()).not.toContain('Today,');
   });
-  it('says what has to be paid in advance and where, until the money has arrived', async () => {
+  it('says what has to be paid in advance and that the account comes on WhatsApp, until the money has arrived', async () => {
     const due = { ...ORDER, totalAmount: 4000, advanceRequired: 2000 };
     await open(OrderTrackingScreen, { orderId: 'o1' }, { 'orders/o1': due, 'settings/global': { paymentAccounts: 'Example Bank, PK00\nJazzCash, 0300' } });
     expect(screen.getByText('Please pay PKR 2,000 in advance')).toBeInTheDocument();
-    expect(screen.getByText('We never ask for your OTP or PIN.')).toBeInTheDocument();
-    expect(screen.getByText('JazzCash, 0300')).toBeInTheDocument();
+    expect(screen.getByText(/We never ask for your OTP or PIN\./)).toBeInTheDocument();
+    expect(screen.getByText(/our payment account ourselves, on WhatsApp/)).toBeInTheDocument();
+    expect(pageText()).not.toMatch(/JazzCash|PK00/);
     await act(async () => seed({ 'orders/o1': { ...due, advancePaid: 2000 } }));
     expect(screen.queryByText(/in advance/)).toBeNull();
   });

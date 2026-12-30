@@ -219,7 +219,7 @@ const guestOrder = async (tab) => {
   await page.getByRole('heading', { name: 'Please pay PKR 1,620 in advance' }).waitFor();
   if (!decodeURIComponent(await page.getByRole('link', { name: 'Confirm on WhatsApp' }).getAttribute('href')).includes(number)) report(tab.place, 'The WhatsApp message has no order number');
   if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'confirmation.png'), fullPage: true });
-  await page.getByText('We never ask for your OTP or PIN.').first().waitFor();
+  await page.getByText(/We never ask for your OTP or PIN/).first().waitFor();
   const { products, attribution, campaign, client } = await saved('orders', number) || {};
   if (products?.[0]?.customization?.message !== 'Happy Birthday Sara' || !products[0].customization.designImageUrl) report(tab.place, 'The message or picture is missing in the order');
   if (!JSON.stringify([attribution, campaign, client]).includes('instagram')) report(tab.place, 'The campaign is missing in the order');
@@ -356,7 +356,25 @@ const deleting = async (tab) => {
   await page.getByRole('heading', { name: 'Your account is deleted' }).waitFor();
 };
 
-await Promise.all([['guest order', guestOrder, PHONE], ['delete account', deleting, PHONE], ['customer order', customerOrder, DESKTOP], ['custom cake', customRequest, PHONE]].map(async ([name, job, viewport]) => {
+// The form only writes the message: it opens WhatsApp and saves nothing
+const contactForm = async (tab) => {
+  const { page } = tab;
+  for (const name of ['delivery', 'faq', 'refunds', 'contact']) {
+    await open(tab, `/${name}`);
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `page-${name}.png`), fullPage: true });
+  }
+  await page.evaluate(() => { window.open = (link) => { window.opened = link; return null; }; });
+  await page.getByRole('button', { name: 'Send on WhatsApp' }).click();
+  await page.getByText('Please enter your name.').waitFor();
+  await page.getByLabel('Name').fill('Nida');
+  await page.getByLabel('Message').fill('Do you make eggless cakes?');
+  await page.getByRole('button', { name: 'Send on WhatsApp' }).click();
+  const link = decodeURIComponent(await page.evaluate(() => window.opened || ''));
+  if (!/^https:\/\/wa\.me\/923001234567\?text=.*eggless.*Name: Nida/s.test(link)) report(tab.place, `Wrong WhatsApp link: ${link}`);
+  await checkPage(tab);
+};
+
+await Promise.all([['guest order', guestOrder, PHONE], ['contact form', contactForm, PHONE], ['delete account', deleting, PHONE], ['customer order', customerOrder, DESKTOP], ['custom cake', customRequest, PHONE]].map(async ([name, job, viewport]) => {
   const tab = await newTab(viewport, wrongTries);
   tab.place = name;
   try { await job(tab); } catch (error) {

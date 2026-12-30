@@ -208,7 +208,8 @@ exports.checkOrderTotal = here.firestore
       if (doc.exists) products[id] = doc.data();
     }));
 
-    const result = checkTotal(order, products);
+    const settings = (await db.collection('settings').doc('global').get()).data();
+    const result = checkTotal(order, products, settings);
     if (result.matches) return null;
     console.warn(`Order ${snap.id}: total ${order.totalAmount}, expected ${result.expectedTotal}`);
     return snap.ref.update({ totalMismatch: true, expectedTotal: result.expectedTotal });

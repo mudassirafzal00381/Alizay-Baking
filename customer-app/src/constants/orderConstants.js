@@ -53,13 +53,9 @@ export const PAYMENT_METHODS = [
   }
 ];
 
-// Standard delivery charge (PKR 150) and free delivery limit (PKR 3,000)
-export const DELIVERY_CHARGES = {
-  base: 150,
-  description: 'Standard delivery within city',
-  freeAbove: 3000,
-  freeMessage: 'Free delivery on orders above PKR 3,000!'
-};
+// The delivery charge while Settings has nothing else (the owner, 30 December 2026).
+// freeAbove 0 means: never free. Keep in step with functions/orderTotals.js.
+export const DELIVERY_CHARGES = { base: 300, freeAbove: 0 };
 
 // Statuses of an order that is still being worked on
 export const ACTIVE_STATUSES = [

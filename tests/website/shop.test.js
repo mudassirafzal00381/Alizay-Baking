@@ -112,6 +112,13 @@ it('finds a category at its old, misspelled address', () => {
   expect(findCategory([{ name: 'cup cake' }], 'cup-cake').moved).toBe(false);
 });
 
+it('never even asks for the payment accounts: they are told on WhatsApp only', async () => {
+  await loadShop();
+  const settings = asked.find((url) => url.pathname.includes('/settings/global'));
+  expect(settings.searchParams.getAll('mask.fieldPaths')).toContain('deliveryFee');
+  expect(settings.searchParams.getAll('mask.fieldPaths')).not.toContain('paymentAccounts');
+});
+
 describe('cart', () => {
   it('uses today\'s prices, and leaves out what cannot be bought', async () => {
     const menu = toMenu((await loadShop()).products);
@@ -121,7 +128,7 @@ describe('cart', () => {
       { lineId: '3', productId: 'gone', quantity: 1 },
     ];
     const sum = calculateCartTotals([{ productPrice: 999, discount: 7, sizeMultiplier: 2, quantity: 2 }]);
-    expect(priceCart(cart, menu)).toMatchObject({ subtotal: sum.subtotal, deliveryFee: sum.deliveryFee, total: sum.subtotal + sum.deliveryFee });
+    expect(priceCart(cart, menu)).toMatchObject({ subtotal: sum.subtotal, deliveryFee: 300, total: sum.subtotal + 300 });
     expect(priceCart(cart, menu, 'pickup').deliveryFee).toBe(0);
     // a whole cake with one price is not multiplied by a weight
     expect(priceCart([cart[0]], { ...menu, cake: { ...menu.cake, priceUnit: 'piece' } }).subtotal).toBe(sum.subtotal / 2);

@@ -5,7 +5,7 @@ import { longDate, orderQuestion, rupees } from '../lib/format';
 import Advance from './Advance';
 import OrderItems from './OrderItems';
 
-const Confirmation = ({ whatsapp, accounts }) => {
+const Confirmation = ({ whatsapp }) => {
   const order = lastOrder.use();
   if (order === undefined) return <p className="waiting">Opening your order...</p>;
   if (!order?.orderNumber) return <div className="empty"><h1>No order here</h1><p>There is no new order in this browser. <Link href="/track">Track an order</Link></p></div>;
@@ -22,7 +22,7 @@ const Confirmation = ({ whatsapp, accounts }) => {
         <div><dt>{order.type === 'pickup' ? 'You collect it' : 'We deliver'}</dt><dd>{longDate(order.date)}, {order.time}</dd></div>
         <div className="total"><dt>{order.advanceRequired > 0 ? 'Total' : 'To pay in cash'}</dt><dd>{rupees(order.totalAmount)}</dd></div>
       </dl>
-      <Advance order={order} accounts={accounts} />
+      <Advance order={order} />
       <div className="actions">{write && <a className={byWhatsapp ? 'main' : 'second'} href={write} target="_blank" rel="noopener">{waiting ? 'Confirm on WhatsApp' : 'Ask on WhatsApp'}</a>}<Link className={byWhatsapp ? 'second' : 'main'} href={`/track?order=${order.orderNumber}`}>Track this order</Link></div>
       <p><Link href="/menu">Back to the menu</Link></p>
     </>

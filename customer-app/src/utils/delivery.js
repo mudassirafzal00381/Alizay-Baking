@@ -1,7 +1,7 @@
 // Delivery areas, time slots, preparation time and map links, from Settings (settings/global)
 // and the menu, for the app, the website and the admin panel. The server decides again with
 // functions/delivery.js: keep both files in step (tests/functions/delivery.test.js compares them).
-import { DELIVERY_CHARGES as DELIVERY } from '../constants/orderConstants.js';
+import { oneFee } from './pricing.js';
 
 const toNumber = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
 
@@ -21,10 +21,11 @@ const findArea = (settings, name) => areasOf(settings).find((zone) => zone.name 
 // Without a list of areas there is one price for everywhere
 const feeFor = (settings, subtotal, fulfillmentType, areaName) => {
   if (fulfillmentType === 'pickup') return 0;
-  const { fee, freeAbove } = findArea(settings, areaName) || { fee: DELIVERY.base, freeAbove: DELIVERY.freeAbove };
+  const { fee, freeAbove } = findArea(settings, areaName) || oneFee(settings);
   return freeAbove > 0 && subtotal >= freeAbove ? 0 : fee; // 0 means: never free
 };
 
+// "21:00" -> "9:00 PM"
 const clock = (time) => {
   const [hours, minutes] = time.split(':').map(Number);
   return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${hours < 12 ? 'AM' : 'PM'}`;
@@ -101,4 +102,4 @@ const earliestText = (hours, now = new Date()) => {
 const MAP_LINK = /https:\/\/(?:maps\.app\.goo\.gl\/[\w-]+|goo\.gl\/maps\/[\w-]+|(?:www\.)?google\.com(?:\.pk)?\/maps[/?@][\w\-.~:/?#@!$&()*+,;=%]*|maps\.google\.com\/(?:maps)?\?[\w\-.~:/?@!$&()*+,;=%]*)/;
 const readMapLink = (text) => { const link = MAP_LINK.exec(String(text || ''))?.[0] || ''; return link.length <= 500 ? link : ''; };
 
-export { areasOf, closedOn, closedText, customLead, dayLimit, daysAhead, earliestText, feeFor, findArea, hoursNeeded, isCustomLine, isEventLine, isTooSoon, leadHours, MAX_DAYS, MAX_LEAD, productLead, readMapLink, readTime, slotsOf, typedTimeProblem, USUAL };
+export { areasOf, clock, closedOn, closedText, customLead, dayLimit, daysAhead, earliestText, feeFor, findArea, hoursNeeded, isCustomLine, isEventLine, isTooSoon, leadHours, MAX_DAYS, MAX_LEAD, productLead, readMapLink, readTime, slotsOf, typedTimeProblem, USUAL };

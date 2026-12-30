@@ -107,6 +107,13 @@ describe('WhatsApp', () => {
     expect(link.searchParams.get('text')).toMatch(/PKR 1,500 ready/);
     expect(customerLink({ ...ORDER, source: 'admin', channel: 'whatsapp' })).not.toBe('');
   });
+  // The account is not on the website, so the customer gets it here
+  it('sends the payment account only while an advance is open', () => {
+    const due = { ...ORDER, whatsappUpdates: true, status: 'confirmed', totalAmount: 4000, advanceRequired: 2000, advancePaid: 0 };
+    const text = (order) => new URL(customerLink(order, { paymentAccounts: 'Example Bank, PK00' })).searchParams.get('text');
+    expect(text(due)).toMatch(/Advance to pay: PKR 2,000\nExample Bank, PK00\nWe never ask for your OTP or PIN\./);
+    for (const change of [{ advancePaid: 2000 }, { advanceRequired: 0 }, { status: 'cancelled' }]) expect(text({ ...due, ...change })).not.toContain('Example Bank');
+  });
   it('gives the rider the way and the amount, and nothing for a pickup', () => {
     const text = new URL(riderLink(ORDER)).searchParams.get('text');
     for (const part of ['House 1, Saddar, Rawalpindi', 'Landmark: Near the mosque', 'https://maps.app.goo.gl/AbC', 'To collect: PKR 1,500']) expect(text).toContain(part);
@@ -182,4 +189,18 @@ describe('orders of guests', () => {
     expect(getData('customOrders/r')).toMatchObject({ quotePrice: 4500, status: 'quote_sent' });
     expect(listData('chats')).toHaveLength(0);
   });
+});
+
+it('saves the one delivery charge, the map and the answer times, and refuses wrong ones', async () => {
+  const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
+  const user = userEvent.setup();
+  await openPage('/settings', { docs: { 'settings/global': { storeName: 'Shop' } } });
+  await user.type(await screen.findByLabelText('Delivery Charge (PKR)'), '250');
+  await user.type(screen.getByLabelText('Google Maps Link of the Bakery'), 'https://evil.example/maps');
+  await user.click(screen.getByRole('button', { name: 'Save Settings' }));
+  await waitFor(() => expect(alert).toHaveBeenCalledWith(expect.stringContaining('Google Maps link must start')));
+  await user.clear(screen.getByLabelText('Google Maps Link of the Bakery'));
+  await user.type(screen.getByLabelText('Google Maps Link of the Bakery'), 'https://maps.app.goo.gl/AbC');
+  await user.click(screen.getByRole('button', { name: 'Save Settings' }));
+  await waitFor(() => expect(getData('settings/global')).toMatchObject({ deliveryFee: 250, mapsLink: 'https://maps.app.goo.gl/AbC', replyFrom: '08:00', replyTo: '22:00' }));
 });

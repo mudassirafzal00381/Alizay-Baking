@@ -10,7 +10,7 @@ import Field from './Field';
 import Money from './Money';
 import Progress from './Progress';
 
-const TrackForm = ({ number, whatsapp, accounts }) => {
+const TrackForm = ({ number, whatsapp }) => {
   const ready = useReady();
   const [form, setForm] = useState({ number, phone: '' });
   const [problems, setProblems] = useState({});
@@ -51,7 +51,7 @@ const TrackForm = ({ number, whatsapp, accounts }) => {
               {order.deliveryDate && <div><dt>{order.fulfillmentType === 'pickup' ? 'You collect it' : 'Date'}</dt><dd>{longDate(order.deliveryDate)}{order.deliveryTime && `, ${order.deliveryTime}`}</dd></div>}
               <Money order={order} />
             </dl>
-            <Advance order={order} accounts={accounts} />
+            <Advance order={order} />
             {order.status === 'quote_sent' && whatsapp && <a className="main" href={`${whatsapp}?text=${encodeURIComponent(`Assalam o Alaikum, about the price for ${order.orderNumber}: `)}`} target="_blank" rel="noopener">Answer on WhatsApp</a>}
           </section>
         )}

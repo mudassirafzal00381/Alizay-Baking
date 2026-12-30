@@ -1,8 +1,7 @@
 'use client';
 import Image from 'next/image';
 import Link from 'next/link';
-import { DELIVERY_CHARGES } from '../../../customer-app/src/constants/orderConstants.js';
-import { getItemTotal } from '../../../customer-app/src/utils/pricing.js';
+import { getItemTotal, oneFee } from '../../../customer-app/src/utils/pricing.js';
 import { linePerUnit, perUnit } from '../../../customer-app/src/utils/units.js';
 import { deliveryWords } from '../../../customer-app/src/utils/shopWords.js';
 import { priceCart, removeLine, setQuantity, useCart } from '../lib/client/cart';
@@ -27,7 +26,7 @@ const CartView = ({ menu, rules }) => {
   if (!cart) return <p className="waiting">Opening your cart...</p>;
   if (cart.length === 0) return <div className="empty"><div className="cookie"><CakeDrawing tiers={1} top="Cherries" /></div><p>Your cart is empty.</p><p><Link className="main" href="/menu">See the menu</Link></p></div>;
   const bill = priceCart(cart, menu, 'delivery', rules);
-  const missing = DELIVERY_CHARGES.freeAbove - bill.subtotal;
+  const missing = oneFee(rules).freeAbove - bill.subtotal;
   return (
     <>
       <CountStep step="cart" />
@@ -46,7 +45,7 @@ const CartView = ({ menu, rules }) => {
       </ul>
       <Bill bill={bill} />
       {bill.areaMissing && <p className="help">{deliveryWords(rules)} You choose your area at checkout. Collecting it yourself is always free.</p>}
-      {bill.deliveryFee > 0 && <p className="help">Order for {rupees(missing)} more and delivery is free. Collecting it yourself is always free.</p>}
+      {bill.deliveryFee > 0 && <p className="help">{missing > 0 && `Order for ${rupees(missing)} more and delivery is free. `}Collecting it yourself is always free.</p>}
       {bill.soldOut.length > 0
         ? <p className="problem" role="alert">Please remove what is sold out before you order.</p>
         : <Link className="main wide" href="/checkout">Go to checkout</Link>}

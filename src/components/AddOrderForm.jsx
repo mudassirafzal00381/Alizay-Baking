@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
+import { collection, getDocs } from 'firebase/firestore';
 import { Loader2, Plus, Trash, X } from 'lucide-react';
 import { db } from '../firebase/config';
 import { buildManualOrder, checkManualOrder, getFormTotal, newOrderKey, placeManualOrder, slotLoad } from '../services/manualOrder';
+import { useShop } from '../services/shop';
 import { perUnit, soldByWeight } from '../../customer-app/src/utils/units.js';
 import { isInStock, todayString, toNumber } from '../utils/format';
 import { areaPrice } from '../../customer-app/src/utils/shopWords.js';
+import { FACTS } from '../../customer-app/src/utils/shopFacts.js';
 import { areasOf } from '../../customer-app/src/utils/delivery.js';
 import { CHANNELS, SOURCES } from '../utils/orderSource';
 
@@ -28,14 +30,13 @@ const fetchMenu = async () => {
 };
 
 // An order from WhatsApp, a phone call or somebody in the shop, typed in by the bakery
-const fetchShop = async () => (await getDoc(doc(db, 'settings', 'global'))).data() || {};
 
 const AddOrderForm = ({ orders = [], onClose, onAdded }) => {
   const { data: products = [], isLoading, isError } = useQuery({ queryKey: ['order_menu'], queryFn: fetchMenu });
-  const shop = useQuery({ queryKey: ['order_shop'], queryFn: fetchShop });
+  const shop = useShop();
   const areas = areasOf(shop.data);
   const [form, setForm] = useState({
-    channel: '', userName: '', userPhone: '', fulfillmentType: 'pickup', deliveryAddress: '', deliveryCity: 'Rawalpindi',
+    channel: '', userName: '', userPhone: '', fulfillmentType: 'pickup', deliveryAddress: '', deliveryCity: FACTS.area,
     deliveryArea: '', landmark: '', mapLink: '', slot: '',
     deliveryDate: todayString(), deliveryTime: '', specialInstructions: '', bakeryNotes: '', items: [{ ...EMPTY_ITEM, id: 1 }],
   });

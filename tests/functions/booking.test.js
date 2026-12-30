@@ -139,7 +139,7 @@ describe('a guest without a code', () => {
     const { orderId, status } = await guest({ confirmBy: 'whatsapp' });
     expect(status).toBe('awaiting_confirmation');
     expect(getData(`orders/${orderId}`)).toMatchObject({ userId: 'guest', userPhone: '03001234567', confirmBy: 'whatsapp', phoneVerified: false, status: 'awaiting_confirmation' });
-    await guest({ fulfillmentType: 'delivery', deliveryAddress: 'House 1', deliveryCity: 'Rawalpindi', landmark: 'Near the park', expectedTotal: 2150 });
+    await guest({ fulfillmentType: 'delivery', deliveryAddress: 'House 1', deliveryCity: 'Rawalpindi', landmark: 'Near the park', expectedTotal: 2300 });
     expect(listData('notifications')).toHaveLength(0);
   });
   it('gets one order for one key, also when sent twice', async () => {

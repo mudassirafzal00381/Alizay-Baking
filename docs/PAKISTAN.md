@@ -15,7 +15,7 @@ Aik dafa admin panel mein bharein, app aur website dono khud dikhate hain. Qeema
 | WhatsApp par order ki khabar | Order > **Message to customer** | Sirf jis ne checkout par tick kiya, ya khud WhatsApp par order diya |
 | Offers ki ijazat | Users page: "Wants offers on WhatsApp" | Customer account mein on/off karta hai. Shuru mein off |
 
-- Ilaqay khali hon to pehle jaisa: PKR 150, aur PKR 3,000 se free. Slots khali hon to app mein waqt likha jata hai.
+- Ilaqay khali hon to poore Muzaffargarh ka aik charge: PKR 300, kabhi free nahi (malik ka faisla, 30 Dec 2026). Settings > **Delivery Charge (PKR)** aur **Free Delivery From (PKR)** se badalta hai. Slots khali hon to app mein waqt likha jata hai.
 - Haath se likhe order (**Add Order**) mein staff bhara hua slot ya list se bahar ka ilaqa bhi le sakta hai. Yeh jaan boojh kar hai.
 - WhatsApp button message likh kar deta hai, **Send aap dabate hain**. Khud ba khud kuch nahi jata. Rider ke liye **Send to rider**.
 - Slot ki had us din ke cancelled orders nahi ginti.

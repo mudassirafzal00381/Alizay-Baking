@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
 import { CheckCircle2, Loader2, ShoppingBag } from 'lucide-react';
 import { useAccess } from '../context/access';
+import { oneFee } from '../../customer-app/src/utils/pricing.js';
+import { FACTS } from '../../customer-app/src/utils/shopFacts.js';
 import { convertRequest } from '../services/customOrders';
+import { useShop } from '../services/shop';
 import { getInitialWeight } from '../utils/customOrder';
 import { todayString } from '../utils/format';
 
-const DELIVERY_CHARGE = '150';
 const inputStyle = { width: '100%', padding: '9px', border: '1px solid #cbd5e1', borderRadius: '8px', outline: 'none', background: 'white' };
 
 const Field = ({ label, wide, children }) => (
@@ -24,20 +26,22 @@ const ConvertOrderForm = ({ request, onBack, onDone, onBusyChange }) => {
     weight: getInitialWeight(request),
     fulfillment: 'delivery',
     address: '',
-    city: 'Rawalpindi',
-    deliveryCharges: DELIVERY_CHARGE,
+    city: FACTS.area,
+    deliveryCharges: null, // until somebody types: the charge from Settings
     date: '',
     timeSlot: '12 PM - 3 PM',
     paymentMethod: 'cod',
     notes: ''
   });
+  const shop = useShop();
+  const charges = form.fulfillment === 'pickup' ? '0' : form.deliveryCharges ?? (shop.isPending ? '' : String(oneFee(shop.data).fee));
   const [isConverting, setIsConverting] = useState(false);
   const busy = useRef(false); // state updates too late to stop a double-click
 
   const set = (key) => (e) => setForm(prev => ({ ...prev, [key]: e.target.value }));
   const setFulfillment = (e) => {
     const fulfillment = e.target.value;
-    setForm(prev => ({ ...prev, fulfillment, deliveryCharges: fulfillment === 'pickup' ? '0' : DELIVERY_CHARGE }));
+    setForm(prev => ({ ...prev, fulfillment, deliveryCharges: null }));
   };
 
   const handleConvert = async () => {
@@ -46,7 +50,7 @@ const ConvertOrderForm = ({ request, onBack, onDone, onBusyChange }) => {
     setIsConverting(true);
     onBusyChange?.(true);
     try {
-      const orderId = await convertRequest(request, form, person);
+      const orderId = await convertRequest(request, { ...form, deliveryCharges: charges }, person);
       alert('Order created successfully!');
       onDone(orderId);
     } catch (error) {
@@ -80,7 +84,7 @@ const ConvertOrderForm = ({ request, onBack, onDone, onBusyChange }) => {
           </select>
         </Field>
         <Field label="Delivery Charges (PKR)">
-          <input type="number" min="0" style={{ ...inputStyle, background: isPickup ? '#f1f5f9' : 'white' }} value={form.deliveryCharges} disabled={isPickup} onChange={set('deliveryCharges')} />
+          <input type="number" min="0" style={{ ...inputStyle, background: isPickup ? '#f1f5f9' : 'white' }} value={charges} disabled={isPickup || shop.isPending} onChange={set('deliveryCharges')} />
         </Field>
         {!isPickup && (
           <>
@@ -122,7 +126,7 @@ const ConvertOrderForm = ({ request, onBack, onDone, onBusyChange }) => {
           className="btn btn-primary"
           style={{ flex: 2, background: '#10b981', display: 'flex', justifyContent: 'center', gap: '8px' }}
           onClick={handleConvert}
-          disabled={isConverting}
+          disabled={isConverting || (!isPickup && charges === '')} // never a free delivery by accident
         >
           {isConverting ? <Loader2 className="animate-spin" size={18} /> : <><CheckCircle2 size={18} /> Confirm & Create Order</>}
         </button>

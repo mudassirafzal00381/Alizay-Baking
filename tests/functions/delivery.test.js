@@ -55,15 +55,15 @@ describe('delivery areas', () => {
   it.each([undefined, '', 'Karachi'])('refuses the area %s', async (deliveryArea) => {
     await expect(place({ deliveryArea })).rejects.toMatchObject(reason('choose-area'));
   });
-  it('needs no area for pickup, and keeps the old price while there is no list', async () => {
+  it('needs no area for pickup, and takes the one price while there is no list', async () => {
     await place({ fulfillmentType: 'pickup', deliveryArea: undefined, expectedTotal: 1000 });
     start({});
-    await place({ deliveryArea: undefined, slot: undefined, deliveryTime: '5 PM', expectedTotal: 1150 });
-    expect(listData('orders').map((item) => item.deliveryFee)).toEqual([0, 150]);
+    await place({ deliveryArea: undefined, slot: undefined, deliveryTime: '5 PM', expectedTotal: 1300 });
+    expect(listData('orders').map((item) => item.deliveryFee)).toEqual([0, 300]);
   });
   it('lets the bakery send an order outside its areas for the usual price', async () => {
-    await place({ channel: 'phone', deliveryArea: undefined, slot: undefined, deliveryTime: '11 AM', expectedTotal: 1150 }, 'staff');
-    expect(listData('orders')[0].deliveryFee).toBe(150);
+    await place({ channel: 'phone', deliveryArea: undefined, slot: undefined, deliveryTime: '11 AM', expectedTotal: 1300 }, 'staff');
+    expect(listData('orders')[0].deliveryFee).toBe(300);
   });
 });
 
@@ -171,7 +171,7 @@ describe('preparation time', () => {
   });
   it('checks a typed time too when there are no slots', async () => {
     start({});
-    const typed = { ...tower, slot: undefined, deliveryArea: undefined, expectedTotal: 1150 };
+    const typed = { ...tower, slot: undefined, deliveryArea: undefined, expectedTotal: 1300 };
     await expect(place({ ...typed, deliveryTime: '8:30 am' })).rejects.toMatchObject(reason('too-soon'));
     await place({ ...typed, deliveryTime: '9:30 am' });
   });

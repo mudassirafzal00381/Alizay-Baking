@@ -1,7 +1,7 @@
 // Sentences about delivery, preparation time and ingredients, made from what the owner has
 // entered. The app and the website show the same ones.
-import { DELIVERY_CHARGES } from '../constants/orderConstants.js';
 import { areasOf, customLead, productLead } from './delivery.js';
+import { oneFee } from './pricing.js';
 
 export const rupees = (amount) => `PKR ${Math.round(Number(amount) || 0).toLocaleString('en-US')}`;
 // 24 -> "24 hours", 72 -> "3 days"
@@ -10,7 +10,7 @@ export const hoursText = (hours) => (hours >= 48 && hours % 24 === 0 ? `${hours 
 export const areaPrice = ({ fee, freeAbove }) => (fee === 0 ? 'free' : `${rupees(fee)}${freeAbove > 0 ? `, free from ${rupees(freeAbove)}` : ''}`);
 export const deliveryWords = (settings) => {
   const fees = areasOf(settings).map(({ fee }) => fee);
-  if (fees.length === 0) return `Delivery is ${rupees(DELIVERY_CHARGES.base)}, free from ${rupees(DELIVERY_CHARGES.freeAbove)}.`;
+  if (fees.length === 0) return `Delivery is ${areaPrice(oneFee(settings))}.`;
   const [least, most] = [Math.min(...fees), Math.max(...fees)];
   return least === most ? `Delivery is ${rupees(most)}.` : `Delivery is ${rupees(least)} to ${rupees(most)}, depending on your area.`;
 };

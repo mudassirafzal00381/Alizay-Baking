@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { areasOf, earliestText, findArea, hoursNeeded, isCustomLine, readMapLink } from '../../../customer-app/src/utils/delivery.js';
 import { advanceFor } from '../../../customer-app/src/utils/pricing.js';
+import { ACCOUNT_WORDS, FACTS, whereWords } from '../../../customer-app/src/utils/shopFacts.js';
 import { areaPrice, hoursText } from '../../../customer-app/src/utils/shopWords.js';
 import { normalizePhone, PHONE_ERROR } from '../../../customer-app/src/utils/validation.js';
 import { addAddress, updateAddress, watchAddresses } from '../lib/client/account';
@@ -76,7 +77,7 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
 
   // Until the customer types something, the fields show what the account knows
   const newest = saved[0] || {};
-  const known = { name: newest.fullName || session.profile?.name || '', phone: newest.phone || session.profile?.phone || session.guestPhone || '', address: newest.address || '', city: newest.city || '', area: findArea(rules, newest.area)?.name || '', landmark: newest.landmark || '', mapLink: newest.mapLink || '' };
+  const known = { name: newest.fullName || session.profile?.name || '', phone: newest.phone || session.profile?.phone || session.guestPhone || '', address: newest.address || '', city: newest.city || FACTS.area, area: findArea(rules, newest.area)?.name || '', landmark: newest.landmark || '', mapLink: newest.mapLink || '' };
   const values = { ...form, ...Object.fromEntries(Object.entries(known).filter(([field]) => !touched[field])) };
 
   if (!cart || session.status === 'loading') return <p className="waiting" role="status">Opening the checkout...</p>;
@@ -209,7 +210,7 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
             )}
             <PlaceFields landmark={values.landmark} mapLink={values.mapLink} onLandmark={put('landmark')} onMapLink={put('mapLink')} problem={problems.mapLink} />
             {zones.length > 0 && <p className="help">Your area is not in the list? <Link href="/contact">Please ask us first.</Link></p>}
-            {zones.length === 0 && areas.length > 0 && <p className="help">We deliver to: {areas.join(', ')}. <Link href="/delivery">Delivery charges</Link></p>}
+            {zones.length === 0 && <p className="help">{whereWords({ deliveryAreas: areas.join(',') })} Somewhere else? <Link href="/contact">Please ask us first.</Link></p>}
           </>
         )}
       </fieldset>
@@ -234,7 +235,7 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
         <legend>Your order</legend>
         <OrderItems items={bill.lines.map(summaryOf)} />
         <Bill bill={{ ...bill, ...(newTotal === null ? {} : { total: newTotal, subtotal: newTotal - bill.deliveryFee }) }} pickup={pickup} advance={first} when={chosenDay ? `${longDate(values.date)}${chosenTime ? `, ${chosenTime.label}` : ''}` : 'Please choose above'} />
-        {first > 0 && <p className="help">For this order we ask for {rupees(first)} in advance. You see how to pay right after ordering, and we start when it has arrived.</p>}
+        {first > 0 && <p className="help">For this order we ask for {rupees(first)} in advance. {ACCOUNT_WORDS} We start when the money has arrived.</p>}
         <p><Link href="/cart">Change the cart</Link></p>
       </fieldset>
 

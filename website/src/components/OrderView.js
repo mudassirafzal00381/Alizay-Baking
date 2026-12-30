@@ -15,7 +15,7 @@ import Money from './Money';
 import { NeedsLogin } from './OrderList';
 import Progress from './Progress';
 
-const OrderView = ({ kind, id, whatsapp, accounts }) => {
+const OrderView = ({ kind, id, whatsapp }) => {
   const router = useRouter();
   const session = useSession();
   const uid = session.user?.uid;
@@ -59,7 +59,7 @@ const OrderView = ({ kind, id, whatsapp, accounts }) => {
         {order.fulfillmentType === 'delivery' && <><div><dt>Address</dt><dd>{[order.deliveryAddress, order.landmark, order.deliveryArea, order.deliveryCity].filter(Boolean).join(', ')}</dd></div><div><dt>Delivery</dt><dd>{order.deliveryFee > 0 ? rupees(order.deliveryFee) : 'Free'}</dd></div></>}
         <Money order={order} />
       </dl>
-      <Advance order={order} accounts={accounts} />
+      <Advance order={order} />
       <p className="problem" role="alert">{problem}</p>
       <div className="actions">
         {again.length > 0 && <button className="main" type="button" onClick={orderAgain}>Order again</button>}

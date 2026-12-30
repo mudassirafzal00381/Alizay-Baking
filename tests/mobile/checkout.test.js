@@ -32,7 +32,7 @@ const fillAddress = (phone = '0300-1234567') => {
   fireEvent.change(byPlaceholder(/name|doe/i), { target: { value: 'Test Customer' } });
   fireEvent.change(byPlaceholder(/03/), { target: { value: phone } });
   fireEvent.change(byPlaceholder(/street|house|address/i), { target: { value: 'House 1, Street 2' } });
-  fireEvent.change(byPlaceholder(/city|lahore|karachi/i) || inputs.at(-1), { target: { value: 'Lahore' } });
+  fireEvent.change(byPlaceholder(/muzaffargarh/i) || inputs.at(-1), { target: { value: 'Lahore' } });
 };
 
 const goToPayment = async (day = /Tomorrow/, time = '05:30 PM') => {
@@ -74,7 +74,7 @@ describe('checkout', () => {
     await goToPayment();
     await press(/Place Order/);
     await waitFor(() => expect(listData('orders')).toHaveLength(1));
-    expect(listData('orders')[0]).toMatchObject({ userPhone: '03001234567', totalAmount: 550, deliveryFee: 150, status: 'placed' });
+    expect(listData('orders')[0]).toMatchObject({ userPhone: '03001234567', totalAmount: 700, deliveryFee: 300, status: 'placed' });
     expect(getData('users/u1').orderCount).toBe(1);
   });
 
@@ -82,10 +82,10 @@ describe('checkout', () => {
     seed({ 'settings/global': { advancePercent: 50, advanceFrom: 500, paymentAccounts: 'Example Bank' } });
     await openCheckout();
     await goToPayment();
-    expect(screen.getAllByText(/we ask for PKR 275 in advance/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/we ask for PKR 350 in advance/).length).toBeGreaterThan(0);
     await press(/Place Order/);
     await waitFor(() => expect(listData('orders')).toHaveLength(1));
-    expect(listData('orders')[0].advanceRequired).toBe(275);
+    expect(listData('orders')[0].advanceRequired).toBe(350);
   });
 
   it('creates a single order when Place Order is tapped twice quickly', async () => {
@@ -125,7 +125,7 @@ describe('checkout', () => {
     expect(listData('orders')).toHaveLength(0);
     await press(/Place Order/);
     await waitFor(() => expect(listData('orders')).toHaveLength(1));
-    expect(listData('orders')[0].totalAmount).toBe(750);
+    expect(listData('orders')[0].totalAmount).toBe(900);
   });
 
   it('lets the customer try again after a failed order', async () => {
@@ -159,7 +159,7 @@ describe('checkout', () => {
     await press(/Place Order/);
     await waitFor(() => expect(navigation.reset).toHaveBeenCalled());
     const { orderId, orderData } = navigation.reset.mock.calls[0][0].routes[0].params;
-    expect(orderData).toMatchObject({ orderNumber: 'AB-1001', status: 'placed', totalAmount: 550 });
+    expect(orderData).toMatchObject({ orderNumber: 'AB-1001', status: 'placed', totalAmount: 700 });
     expect(getData(`orders/${orderId}`)).toMatchObject({ source: 'android', appVersion: '1.0.0' });
     expect(listData('notifications')[0].body).toContain('#AB-1001');
   });

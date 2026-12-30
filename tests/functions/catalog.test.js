@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
 import { fingerprint, NOT_OURS, productChanges, spell } from '../../tools/catalog/changes.js';
 import { isMissing, makePlan, undoFields } from '../../tools/catalog/fix.js';
+import { CONTACT, CONTACT_RULES } from '../../tools/catalog/contact.js';
 
 const MENU = {
   products: [
@@ -63,4 +64,15 @@ it('spells one way', () => {
 it('has no known misspelling in the questions, labels and texts', async () => {
   const files = ['customer-app/src/utils/builder.js', 'customer-app/src/screens/home/HomeScreen.js', 'src/pages/BuilderOptions.jsx', 'src/pages/Settings.jsx', 'src/pages/Orders.jsx', 'src/utils/slips.js', 'src/pages/CustomOrders.jsx', 'src/pages/Messages.jsx', 'website/src/app/page.js', 'website/src/components/CakeMaker.js', 'website/src/components/ChooseProduct.js', 'website/src/components/CustomCakeForm.js'];
   for (const file of files) expect(await readFile(new URL(`../../${file}`, import.meta.url), 'utf8'), file).not.toMatch(/Creame\b|Choclate|(?<=[>'" ])(Flavors?|Colors?)(?=[<'":, ])/);
+});
+
+it('corrects only the contact details in Settings, and can take it back', () => {
+  const saved = { id: 'global', whatsapp: '03000000000', phone: CONTACT.phone, deliveryFee: 250 };
+  const plan = makePlan({ settings: [saved, { id: 'app', paused: false }] }, CONTACT_RULES);
+  expect(plan).toHaveLength(1);
+  expect(Object.keys(plan[0].after).sort()).toEqual(['address', 'email', 'facebook', 'instagram', 'whatsapp']);
+  expect(plan[0].after.whatsapp).toBe(CONTACT.phone);
+  const { back } = undoFields(plan[0], { ...saved, ...plan[0].after });
+  expect(back.whatsapp).toBe('03000000000');
+  expect(isMissing(back.address)).toBe(true);
 });
