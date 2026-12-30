@@ -63,7 +63,7 @@ export const DELIVERY_CHARGES = {
 
 // Statuses of an order that is still being worked on
 export const ACTIVE_STATUSES = [
-  'placed', 'waiting_for_approval', 'pending', 'confirmed', 'baking', 'decorating', 'out_for_delivery'
+  'placed', 'awaiting_confirmation', 'waiting_for_approval', 'pending', 'confirmed', 'baking', 'decorating', 'out_for_delivery'
 ];
 
 // A customer may only cancel before the bakery has accepted the order

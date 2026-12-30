@@ -27,7 +27,7 @@ const PHONE = { width: 360, height: 740 };
 const DESKTOP = { width: 1280, height: 850 };
 // The emulator has no robot check; the page then uses the simple one
 const known = [/recaptchaConfig/, /status of 501/];
-// Below, a wrong password, SMS code and phone number are tried on purpose
+// Below, a wrong password and phone number are tried on purpose
 const wrongTries = [/accounts:signInWith/, /\/trackOrder$/, /status of 40[04]/, /auth\/(wrong-password|user-not-found|invalid-verification-code)/];
 const summary = { pages: 0, buttons: 0, orders: 0 };
 
@@ -193,7 +193,7 @@ const guestOrder = async (tab) => {
   await page.getByRole('button', { name: 'Add to cart' }).click();
   await page.getByRole('link', { name: 'Open the cart' }).click();
   await page.getByRole('link', { name: 'Go to checkout' }).click();
-  await page.getByRole('button', { name: /Send me a code/ }).click();
+  await page.getByRole('button', { name: /Place order/ }).click();
   await page.getByText('Please enter your name.').waitFor();
   await checkPage(tab);
   await page.getByLabel('Name').fill('Nida');
@@ -205,19 +205,20 @@ const guestOrder = async (tab) => {
   await page.getByLabel(/Google Maps link/).fill('https://maps.app.goo.gl/Example1');
   await page.getByLabel(/Write to me on WhatsApp/).check();
   if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'checkout.png'), fullPage: true });
-  await page.getByLabel('Day').selectOption({ index: 2 });
+  // a cake with a picture needs 24 hours: today cannot be chosen, 60 days ahead can
+  if (!await page.getByLabel('Day').locator('option').nth(1).evaluate((option) => option.disabled)) report(tab.place, 'A custom cake can be ordered for today');
+  await page.getByLabel('Day').selectOption({ index: 61 });
   await page.getByLabel('Time').selectOption({ index: 3 });
-  await page.getByRole('button', { name: /Send me a code/ }).click();
-  await page.getByLabel(/Code from the SMS/).fill('000000');
-  await page.getByRole('button', { name: /Place order/ }).click();
-  await page.locator('p.problem:not(:empty)').first().waitFor(); // a wrong code
-  await page.getByLabel(/Code from the SMS/).fill(await smsCode('03331112222'));
+  await page.getByLabel('WhatsApp', { exact: true }).check();
+  if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'checkout-filled.png'), fullPage: true });
   await page.getByRole('button', { name: /Place order/ }).click();
   await page.waitForURL(/order-confirmation/);
   await checkPage(tab);
   const number = await page.locator('.number b').innerText();
-  await expectOrder(tab, 'orders', number, { source: 'website', status: 'placed', totalAmount: 3240, advanceRequired: 1620, phoneVerified: true, deliveryFee: 0, fulfillmentType: 'delivery', deliveryArea: 'Area One', slot: '16:00-19:00', landmark: 'Opposite the school', mapLink: 'https://maps.app.goo.gl/Example1', whatsappUpdates: true, userName: 'Nida', userPhone: '03331112222' });
+  await expectOrder(tab, 'orders', number, { source: 'website', status: 'awaiting_confirmation', confirmBy: 'whatsapp', userId: 'guest', totalAmount: 3240, advanceRequired: 1620, phoneVerified: false, deliveryFee: 0, fulfillmentType: 'delivery', deliveryArea: 'Area One', slot: '16:00-19:00', landmark: 'Opposite the school', mapLink: 'https://maps.app.goo.gl/Example1', whatsappUpdates: true, userName: 'Nida', userPhone: '03331112222' });
   await page.getByRole('heading', { name: 'Please pay PKR 1,620 in advance' }).waitFor();
+  if (!decodeURIComponent(await page.getByRole('link', { name: 'Confirm on WhatsApp' }).getAttribute('href')).includes(number)) report(tab.place, 'The WhatsApp message has no order number');
+  if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'confirmation.png'), fullPage: true });
   await page.getByText('We never ask for your OTP or PIN.').first().waitFor();
   const { products, attribution, campaign, client } = await saved('orders', number) || {};
   if (products?.[0]?.customization?.message !== 'Happy Birthday Sara' || !products[0].customization.designImageUrl) report(tab.place, 'The message or picture is missing in the order');
@@ -264,7 +265,7 @@ const customerOrder = async (tab) => {
   await page.getByLabel('I collect it').check();
   if (!await page.getByLabel('Name').inputValue()) await page.getByLabel('Name').fill('Sara');
   await page.getByLabel('Mobile number').fill('03001234567');
-  await page.getByLabel('Day').selectOption({ index: 3 });
+  await page.getByLabel('Day').selectOption({ index: 6 });
   await page.getByLabel('Time').selectOption({ index: 1 });
   await page.getByRole('button', { name: /Place order/ }).dblclick(); // one order, also with two presses
   await page.waitForURL(/order-confirmation/);
@@ -295,20 +296,17 @@ const customRequest = async (tab) => {
   await page.getByRole('button', { name: 'Blue' }).click();
   await page.getByRole('link', { name: 'Ask for this cake' }).click();
   if (!/blue icing.+Eid Mubarak/.test(await page.getByLabel(/Anything else/).inputValue())) report(tab.place, 'The cake from the first page is not in the form');
-  await page.getByRole('button', { name: /Send me a code/ }).click();
-  await page.getByText(/Please choose .+ or later/).waitFor();
+  await page.getByRole('button', { name: 'Ask for a price' }).click();
+  await page.getByText(/Please choose a day from/).waitFor();
   await checkPage(tab);
   await page.getByLabel(/Anything else/).fill('Blue, with a small boat');
   await page.getByLabel('Date').fill(new Date(Date.now() + 4 * 86400000).toISOString().slice(0, 10));
   await page.getByLabel('Name').fill('Omar');
   await page.getByLabel('Mobile number').fill('03334445555');
-  await page.getByRole('button', { name: /Send me a code/ }).click();
-  await page.getByLabel(/Code from the SMS/).waitFor();
-  await page.getByLabel(/Code from the SMS/).fill(await smsCode('03334445555'));
   await page.getByRole('button', { name: 'Ask for a price' }).click();
   await page.getByText('Thank you, we have your request').waitFor();
   const number = await page.locator('.number b').innerText();
-  await expectOrder(tab, 'customOrders', number, { source: 'website', userName: 'Omar', specialInstructions: 'Blue, with a small boat' });
+  await expectOrder(tab, 'customOrders', number, { source: 'website', userName: 'Omar', userId: 'guest', confirmBy: 'call', specialInstructions: 'Blue, with a small boat' });
   await page.getByRole('link', { name: 'See my request' }).click();
   await page.getByLabel('Mobile number of the order').fill('03334445555');
   await page.getByRole('button', { name: 'Show my order' }).click();

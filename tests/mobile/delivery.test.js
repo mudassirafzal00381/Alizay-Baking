@@ -79,7 +79,7 @@ describe('checkout with areas and time slots', () => {
     await press('Saddar');
     await press('Continue');
     // not tomorrow: the server remembers its last answer about a day for 30 seconds
-    await act(async () => { fireEvent.click(screen.getAllByText(/\n\d+$/, { normalizer: (text) => text })[3]); });
+    await act(async () => { fireEvent.click(screen.getAllByText(/\n\d+$/, { normalizer: (text) => text })[2]); }); // today is too soon and not in this list
     expect(await screen.findByText('Full')).toBeInTheDocument();
     await press(/10:00 AM - 1:00 PM/);
     await press('Continue');
@@ -112,18 +112,21 @@ describe('checkout with areas and time slots', () => {
   });
 
   it('says how long a product needs', async () => {
-    await open({}, { leadHours: 72 });
+    await open({}, { leadHours: 72 }); // tomorrow and the day after are switched off
     await press('Continue');
     expect(await screen.findByText(/This order needs 3 days/)).toBeInTheDocument();
+    expect(screen.getByText(/Tomorrow/)).toHaveTextContent('Too soon');
     await press(/Tomorrow/);
     fill('e.g. 05:30 PM', '05:30 PM');
     await press('Continue');
-    expect(toasts.at(-1).text1).toBe('Too Soon');
+    expect(toasts.at(-1).text1).toBe('Selection Required');
   });
 });
 
 it('shows only food facts that the bakery entered', () => {
-  expect(foodFacts({})).toEqual({ badges: [], ingredients: '', contains: '', lead: '' });
+  expect(foodFacts({})).toEqual({ badges: [], ingredients: '', contains: '', lead: 'Please order at least 24 hours ahead.' });
+  expect(foodFacts({ category: 'Wedding Cakes' }).lead).toBe('Please order at least 3 days ahead.');
+  expect(foodFacts({}, { defaultLeadHours: 0 }).lead).toBe('');
   expect(foodFacts({ eggless: true, halal: true, allergens: ['Milk', 'x'], leadHours: 24 })).toEqual({
     badges: ['Eggless', 'Halal ingredients'], ingredients: '', contains: 'Milk', lead: 'Please order at least 24 hours ahead.',
   });

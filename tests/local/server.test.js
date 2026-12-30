@@ -21,7 +21,8 @@ const signIn = (email) => getToken(email, password);
 const call = (name, data, { person = 'customer', appId } = {}) => callFunction(name, data, { token: person && tokens[person], appId });
 
 let count = 0;
-const tomorrow = new Date(Date.now() + 29 * 3600000).toISOString().slice(0, 10);
+const inDays = (days) => new Date(Date.now() + (days * 24 + 5) * 3600000).toISOString().slice(0, 10); // in Pakistan
+const tomorrow = inDays(2); // everything needs 24 hours, so not the next day after 5 PM
 const order = (extra = {}) => ({
   key: `server-test-${run}-${count += 1}`, userName: 'Sara', userPhone: '03001234567', fulfillmentType: 'pickup', deliveryDate: tomorrow,
   deliveryTime: '5 PM', paymentMethod: 'cod', items: [{ productId: 'server-cake', quantity: 1, customization: { size: '2lb' } }], expectedTotal: 2000, ...extra,
@@ -70,7 +71,20 @@ describe('orders on the real server', () => {
     expect((await call('placeOrder', order({ expectedTotal: 1 }))).error).toMatchObject({ status: 'FAILED_PRECONDITION', details: { totalAmount: 2000 } });
     expect((await call('placeOrder', order({ channel: 'phone' }))).error.status).toBe('PERMISSION_DENIED');
     expect((await call('placeOrder', order(), { person: null })).error.status).toBe('UNAUTHENTICATED');
+    expect((await call('placeOrder', order({ deliveryDate: inDays(0) }))).error.details.reason).toMatch(/too-soon|choose-slot/);
+    expect((await call('placeOrder', order({ deliveryDate: inDays(60) }))).error.details.reason).toBe('too-far');
     expect((await getDocs(collection(staffDb, 'orders'))).size).toBe(before);
+  });
+
+  it('lets a guest order without a code, waiting for the bakery, three times a day', async () => {
+    const guest = (extra) => call('placeOrder', order({ userPhone: '03219876543', confirmBy: 'call', ...extra }), { person: null, appId: '1:000000000000:web:demo-website' });
+    const { result } = await guest();
+    expect(result.status).toBe('awaiting_confirmation');
+    const saved = (await getDoc(doc(staffDb, 'orders', result.orderId))).data();
+    expect(saved).toMatchObject({ userId: 'guest', source: 'website', confirmBy: 'call', phoneVerified: false });
+    expect((await guest({ trap: 'x' })).error.status).toBe('INVALID_ARGUMENT');
+    await guest(); await guest();
+    expect((await guest()).error.status).toBe('RESOURCE_EXHAUSTED');
   });
 
   it('makes one order when the button is pressed twice', async () => {

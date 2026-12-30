@@ -1,3 +1,4 @@
+import { depositOf } from '../../customer-app/src/utils/pricing.js';
 import { todayString, toDate, toNumber } from './format';
 
 // The money of one order. functions/payments.js writes these fields, nobody else.
@@ -19,6 +20,7 @@ export const moneyOf = (order) => {
 export const PAYMENT_STATES = {
   refund_due: { label: 'Give money back', color: '#b91c1c' },
   advance_needed: { label: 'Advance needed', color: '#b91c1c' },
+  advance_received: { label: 'Advance received, please check', color: '#b45309' },
   not_paid: { label: 'Not paid', color: '#64748b' },
   part_paid: { label: 'Part paid', color: '#b45309' },
   paid: { label: 'Paid', color: '#15803d' },
@@ -29,7 +31,7 @@ export const paymentState = (order) => {
   const { isCancelled, held, refunded, advanceOpen, paid, left } = moneyOf(order);
   if (isCancelled) return held > 0 ? 'refund_due' : refunded > 0 ? 'refunded' : 'closed';
   if (refunded > 0 && held <= 0 && paid > 0) return 'refunded';
-  if (advanceOpen > 0) return 'advance_needed';
+  if (advanceOpen > 0) return depositOf(order).status === 'received' ? 'advance_received' : 'advance_needed';
   if (left <= 0) return 'paid';
   return paid > 0 ? 'part_paid' : 'not_paid';
 };

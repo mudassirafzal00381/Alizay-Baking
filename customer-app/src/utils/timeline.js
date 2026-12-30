@@ -35,6 +35,7 @@ const CUSTOM_ORDER_STATUS = [
 
 // Orders that the bakery has not accepted yet sit on the first timeline step
 export const WAITING_STATUS = {
+  awaiting_confirmation: { label: 'Awaiting Confirmation', emoji: '📞', description: 'We call you or write on WhatsApp to confirm your order. We start only after that' },
   waiting_for_approval: { label: 'Waiting for Approval', emoji: '⏳', description: 'Same-day order: we are checking if we can bake it in time' },
   pending: { label: 'Pending', emoji: '⏳', description: 'We have received your order and will confirm it soon' }
 };

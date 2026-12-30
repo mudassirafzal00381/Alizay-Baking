@@ -1,6 +1,6 @@
 import { addDoc, collection, doc, getDoc, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase/config';
-import { getStatusMessage, statusLabel } from '../utils/orderStatus';
+import { getStatusMessage, hasAccount, statusLabel } from '../utils/orderStatus';
 
 // Adds a change of an order and its line in the history to the same batch: firestore.rules
 // refuses one without the other. `person` is the signed-in account { uid, name }.
@@ -32,7 +32,7 @@ export const changeOrderStatus = async (order, status, person) => {
   batch.update(orderRef, { status, updatedAt: serverTimestamp(), lastChange });
   await batch.commit();
 
-  if (!order.userId || ['guest', 'deleted'].includes(order.userId)) return;
+  if (!hasAccount(order)) return;
   try {
     await addDoc(collection(db, 'notifications'), {
       ...getStatusMessage(order, status),

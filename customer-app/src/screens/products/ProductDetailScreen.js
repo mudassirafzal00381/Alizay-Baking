@@ -30,6 +30,7 @@ import { prepareImage } from '../../utils/image';
 import { showAlert } from '../../utils/dialog';
 import { SITE_URL, productPath } from '../../utils/links';
 import { ALLERGY_HINT, foodFacts } from '../../utils/shopWords';
+import { useShopSettings } from '../../hooks/useShopSettings';
 import { countStep } from '../../utils/steps';
 import WhatsAppButton from '../../components/WhatsAppButton';
 import EmptyState from '../../components/EmptyState';
@@ -55,6 +56,7 @@ function ProductDetail() {
   const { isFavorited, toggleFavorite } = useFavorites();
 
   // w tates for product details, loading, cake weight/message/notes/photo, description toggle, and quantity
+  const shopSettings = useShopSettings();
   const [product, setProduct] = useState(initialProduct);
   const [loadingProduct, setLoadingProduct] = useState(!initialProduct);
   const [enteredWeight, setEnteredWeight] = useState('1');
@@ -245,7 +247,7 @@ function ProductDetail() {
     return stars;
   };
 
-  const facts = foodFacts(product);
+  const facts = foodFacts(product, shopSettings);
 
   // u Main Product Detail screen layout
   return (

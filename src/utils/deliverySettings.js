@@ -1,7 +1,8 @@
-import { MAX_LEAD } from '../../customer-app/src/utils/delivery.js';
+import { MAX_DAYS, MAX_LEAD, USUAL } from '../../customer-app/src/utils/delivery.js';
 
 const isEmpty = (value) => [undefined, null, ''].includes(value);
 const whole = (value) => (isEmpty(value) ? 0 : Number(value));
+const numberOrEmpty = (value) => (isEmpty(value) ? '' : Number(value)); // empty: the usual value
 const isAmount = (value, max = 100000) => Number.isInteger(whole(value)) && whole(value) >= 0 && whole(value) <= max;
 
 export const isLeadTime = (value) => isAmount(value, MAX_LEAD);
@@ -26,6 +27,19 @@ export const prepareDelivery = (form) => {
     if (!isAmount(limit, 1000)) return { problem: 'The most orders of a time slot must be a whole number, or empty.' };
     deliverySlots.push({ from, to, limit: whole(limit) });
   }
-  if (!isLeadTime(form.customLeadHours)) return { problem: `The preparation time must be a whole number from 0 to ${MAX_LEAD} hours.` };
-  return { data: { deliveryZones, deliverySlots, customLeadHours: isEmpty(form.customLeadHours) ? '' : whole(form.customLeadHours) } };
+  const hours = ['defaultLeadHours', 'weddingLeadHours', 'customLeadHours'];
+  if (hours.some((key) => !isLeadTime(form[key]))) return { problem: `The preparation time must be a whole number from 0 to ${MAX_LEAD} hours.` };
+  if (!isEmpty(form.customLeadHours) && whole(form.customLeadHours) < USUAL.customLead) return { problem: `Custom cakes need at least ${USUAL.customLead} hours.` };
+  const days = ['orderDays', 'eventDays'];
+  if (days.some((key) => !isEmpty(form[key]) && (!isAmount(form[key], MAX_DAYS) || whole(form[key]) < 1))) return { problem: `How many days ahead customers can order must be a whole number from 1 to ${MAX_DAYS}.` };
+  if (!isAmount(form.maxOrdersPerDay, 1000)) return { problem: 'The most orders per day must be a whole number, or empty for no limit.' };
+  const closedDates = [];
+  for (const { date, reason } of form.closedDates || []) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return { problem: 'Every closed day needs a date.' };
+    if (closedDates.some((other) => other.date === date)) return { problem: `The closed day ${date} is in the list twice.` };
+    closedDates.push({ date, reason: String(reason || '').trim() });
+  }
+  closedDates.sort((a, b) => a.date.localeCompare(b.date));
+  const numbers = Object.fromEntries([...hours, ...days, 'maxOrdersPerDay'].map((key) => [key, numberOrEmpty(form[key])]));
+  return { data: { deliveryZones, deliverySlots, closedDates, ...numbers } };
 };

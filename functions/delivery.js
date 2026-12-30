@@ -4,8 +4,10 @@
 const { DELIVERY, toNumber } = require('./orderTotals');
 
 const HOUR = 3600000;
-const MAX_LEAD = 120; // customers can choose the next 7 days, so 5 days still leaves a choice
-const CUSTOM_LEAD = 24; // promised in the terms; the owner can change it in Settings
+const MAX_LEAD = 720; // 30 days
+const MAX_DAYS = 365;
+// The owner's choices of 30 December 2026, used while Settings has nothing else. Hours and days.
+const USUAL = { lead: 24, weddingLead: 72, customLead: 24, orderDays: 7, eventDays: 90 };
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const listOf = (value) => (Array.isArray(value) ? value : []);
@@ -31,9 +33,30 @@ const slotsOf = (settings) => listOf(settings?.deliverySlots)
   .sort((a, b) => a.id.localeCompare(b.id));
 
 const leadHours = (value) => Math.min(MAX_LEAD, Math.max(0, toNumber(value)));
-const customLead = (settings) => ([undefined, null, ''].includes(settings?.customLeadHours) ? CUSTOM_LEAD : leadHours(settings.customLeadHours));
-// `lines`: { product, custom }. The slowest item decides.
-const hoursNeeded = (settings, lines) => Math.max(0, ...lines.map(({ product, custom }) => Math.max(leadHours(product?.leadHours), custom ? customLead(settings) : 0)));
+const setting = (value, usual) => ([undefined, null, ''].includes(value) || !Number.isFinite(Number(value)) ? usual : Number(value));
+// Never less than 24 hours: promised in the terms
+const customLead = (settings) => Math.max(USUAL.customLead, leadHours(setting(settings?.customLeadHours, USUAL.customLead)));
+const isWedding = (product) => /wedding/i.test(product?.category || '');
+// A product's own hours; an empty field or 0 means: as in Settings
+const productLead = (settings, product) => leadHours(product?.leadHours)
+  || leadHours(isWedding(product) ? setting(settings?.weddingLeadHours, USUAL.weddingLead) : setting(settings?.defaultLeadHours, USUAL.lead));
+
+// `lines`: { product, custom }; custom means with a design of the customer
+const isCustomLine = ({ product, custom }) => Boolean(custom) || /custom/i.test(product?.category || '');
+// Custom and wedding cakes, and everything with an occasion (birthday, graduation...): booked long before
+const isEventLine = (line) => isCustomLine(line) || isWedding(line.product) || Boolean(String(line.product?.occasion || '').trim());
+// The slowest item decides.
+const hoursNeeded = (settings, lines) => Math.max(0, ...lines.map((line) => Math.max(productLead(settings, line.product), isCustomLine(line) ? customLead(settings) : 0)));
+// How many days after today can be chosen. One event cake opens the long list for the whole
+// order, and it is never so short that nothing is left to choose.
+const daysAhead = (settings, lines) => {
+  const days = lines.some(isEventLine) ? setting(settings?.eventDays, USUAL.eventDays) : setting(settings?.orderDays, USUAL.orderDays);
+  return Math.min(MAX_DAYS, Math.max(1, Math.floor(days), Math.ceil(hoursNeeded(settings, lines) / 24) + 1));
+};
+// { date, reason } when the bakery is closed on that day
+const closedOn = (settings, day) => { const found = listOf(settings?.closedDates).find((item) => item?.date === day); return found ? { date: day, reason: String(found.reason || '').trim() } : null; };
+const closedText = (closed) => `We are closed on this day${closed.reason ? ` (${closed.reason})` : ''}. Please choose another date.`;
+const dayLimit = (settings) => Math.max(0, Math.floor(toNumber(settings?.maxOrdersPerDay))); // 0: no limit
 
 // Pakistan is always 5 hours ahead of UTC
 const moment = (day, time) => Date.parse(`${day}T${time}:00+05:00`);
@@ -76,4 +99,4 @@ const earliestText = (hours, now = new Date()) => {
 const MAP_LINK = /https:\/\/(?:maps\.app\.goo\.gl\/[\w-]+|goo\.gl\/maps\/[\w-]+|(?:www\.)?google\.com(?:\.pk)?\/maps[/?@][\w\-.~:/?#@!$&()*+,;=%]*|maps\.google\.com\/(?:maps)?\?[\w\-.~:/?@!$&()*+,;=%]*)/;
 const readMapLink = (text) => { const link = MAP_LINK.exec(String(text || ''))?.[0] || ''; return link.length <= 500 ? link : ''; };
 
-module.exports = { areasOf, customLead, earliestText, feeFor, findArea, hoursNeeded, isTooSoon, leadHours, MAX_LEAD, readMapLink, readTime, slotsOf, typedTimeProblem };
+module.exports = { areasOf, closedOn, closedText, customLead, dayLimit, daysAhead, earliestText, feeFor, findArea, hoursNeeded, isCustomLine, isEventLine, isTooSoon, leadHours, MAX_DAYS, MAX_LEAD, productLead, readMapLink, readTime, slotsOf, typedTimeProblem, USUAL };

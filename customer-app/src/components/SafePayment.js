@@ -26,6 +26,7 @@ export const AdvanceCard = ({ order }) => {
     <GlassCard style={styles.card}>
       <Text style={styles.title}>Please pay PKR {open.toLocaleString()} in advance</Text>
       <Text style={styles.text}>We start when the money has arrived. Write your order number with the payment and send us the transaction ID in the chat. We look into our account ourselves, a screenshot alone is not enough.</Text>
+      {accountsOf(settings).length === 0 && <Text style={styles.text}>We tell you our payment account when we confirm your order.</Text>}
       <Accounts settings={settings} />
     </GlassCard>
   );

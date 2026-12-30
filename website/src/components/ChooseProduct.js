@@ -3,14 +3,16 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { isCake as isCakeCategory } from '../../../customer-app/src/utils/pricing.js';
+import { hoursNeeded } from '../../../customer-app/src/utils/delivery.js';
 import { packOf, soldByWeight } from '../../../customer-app/src/utils/units.js';
 import { addToCart, priceCart } from '../lib/client/cart';
 import { useReady } from '../lib/client/useReady';
 import { rupees } from '../lib/format';
+import OrderBy from './OrderBy';
 import PhotoField from './PhotoField';
 import Quantity from './Quantity';
 
-const ChooseProduct = ({ product }) => {
+const ChooseProduct = ({ product, rules }) => {
   const router = useRouter();
   const ready = useReady();
   const byWeight = soldByWeight(product);
@@ -60,6 +62,7 @@ const ChooseProduct = ({ product }) => {
         </>
       )}
       <Quantity label={packOf(product) ? `How many (each is a ${packOf(product)})` : 'How many'} value={quantity} onChange={change(setQuantity)} />
+      <OrderBy rules={rules} hours={hoursNeeded(rules, [{ product, custom: Boolean(photo) }])} />
       <p className="sum">Total <b>{sum === null ? '-' : rupees(sum)}</b></p>
       <p role="alert" className="problem">{problem}</p>
       <div className="actions"><button className="main" type="submit">Add to cart</button><button className="second" type="button" onClick={() => add(true)}>Order now</button></div>

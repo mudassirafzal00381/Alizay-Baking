@@ -51,7 +51,18 @@ export const calculateCartTotals = (items) => {
 // Keep in step with functions/orderTotals.js (a test compares them).
 export const advanceFor = (settings, total, isCustom = false) => {
   const from = toNumber(settings?.advanceFrom);
-  const asked = (isCustom && settings?.advanceForCustom === true) || (from > 0 && total >= from);
-  const percent = toNumber(settings?.advancePercent);
+  const asked = (isCustom && settings?.advanceForCustom !== false) || (from > 0 && total >= from);
+  const percent = ['', null, undefined].includes(settings?.advancePercent) ? 50 : toNumber(settings.advancePercent);
   return asked && percent > 0 && percent <= 100 ? Math.ceil(total * percent / 100) : 0;
+};
+
+// The advance (deposit) of one order. "received" is only what the customer said; "confirmed" means
+// that somebody of the bakery has seen the money in the account (functions/payments.js).
+export const depositOf = (order) => {
+  const [required, paid, total] = [order?.advanceRequired, order?.advancePaid, order?.totalAmount].map(toNumber);
+  const open = Math.max(0, required - paid);
+  return {
+    required, open, balance: Math.max(0, total - Math.max(required, paid)),
+    status: required <= 0 ? '' : open === 0 ? 'confirmed' : order.depositReportedAt || order.depositReported ? 'received' : 'pending',
+  };
 };

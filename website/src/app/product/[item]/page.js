@@ -9,7 +9,7 @@ import { productData } from '../../../lib/data';
 import { ALLERGY_HINT } from '../../../../../customer-app/src/utils/shopWords.js';
 import { perUnit } from '../../../../../customer-app/src/utils/units.js';
 import { categoryPath, idInPath, productPath, rupees } from '../../../lib/format';
-import { getShop, inCategory } from '../../../lib/shop';
+import { getShop, inCategory, toRules } from '../../../lib/shop';
 import { pageInfo } from '../../../lib/site';
 
 const find = async (params) => {
@@ -32,7 +32,7 @@ export const generateMetadata = async ({ params }) => {
 };
 
 const Product = async ({ params }) => {
-  const { product, products, categories } = await find(params);
+  const { product, products, categories, settings } = await find(params);
   const { badges, contains, ingredients, lead } = product.facts;
   const category = categories.find((item) => inCategory([product], item).length);
   const others = products.filter((item) => item.id !== product.id && item.inStock && item.category === product.category).slice(0, 4);
@@ -49,7 +49,7 @@ const Product = async ({ params }) => {
           {badges.length > 0 && <ul className="badges">{badges.map((name) => <li key={name}>{name}</li>)}</ul>}
           {product.description && <p className="about">{product.description}</p>}
           {lead && <p className="help">{lead}</p>}
-          <ChooseProduct key={product.id} product={product} />
+          <ChooseProduct key={product.id} product={product} rules={toRules(settings)} />
           <section className="good">
             <h2>Good to know</h2>
             {ingredients && <p><b>Ingredients:</b> {ingredients}</p>}

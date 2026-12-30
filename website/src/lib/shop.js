@@ -5,7 +5,7 @@ import { getDocument, listDocs } from './firestore.js';
 import { getDiscount, getItemTotal, toNumber } from '../../../customer-app/src/utils/pricing.js';
 import { unitOf } from '../../../customer-app/src/utils/units.js';
 import { isInStock } from '../../../customer-app/src/utils/stock.js';
-import { leadHours } from '../../../customer-app/src/utils/delivery.js';
+import { dayLimit, productLead } from '../../../customer-app/src/utils/delivery.js';
 import { slugify } from '../../../customer-app/src/utils/links.js';
 import { foodFacts } from '../../../customer-app/src/utils/shopWords.js';
 import { cleanFields, FALLBACK_CONFIG, getFallbackKey } from '../../../customer-app/src/utils/builder.js';
@@ -16,13 +16,14 @@ export const FRESH_FOR = 45;
 const PRODUCT_FIELDS = ['name', 'category', 'price', 'discount', 'stock', 'isAvailable', 'featured', 'isFeatured', 'description', 'occasion',
   'leadHours', 'ingredients', 'allergens', 'eggless', 'halal', 'priceUnit', 'unitCount', 'hasPhoto', 'photoAlt'];
 const SETTINGS_FIELDS = ['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook', 'openTime', 'closeTime', 'customPricingTiers',
-  'address', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink', 'paymentAccounts', 'advancePercent', 'advanceFrom', 'advanceForCustom', 'deliveryZones', 'deliverySlots', 'customLeadHours'];
+  'address', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink', 'paymentAccounts', 'advancePercent', 'advanceFrom', 'advanceForCustom', 'deliveryZones', 'deliverySlots', 'customLeadHours',
+  'defaultLeadHours', 'weddingLeadHours', 'orderDays', 'eventDays', 'closedDates', 'maxOrdersPerDay'];
 
 // The address changes with the document, so that a photo can be kept for a long time
 const photoOf = (collection, { id, updateTime }) => `/photo/${collection}/${encodeURIComponent(id)}?v=${Date.parse(updateTime) || 0}`;
 
 // What one lb, piece, box or dozen costs. The app's own price rules are used.
-export const toProduct = (doc) => {
+export const toProduct = (doc, settings) => {
   const line = { productPrice: doc.price, quantity: 1, sizeMultiplier: 1 };
   const discount = getDiscount(doc.discount);
   return {
@@ -38,8 +39,8 @@ export const toProduct = (doc) => {
     priceUnit: unitOf(doc),
     unitCount: toNumber(doc.unitCount),
     inStock: isInStock(doc),
-    leadHours: leadHours(doc.leadHours),
-    facts: foodFacts(doc),
+    leadHours: productLead(settings, doc), // its own, or what Settings says for this kind
+    facts: foodFacts(doc, settings),
     featured: doc.featured === true || doc.isFeatured === true,
     photo: photoOf('products', doc),
     hasPhoto: doc.hasPhoto !== false,
@@ -57,7 +58,7 @@ export const loadShop = async () => {
   return {
     loadedAt: Date.now(),
     sliders: sliders.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).map((item) => ({ id: item.id, photo: photoOf('homeSliders', item) })),
-    products: products.map(toProduct).filter((product) => product.fullPrice > 0),
+    products: products.map((doc) => toProduct(doc, settings)).filter((product) => product.fullPrice > 0),
     categories: categories.filter((item) => item.name && item.status !== 'Inactive')
       .map((item) => ({ id: item.id, name: String(item.name), emoji: String(item.emoji || ''), photo: photoOf('categories', item) })),
     settings: {
@@ -69,7 +70,7 @@ export const loadShop = async () => {
 };
 
 // A new name whenever toProduct gets new fields: a copy saved by the previous version does not have them
-const savedShop = unstable_cache(loadShop, ['shop-with-units'], { revalidate: FRESH_FOR });
+const savedShop = unstable_cache(loadShop, ['shop-with-lead-times'], { revalidate: FRESH_FOR });
 
 // The saved menu is given out once more after it has expired, also hours later when nobody
 // visited in between. Such an old one is loaded again; it is only used when that fails.
@@ -113,7 +114,11 @@ export const loadQuestions = async (categories) => {
 export const getQuestions = unstable_cache(loadQuestions, ['questions'], { revalidate: FRESH_FOR });
 
 // Only what the cart and checkout need, to keep those pages small
-export const toMenu = (products) => Object.fromEntries(products.map(({ id, name, basePrice, discount, priceUnit, unitCount, inStock, photo, photoAlt, leadHours: hours }) => [id, { id, name, basePrice, discount, priceUnit, unitCount, inStock, photo, photoAlt, leadHours: hours }]));
+export const toMenu = (products) => Object.fromEntries(products.map(({ id, name, basePrice, discount, priceUnit, unitCount, inStock, photo, photoAlt, category, occasion, leadHours: hours }) => [id, { id, name, category, occasion, basePrice, discount, priceUnit, unitCount, inStock, photo, photoAlt, leadHours: hours }]));
 
 // Fees, times and preparation time, as the cart and the checkout need them
-export const toRules = ({ openTime, closeTime, deliveryZones, deliverySlots, customLeadHours }) => ({ openTime, closeTime, deliveryZones, deliverySlots, customLeadHours });
+// (not how many orders a day has, only that there is a limit)
+export const toRules = (settings) => ({
+  ...Object.fromEntries(['openTime', 'closeTime', 'deliveryZones', 'deliverySlots', 'defaultLeadHours', 'weddingLeadHours', 'customLeadHours', 'orderDays', 'eventDays', 'closedDates'].map((key) => [key, settings[key]])),
+  limitDays: dayLimit(settings) > 0,
+});

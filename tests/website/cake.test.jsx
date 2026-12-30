@@ -9,12 +9,11 @@ import CustomCakeForm from '../../website/src/components/CustomCakeForm.js';
 const { submit } = vi.hoisted(() => ({ submit: vi.fn(async () => ({ orderNumber: 'ALZ-1' })) }));
 vi.mock('../../website/node_modules/next/link.js', () => ({ default: ({ href, children, onClick }) => <a href={href} onClick={(event) => { event.preventDefault(); onClick?.(event); }}>{children}</a> }));
 vi.mock('../../website/node_modules/next/navigation.js', () => ({ useRouter: () => ({ push: () => {} }) }));
-vi.mock('../../website/src/lib/client/server', () => ({ submitOnce: submit }));
+vi.mock('../../website/src/lib/client/server', () => ({ submitOnce: submit, askServer: async () => ({}) }));
 vi.mock('../../website/src/lib/client/session', () => ({ useSession: () => ({ status: 'in', user: { uid: 'u1' }, profile: { name: 'Sara' } }) }));
-vi.mock('../../website/src/lib/client/usePhoneCheck', () => ({ usePhoneCheck: () => ({ forget: () => {} }) }));
 
 const questions = [{ name: 'Birthday Cakes', fields: [] }];
-const openForm = () => { cleanup(); render(<CustomCakeForm questions={questions} hours={0} />); return screen.getByLabelText(/Anything else/); };
+const openForm = () => { cleanup(); render(<CustomCakeForm questions={questions} hours={0} rules={{}} />); return screen.getByLabelText(/Anything else/); };
 const make = () => {
   render(<CakeMaker />);
   fireEvent.change(screen.getByLabelText('Words on the cake'), { target: { value: 'Salgirah Mubarak' } });
@@ -54,7 +53,7 @@ describe('the cake maker', () => {
 
 describe('choosing a cake', () => {
   it('has buttons for the weight that change the total, and shows the message in icing', () => {
-    render(<ChooseProduct product={{ id: 'p1', name: 'Truffle', priceUnit: 'lb', basePrice: 1000, discount: 0, inStock: true }} />);
+    render(<ChooseProduct product={{ id: 'p1', name: 'Truffle', priceUnit: 'lb', basePrice: 1000, discount: 0, inStock: true }} rules={{ openTime: '09:00', closeTime: '21:00' }} />);
     fireEvent.click(screen.getByRole('button', { name: '3 lb' }));
     expect(screen.getByLabelText('Weight in lb (pounds)').value).toBe('3');
     expect(screen.getByText('PKR 3,000')).toBeTruthy();

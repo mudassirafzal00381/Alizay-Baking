@@ -29,9 +29,9 @@ const DEFAULT_SETTINGS = {
   playStoreLink: '',
   appStoreLink: '',
   paymentAccounts: '',
-  advancePercent: '',
+  advancePercent: 50,
   advanceFrom: '',
-  advanceForCustom: false,
+  advanceForCustom: true,
   currency: 'PKR',
   openTime: '09:00',
   closeTime: '21:00',
@@ -44,7 +44,7 @@ const getInitialSettings = (saved) => ({
   ...saved,
   deliveryZones: listOf(saved?.deliveryZones),
   deliverySlots: listOf(saved?.deliverySlots),
-  customLeadHours: saved?.customLeadHours ?? '',
+  closedDates: listOf(saved?.closedDates),
   // Fallback to legacy fields if pricing tiers aren't set up yet
   customPricingTiers: Array.isArray(saved?.customPricingTiers) ? saved.customPricingTiers : [
     { id: 'sponge', name: 'Standard Sponge/Cream', price: Number(saved?.customSpongePrice) || 1200 },
@@ -88,7 +88,6 @@ const prepareSettings = (form) => {
   if (!Number.isInteger(from) || from < 0) return { problem: 'Please enter the order amount for an advance in whole rupees.' };
   const wantsAdvance = from > 0 || form.advanceForCustom === true;
   if (wantsAdvance && percent === 0) return { problem: 'Please enter how many percent the advance is.' };
-  if (wantsAdvance && !text('paymentAccounts')) return { problem: 'Please enter your payment accounts first. Without them customers could not pay the advance.' };
   const { problem, data: delivery } = prepareDelivery(form);
   if (problem) return { problem };
   const tiers = [];
@@ -436,6 +435,7 @@ const Settings = () => {
             <label style={{ display: 'block', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>Official Payment Accounts (one per line)
               <textarea rows={3} maxLength={600} value={settings.paymentAccounts || ''} placeholder={'Bank, account title, IBAN\nJazzCash or Easypaisa, account title, number'} onChange={(e) => setSettings({ ...settings, paymentAccounts: e.target.value })} className="glass" style={{ width: '100%', marginTop: '0.5rem', padding: '0.75rem', border: '1px solid var(--glass-border)', borderRadius: '8px', outline: 'none', font: 'inherit' }} />
             </label>
+            {!String(settings.paymentAccounts || '').trim() && <p style={{ marginTop: '0.4rem', fontSize: '0.85rem', color: '#b45309' }}>No account is entered yet. Until then customers read that you tell them the account when you confirm the order.</p>}
           </div>
 
           <button className="btn btn-primary" style={{ marginTop: '1rem' }} onClick={handleSave} disabled={isSaving}>

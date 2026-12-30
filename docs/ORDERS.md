@@ -34,3 +34,10 @@ Server khud qeemat, discount, delivery fee, stock, status, number aur source tay
 ## Aakhri qadam: purani app band karna
 
 Jab customers ke paas naya app ho, `firestore.rules` mein `oldAppMayOrder()` ko `false` karein aur rules publish karein. Us ke baad order sirf server bana sakta hai. Is haalat ka test pehle se maujood hai (`tests/rules/orders.test.js`).
+
+## Tareekh, tayyari ka waqt aur guest (30 December 2026)
+
+- Kitne din pehle, kitne ghante tayyari, band din, roz ke zyada se zyada order: admin panel > Settings. Khali ho to `USUAL` (`functions/delivery.js`) lagta hai. Server har order par khud check karta hai.
+- Bakery ke apne likhe hue order (phone, walk-in) par yeh hadein nahi lagtin, lekin woh din ki ginti mein aate hain.
+- Naya status `awaiting_confirmation`: guest ka order. Call ya WhatsApp ke baad status "Confirmed" karein.
+- Order ke naye khane: `confirmBy`, `depositReportedAt`, `depositReportedBy`.

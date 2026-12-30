@@ -1,3 +1,4 @@
+import { depositOf } from '../../../customer-app/src/utils/pricing.js';
 import { rupees } from '../lib/format';
 
 export const accountLines = (settings) => String(settings?.paymentAccounts || '').split('\n').map((line) => line.trim()).filter(Boolean);
@@ -10,15 +11,22 @@ export const Safety = ({ accounts = [] }) => (
   </aside>
 );
 
-// What still has to be paid before the bakery starts
+const DEPOSIT = { pending: 'Pending', received: 'Received, we are checking it', confirmed: 'Confirmed' };
+// What has to be paid before the bakery starts, and if it has arrived
 const Advance = ({ order, accounts = [] }) => {
-  const open = (Number(order.advanceRequired) || 0) - (Number(order.advancePaid) || 0);
-  if (open <= 0 || ['cancelled', 'rejected', 'delivered'].includes(order.status)) return null;
+  const { required, open, balance, status } = depositOf(order);
+  if (!status || ['cancelled', 'rejected', 'delivered'].includes(order.status)) return null;
   return (
     <section aria-label="Advance">
-      <h2>Please pay {rupees(open)} in advance</h2>
-      <p>We start when the money has arrived. Write your order number with the payment and send us the transaction ID on WhatsApp. We look into our account ourselves, a screenshot alone is not enough.</p>
-      <Safety accounts={accounts} />
+      <h2>{status === 'confirmed' ? 'Your advance has arrived' : `Please pay ${rupees(open)} in advance`}</h2>
+      <dl className="bill">
+        <div><dt>Advance</dt><dd>{rupees(required)}</dd></div>
+        <div><dt>Status</dt><dd>{DEPOSIT[status]}</dd></div>
+        <div><dt>Balance in cash</dt><dd>{rupees(balance)}</dd></div>
+      </dl>
+      {status !== 'confirmed' && <><p>We start when the money has arrived. Write your order number with the payment and send us the transaction ID on WhatsApp. We look into our account ourselves, a screenshot alone is not enough.</p>
+      {accounts.length === 0 && <p>We tell you our payment account when we confirm your order.</p>}
+      <Safety accounts={accounts} /></>}
     </section>
   );
 };

@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { areasOf, earliestText, findArea, hoursNeeded, readMapLink } from '../../../customer-app/src/utils/delivery.js';
+import { areasOf, earliestText, findArea, hoursNeeded, isCustomLine, readMapLink } from '../../../customer-app/src/utils/delivery.js';
 import { advanceFor } from '../../../customer-app/src/utils/pricing.js';
 import { areaPrice, hoursText } from '../../../customer-app/src/utils/shopWords.js';
 import { normalizePhone, PHONE_ERROR } from '../../../customer-app/src/utils/validation.js';
@@ -11,22 +11,21 @@ import { clearCart, priceCart, useCart } from '../lib/client/cart';
 import { lastOrder } from '../lib/client/lastOrder';
 import { askServer, submitOnce } from '../lib/client/server';
 import { useSession } from '../lib/client/session';
-import { usePhoneCheck } from '../lib/client/usePhoneCheck';
-import { rupees } from '../lib/format';
-import { dayChoices, timeChoices } from '../lib/slots';
+import { longDate, monthName, rupees } from '../lib/format';
+import { dayOptions, timeChoices } from '../lib/slots';
 import Bill from './Bill';
 import { describe } from './CartView';
-import CodeField from './CodeField';
+import ConfirmChoice from './ConfirmChoice';
 import CountStep from './CountStep';
 import Field from './Field';
+import OrderItems, { summaryOf } from './OrderItems';
 import PlaceFields, { MAP_PROBLEM } from './PlaceFields';
 
 const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }) => {
   const router = useRouter();
   const cart = useCart();
   const session = useSession();
-  const check = usePhoneCheck('robot-check');
-  const [form, setForm] = useState({ type: 'delivery', name: '', phone: '', address: '', city: '', date: '', time: '', note: '', area: '', landmark: '', mapLink: '', updates: false });
+  const [form, setForm] = useState({ type: 'delivery', name: '', phone: '', address: '', city: '', date: '', time: '', note: '', area: '', landmark: '', mapLink: '', updates: false, confirmBy: 'call', trap: '' });
   const [touched, setTouched] = useState({});
   const [saved, setSaved] = useState([]);
   const [problems, setProblems] = useState({});
@@ -50,7 +49,6 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
     setForm((old) => ({ ...old, [field]: event.target.value, ...(field === 'date' ? { time: '' } : {}) }));
     setTouched((old) => ({ ...old, [field]: true }));
     setProblems((old) => ({ ...old, [field]: '' }));
-    if (field === 'phone') check.forget();
     if (['type', 'area'].includes(field)) setNewTotal(null);
   };
 
@@ -60,6 +58,13 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
   // Which time slots have no place left on the chosen day
   const [full, setFull] = useState([]);
   const [asked, setAsked] = useState(0); // raised to ask again
+  const [fullDays, setFullDays] = useState([]);
+  useEffect(() => {
+    if (!rules.limitDays) return undefined;
+    let current = true;
+    askServer('fullSlots', {}).then((answer) => { if (current) setFullDays(answer.days || []); }).catch(() => {});
+    return () => { current = false; };
+  }, [rules.limitDays, asked]);
   const hasSlots = timeChoices(rules, { value: form.date || '2026-01-01' })[0]?.slot;
   useEffect(() => {
     if (!hasSlots || !form.date) return undefined;
@@ -81,11 +86,15 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
   const bill = priceCart(cart, menu, values.type, rules, values.area);
   const total = newTotal ?? bill.total;
   // The server decides it again; a cake with a picture is a custom cake there too
-  const first = advanceFor(advance, total, cart.some((line) => Boolean(line.customization?.designImageUrl)));
+  const wanted = cart.map((line) => ({ product: menu[line.productId], custom: Boolean(line.customization?.designImageUrl) }));
+  const first = advanceFor(advance, total, wanted.some(isCustomLine));
   const zones = areasOf(rules);
-  const hours = hoursNeeded(rules, cart.map((line) => ({ product: menu[line.productId], custom: Boolean(line.customization?.designImageUrl) })));
-  const days = dayChoices().filter((day) => timeChoices(rules, day, hours).some(({ note }) => !note));
-  const chosenDay = days.find((day) => day.value === values.date);
+  // The slowest item in the cart decides for the whole order
+  const hours = hoursNeeded(rules, wanted);
+  const slowest = new Set(wanted.map((line) => hoursNeeded(rules, [line]))).size > 1 ? wanted.find((line) => hoursNeeded(rules, [line]) === hours)?.product?.name : '';
+  const days = dayOptions(rules, wanted, fullDays);
+  const months = [...new Set(days.map((day) => day.value.slice(0, 7)))].map((month) => [monthName(month), days.filter((day) => day.value.startsWith(month))]);
+  const chosenDay = days.find((day) => day.value === values.date && !day.note);
   const times = chosenDay ? timeChoices(rules, chosenDay, hours, full).filter(({ note }) => note !== 'over') : [];
   const chosenTime = times.find((time) => time.value === values.time && !time.note);
   const sameDay = chosenDay?.today;
@@ -103,7 +112,7 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
     ...(chosenTime ? {} : { time: 'Please choose a time.' }),
   });
 
-  const order = async (user) => {
+  const order = async () => {
     const pin = readMapLink(values.mapLink);
     const area = zones.length > 0 ? values.area : '';
     const payload = {
@@ -112,8 +121,9 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
       deliveryDate: values.date, ...(chosenTime.slot ? { slot: chosenTime.value } : {}), deliveryTime: chosenTime.label, whatsappUpdates: values.updates, specialInstructions: values.note.trim(), paymentMethod: 'cod',
       items: cart.map(({ productId, quantity, customization }) => ({ productId, quantity, customization: customization || {} })),
       expectedTotal: total,
+      ...(mustConfirm ? { confirmBy: values.confirmBy, ...(values.trap ? { trap: values.trap } : {}) } : {}),
     };
-    const answer = await submitOnce('placeOrder', user.uid, payload);
+    const answer = await submitOnce('placeOrder', mustConfirm ? 'guest' : session.user.uid, payload);
     if (uid && !pickup) {
       const place = { fullName: payload.userName, phone, address: payload.deliveryAddress, city: payload.deliveryCity };
       const extras = { area, landmark: payload.landmark, mapLink: pin };
@@ -122,7 +132,7 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
       if (!same) addAddress(uid, { ...place, ...extras }).catch(() => {});
       else if (Object.keys(extras).some((key) => (same[key] || '') !== extras[key])) updateAddress(uid, same.id, extras).catch(() => {});
     }
-    lastOrder.write({ ...answer, type: values.type, date: values.date, time: chosenTime.label, phone, items: bill.lines.map((line) => ({ name: line.product?.name || line.name, quantity: line.quantity, sum: line.sum, details: describe(line) })) });
+    lastOrder.write({ ...answer, type: values.type, date: values.date, time: chosenTime.label, phone, ...(mustConfirm ? { confirmBy: values.confirmBy } : {}), items: bill.lines.map((line) => ({ ...summaryOf(line), details: describe(line) })) });
     router.push('/order-confirmation');
     clearCart();
   };
@@ -140,38 +150,28 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
     working.current = true;
     setBusy(true);
     try {
-      let { user } = session;
-      if (mustConfirm) {
-        if (check.sentTo !== phone) {
-          await check.send(phone);
-          working.current = false;
-          setBusy(false);
-          return;
-        }
-        user = await check.confirm();
-      }
-      await order(user); // the button stays off: this order is finished
+      await order(); // the button stays off: this order is finished
     } catch (error) {
       setProblem(error.message);
       if (error.details?.reason === 'price-changed') setNewTotal(error.details.totalAmount);
-      if (['out-of-stock', 'choose-area', 'choose-slot', 'too-soon'].includes(error.details?.reason)) router.refresh();
+      if (['out-of-stock', 'choose-area', 'choose-slot', 'too-soon', 'closed', 'too-far'].includes(error.details?.reason)) router.refresh();
       if (['choose-slot', 'slot-full', 'too-soon'].includes(error.details?.reason)) {
         put('time')('');
+        setAsked((count) => count + 1);
+      }
+      if (['closed', 'too-far', 'day-full'].includes(error.details?.reason)) {
+        setForm((old) => ({ ...old, date: '', time: '' }));
         setAsked((count) => count + 1);
       }
       working.current = false;
       setBusy(false);
     }
   };
-  const sendAgain = async () => {
-    setProblem('');
-    try { await check.send(phone); } catch (error) { setProblem(error.message); }
-  };
 
   return (
     <form className="form checkout" ref={formRef} onSubmit={submit} noValidate>
       <CountStep step="checkout" />
-      {!session.profile && <p className="message">Have an account from our app? <Link href="/account?next=/checkout">Log in</Link>. You can also order without one: we send a code to your mobile.</p>}
+      {!session.profile && <p className="message">Have an account from our app? <Link href="/account?next=/checkout">Log in</Link>. You can also order without one, as a guest.</p>}
 
       <fieldset>
         <legend>How would you like to get it?</legend>
@@ -218,13 +218,13 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
         <legend>{pickup ? 'When will you collect it?' : 'When should it arrive?'}</legend>
         <Field label="Day" as="select" value={values.date} onChange={set('date')} problem={problems.date}>
           <option value="">Choose a day</option>
-          {days.map((day) => <option key={day.value} value={day.value}>{day.label}</option>)}
+          {months.map(([month, list]) => <optgroup key={month} label={month}>{list.map((day) => <option key={day.value} value={day.value} disabled={Boolean(day.note)}>{day.label}{day.note && ` (${day.note})`}</option>)}</optgroup>)}
         </Field>
         <Field label="Time" as="select" value={values.time} onChange={set('time')} problem={problems.time} disabled={!chosenDay}>
           <option value="">{chosenDay ? 'Choose a time' : 'Choose a day first'}</option>
           {times.map(({ value, label, note }) => <option key={value} value={value} disabled={Boolean(note)}>{label}{note && ` (${note})`}</option>)}
         </Field>
-        {hours > 0 && <p className="help">This order needs {hoursText(hours)}. The earliest time is {earliestText(hours)}.</p>}
+        {hours > 0 && <p className="help">{slowest ? `${slowest} needs the longest: ` : 'This order needs '}{hoursText(hours)}. The earliest time is {earliestText(hours)}. You can order up to {days.length - 1} days ahead.</p>}
         {sameDay && <p className="help">For today we first check if we can make it in time, then confirm.</p>}
         <Field label="Note for the bakery (optional)" as="textarea" rows={2} maxLength={2000} value={values.note} onChange={set('note')} />
         <label className="check"><input type="checkbox" checked={values.updates} onChange={(event) => put('updates')(event.target.checked)} />Write to me on WhatsApp about this order (no adverts)</label>
@@ -232,19 +232,24 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
 
       <fieldset>
         <legend>Your order</legend>
-        <ul className="short">{bill.lines.map((line) => <li key={line.lineId}><span>{line.quantity} x {line.product?.name || line.name} <small>{describe(line)}</small></span><b>{line.available ? rupees(line.sum) : 'Sold out'}</b></li>)}</ul>
-        <Bill bill={{ ...bill, ...(newTotal === null ? {} : { total: newTotal, subtotal: newTotal - bill.deliveryFee }) }} pickup={pickup} advance={first} />
-        {first > 0 && <p className="help">For this order we ask for {rupees(first)} in advance. You see our payment accounts right after ordering, and we start when it has arrived.</p>}
+        <OrderItems items={bill.lines.map(summaryOf)} />
+        <Bill bill={{ ...bill, ...(newTotal === null ? {} : { total: newTotal, subtotal: newTotal - bill.deliveryFee }) }} pickup={pickup} advance={first} when={chosenDay ? `${longDate(values.date)}${chosenTime ? `, ${chosenTime.label}` : ''}` : 'Please choose above'} />
+        {first > 0 && <p className="help">For this order we ask for {rupees(first)} in advance. You see how to pay right after ordering, and we start when it has arrived.</p>}
         <p><Link href="/cart">Change the cart</Link></p>
       </fieldset>
 
-      {mustConfirm && check.sentTo && check.sentTo === phone && <CodeField check={check} onAgain={sendAgain} />}
+      {mustConfirm && (
+        <fieldset>
+          <legend>How may we confirm it?</legend>
+          <ConfirmChoice value={values.confirmBy} onChange={put('confirmBy')} trap={values.trap} onTrap={put('trap')} />
+          <p className="help">You order without a login, so we contact you on your mobile number first. Your order waits as &quot;Awaiting confirmation&quot; until then.</p>
+        </fieldset>
+      )}
       <p className="problem" role="alert">{problem}{problem && whatsapp && <> <a href={whatsapp} target="_blank" rel="noopener">Ask on WhatsApp</a></>}</p>
       {bill.soldOut.length > 0
         ? <p className="problem">{bill.soldOut.map((line) => line.product?.name || line.name).join(', ')}: sold out. Please <Link href="/cart">remove it from the cart</Link>.</p>
-        : <button className="main wide" type="submit" disabled={busy}>{busy ? 'One moment...' : mustConfirm && check.sentTo !== phone ? 'Send me a code by SMS' : bill.areaMissing ? 'Place order' : first > 0 ? `Place order, ${rupees(first)} in advance` : `Place order, ${rupees(total)} in cash`}</button>}
+        : <button className="main wide" type="submit" disabled={busy}>{busy ? 'One moment...' : bill.areaMissing ? 'Place order' : first > 0 ? `Place order, ${rupees(first)} in advance` : `Place order, ${rupees(total)} in cash`}</button>}
       <p className="help">By ordering you accept our <Link href="/terms">terms</Link> and the <Link href="/refunds">refund and cancellation rules</Link>.</p>
-      <div id="robot-check" />
     </form>
   );
 };

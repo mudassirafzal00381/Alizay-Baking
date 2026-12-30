@@ -32,7 +32,7 @@ const questions = (settings) => [
   {
     icon: 'time-outline',
     q: 'How early should I order?',
-    a: `Standard items require a few hours notice; a product that needs longer says so on its page. ${customWords(settings)}`
+    a: `Every product says on its page how early to order it. ${customWords(settings)}`
   },
   // Question 3: Delivery options
   {

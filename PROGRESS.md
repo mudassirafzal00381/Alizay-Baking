@@ -20,15 +20,16 @@ Live website: https://alizay-baking.netlify.app
 
 - [x] **Phase 1:** catalog trust: photos, units, spelling (30 December 2026). The code is ready on the branch `website-phase-1`; **not online yet**, the saved menu is **not changed yet** (see "Phase 1" below)
 
-The owner has not described the later phases yet. This order is **only a proposal** and may be replaced.
+- [x] **Phase 2:** event booking: dates, preparation time, closed days, advance, guests (30 December 2026). The code is ready on the branch `website-phase-2`; **not online yet** (see "Phase 2" below)
 
-- [ ] **Phase 2 (proposed):** the bakery's own photos
-- [ ] **Phase 3 (proposed):** product page: smallest weight, flavours, sizes, ingredients and allergens from the owner
-- [ ] **Phase 4 (proposed):** occasions: birthday, wedding, Umrah, graduation, and a way to find them
-- [ ] **Phase 5 (proposed):** wedding and event orders: dates far ahead, days off, orders per day, advance
-- [ ] **Phase 6 (proposed):** delivery areas and charges, policies, payment accounts, trust
-- [ ] **Phase 7 (proposed):** real orders: Blaze plan, server, SMS codes, backup, real database
-- [ ] **Phase 8 (proposed):** full test on real phones, own domain, Google, launch
+The owner has not described the later phases yet. This list is **only a proposal**.
+
+- [ ] the bakery's own photos
+- [ ] product page: smallest weight, flavours, sizes, ingredients and allergens from the owner
+- [ ] occasions: birthday, wedding, Umrah, graduation, and a way to find them
+- [ ] delivery areas and charges, policies, payment accounts, trust
+- [ ] real orders: Blaze plan, server, backup, real database
+- [ ] full test on real phones, own domain, Google, launch
 
 ## Phase 0: what was found
 
@@ -143,3 +144,41 @@ Order for going online: 1. push the code, 2. `apply staging`. The other way roun
 - Pages opened by the crawler: app (small phone) 70 and admin 95 without a problem. Website 60 pages, 3 test orders: Home 1984 ms on slow 4G when run alone (limit 2500; 3064 with other tests running). The last run showed three connection messages of Firebase while an account was being deleted; the run before did not. Cause not examined, code not changed in this phase.
 - With the old rules put back, 4 of the 11 new unit and spelling tests of that moment failed, as they should.
 - Not tested: real phones, real SMS codes, the live website with the corrected menu.
+
+## Phase 2: event booking
+
+### Values
+
+| What | Value | Who said it |
+| --- | --- | --- |
+| Normal items, days ahead | 7 | owner |
+| Custom, wedding and event cakes, days ahead | 90 | owner (plan) |
+| Preparation: all products / wedding cakes / custom cakes | 24 / 72 / 24 hours, custom never less | owner |
+| Advance | 50% of custom orders | owner |
+| From which total an order is "large", most orders per day, closed days, payment accounts | nothing saved, so none applies | **waiting for the owner** |
+
+They are in the code (`USUAL` in `functions/delivery.js` and its twin, `advanceFor`), used while Settings has nothing else. **So no database change was necessary.** The owner changes them under Settings; one product can have its own hours on the Products page.
+
+### How it works now
+
+- **Event cake** = category with "custom" or "wedding", an own picture, or any occasion at the product. One of them opens the 90 days for the whole cart; the slowest item decides the preparation time.
+- **Wedding cake** = category name with "wedding". The products in "Anniversary Cake" have the occasion "Wedding" but get 24 hours, unless the owner gives them their own.
+- **Server** (`functions/orders.js`): checks date, preparation time, closed day, most orders per day, slot, price and total again. The checkout only shows them. All dates are Pakistan's.
+- **"Order by"** (`website/src/components/OrderBy.js`): the last starting time of the next possible day, minus the preparation time.
+- **Guest:** no SMS code. `confirmBy` is `call` or `whatsapp`, status `awaiting_confirmation`. Limits: 3 orders a day for one number, 10 an hour from one internet address, 60 an hour from all guests, and a hidden field. Numbers and addresses are kept only as fingerprints.
+- **Advance:** pending → received (staff: "Customer Says It Is Sent") → confirmed (staff enters the payment). Worked out from the order, `depositOf` in `customer-app/src/utils/pricing.js`.
+- **Custom requests of guests** have no chat: the panel saves the price and opens WhatsApp with a ready message.
+
+### Must be known
+
+- The functions are still not online in either project, so orders still cannot be finished on the live website.
+- The rules, functions and website belong together. Order: rules and functions first, then the website.
+- `oldAppMayOrder()` in `firestore.rules` still lets old app versions save orders directly. These do not pass the new checks (`docs/ORDERS.md`).
+- Whether the internet address arrives as expected behind Google's servers can be checked only after the deployment.
+
+### Tests (30 December 2026)
+
+- Unit tests: functions and website 422, app 167, admin 187 passed. Rules and server in the emulators: 1050 passed. Lint, secret check, admin and website build: fine.
+- The owner's list is in `tests/functions/booking.test.js` and `tests/website/booking.test.jsx`: same-day custom cake, wedding 60 days ahead, mixed cart, closed date, guest, pickup, delivery, changed price and date. With the old server code 23 of the 31 server tests failed, as they should.
+- Crawler: website 60 pages and 3 test orders, admin 95 pages, app 70 screens (small phone only). Admin and app: no problem. Website: again three connection messages of Firebase while an account was being deleted, as in Phase 1; cause still not examined.
+- Not tested: real phones, sending on WhatsApp, the load test, the live website and servers.

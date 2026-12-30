@@ -18,7 +18,7 @@ export const lineTotal = (product, size, quantity) => {
 // Keep in step with functions/orderTotals.js (a test compares them).
 export const advanceFor = (settings, total, isCustom = false) => {
   const from = toNumber(settings?.advanceFrom);
-  const asked = (isCustom && settings?.advanceForCustom === true) || (from > 0 && total >= from);
-  const percent = toNumber(settings?.advancePercent);
+  const asked = (isCustom && settings?.advanceForCustom !== false) || (from > 0 && total >= from);
+  const percent = ['', null, undefined].includes(settings?.advancePercent) ? 50 : toNumber(settings.advancePercent);
   return asked && percent > 0 && percent <= 100 ? Math.ceil(total * percent / 100) : 0;
 };

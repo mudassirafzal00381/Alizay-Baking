@@ -23,7 +23,7 @@ import { useShopSettings } from '../../hooks/useShopSettings';
 import { normalizePhone, PHONE_ERROR } from '../../utils/validation';
 import { useStepBack } from '../../hooks/useStepBack';
 import { buildDateOptions, toLocalDateString } from '../../utils/date';
-import { areasOf, earliestText, feeFor, findArea, hoursNeeded, isTooSoon, readMapLink, readTime, slotsOf, typedTimeProblem } from '../../utils/delivery';
+import { areasOf, closedOn, daysAhead, earliestText, feeFor, findArea, hoursNeeded, isCustomLine, isTooSoon, readMapLink, readTime, slotsOf, typedTimeProblem } from '../../utils/delivery';
 import { areaPrice, customWords, hoursText } from '../../utils/shopWords';
 import { countStep } from '../../utils/steps';
 import AddressExtras, { MAP_PROBLEM } from '../../components/AddressExtras';
@@ -70,8 +70,10 @@ function CheckoutScreen() {
   const deliveryFee = areaMissing ? 0 : feeFor(shopSettings, subtotal, fulfillmentType, area);
   const total = subtotal + deliveryFee - discount;
   const feeText = areaMissing ? 'Choose your area' : deliveryFee > 0 ? `PKR ${deliveryFee.toLocaleString()}` : 'Free';
+  const [menu, setMenu] = useState({});
+  const lines = cartItems.map((item) => ({ product: menu[item.productId], custom: Boolean(item.customization?.designImageUrl) }));
   // Some orders need a part in advance. The server decides it again with the same rule.
-  const advance = advanceFor(shopSettings, total, cartItems.some((item) => Boolean(item.customization?.designImageUrl)));
+  const advance = advanceFor(shopSettings, total, lines.some(isCustomLine));
   const renderAdvance = () => advance > 0 && (
     <Text style={[styles.summaryText, { marginTop: 8 }]}>For this order we ask for PKR {advance.toLocaleString()} in advance. You see our payment accounts right after ordering, and we start when it has arrived. The rest is in cash.</Text>
   );
@@ -134,7 +136,6 @@ function CheckoutScreen() {
   // Step 2 states: delivery/pickup date and time
   const [selectedDate, setSelectedDate] = useState(null);
   const [customTime, setCustomTime] = useState('');
-  const [dateOptions] = useState(() => buildDateOptions());
 
   // Times to choose from, when the bakery has set some; then no time is typed
   const slots = slotsOf(shopSettings);
@@ -151,10 +152,12 @@ function CheckoutScreen() {
   }, [selectedDate?.fullDate, slots.length, slotsRead]);
 
   // How long the bakery needs for this cart. Without internet the server says it in the end.
-  const [menu, setMenu] = useState({});
   const cartKey = cartItems.map((item) => item.productId).join();
   useEffect(() => { loadCartProducts(cartItems).then(setMenu).catch(() => {}); }, [cartKey]);
-  const hours = hoursNeeded(shopSettings, cartItems.map((item) => ({ product: menu[item.productId], custom: Boolean(item.customization?.designImageUrl) })));
+  const hours = hoursNeeded(shopSettings, lines);
+  // Days that cannot be chosen stay in the list, with the reason
+  const dateOptions = buildDateOptions(daysAhead(shopSettings, lines) + 1)
+    .map((date) => ({ ...date, note: closedOn(shopSettings, date.fullDate) ? 'Closed' : isTooSoon(date.fullDate, '23:59', hours) ? 'Too soon' : '' }));
   const earliest = `This order needs ${hoursText(hours)}. The earliest time is ${earliestText(hours)}.`;
   const slotNote = ({ id, from }) => {
     if (!selectedDate) return '';
@@ -237,7 +240,7 @@ function CheckoutScreen() {
 
   // Check that customer picked a date and time and go to Step 3
   const handleNextStep2 = () => {
-    if (!selectedDate) {
+    if (!selectedDate || dateOptions.some((date) => date.fullDate === selectedDate.fullDate && date.note)) {
       Toast.show({
         type: 'error',
         text1: 'Selection Required',
@@ -578,7 +581,7 @@ function CheckoutScreen() {
         {fulfillmentType === 'delivery' ? 'When should we deliver?' : 'When will you pick up?'}
       </Text>
 
-      {/* Date selector pills (next 7 days) */}
+      {/* Date selector pills (how many: Settings of the bakery) */}
       <Text style={styles.sectionSubtitle}>Select Date</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.datesScroll}>
         {dateOptions.map(date => {
@@ -586,10 +589,12 @@ function CheckoutScreen() {
           return (
             <TouchableOpacity
               key={date.id}
-              style={[styles.datePill, isSelected && styles.datePillSelected]}
+              style={[styles.datePill, isSelected && styles.datePillSelected, date.note && { opacity: 0.45 }]}
+              disabled={Boolean(date.note)}
+              accessibilityState={{ selected: isSelected, disabled: Boolean(date.note) }}
               onPress={() => setSelectedDate(date)}
             >
-              <Text style={[styles.dateText, isSelected && styles.dateTextSelected]}>{date.label}</Text>
+              <Text style={[styles.dateText, isSelected && styles.dateTextSelected]}>{date.label}{date.note ? `\n${date.note}` : ''}</Text>
             </TouchableOpacity>
           );
         })}

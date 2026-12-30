@@ -1,7 +1,7 @@
 // Sentences about delivery, preparation time and ingredients, made from what the owner has
 // entered. The app and the website show the same ones.
 import { DELIVERY_CHARGES } from '../constants/orderConstants.js';
-import { areasOf, customLead, leadHours } from './delivery.js';
+import { areasOf, customLead, productLead } from './delivery.js';
 
 export const rupees = (amount) => `PKR ${Math.round(Number(amount) || 0).toLocaleString('en-US')}`;
 // 24 -> "24 hours", 72 -> "3 days"
@@ -16,15 +16,15 @@ export const deliveryWords = (settings) => {
 };
 export const customWords = (settings) => {
   const hours = customLead(settings);
-  return hours > 0 ? `Custom cakes need at least ${hoursText(hours)}.` : 'Please ask for custom cakes as early as you can.';
+  return `Custom cakes need at least ${hoursText(hours)}.`;
 };
 
 // The common food allergens the owner can tick for a product
 export const ALLERGENS = ['Milk', 'Egg', 'Wheat (gluten)', 'Nuts', 'Peanuts', 'Soy', 'Sesame'];
 // Only what the owner has filled in: an empty field is never shown as "free of".
-export const foodFacts = (product) => {
+export const foodFacts = (product, settings) => {
   const allergens = (Array.isArray(product?.allergens) ? product.allergens : []).filter((name) => ALLERGENS.includes(name));
-  const hours = leadHours(product?.leadHours);
+  const hours = productLead(settings, product);
   return {
     badges: [product?.eggless === true && !allergens.includes('Egg') && 'Eggless', product?.halal === true && 'Halal ingredients'].filter(Boolean),
     ingredients: String(product?.ingredients || '').trim(),

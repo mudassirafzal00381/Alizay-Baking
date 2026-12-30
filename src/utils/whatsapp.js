@@ -16,17 +16,25 @@ const itemList = (order) => (order.products || []).map((line) => {
   return `\n${line.quantity || 1} x ${line.productName || 'Item'}${size || price ? ` (${[size, price].filter(Boolean).join(', ')})` : ''}`;
 }).join('');
 
-// Only with a yes: the customer ticked it at the checkout, or ordered on WhatsApp in the first place
-export const mayWrite = (order) => order.whatsappUpdates === true || order.channel === 'whatsapp';
+// Only with a yes: the customer ticked it at the checkout, asked to be confirmed there, or ordered on WhatsApp in the first place
+export const mayWrite = (order) => order.whatsappUpdates === true || order.channel === 'whatsapp' || order.confirmBy === 'whatsapp';
 
 // A ready message for the order as it is now. The bakery reads it and presses Send itself.
 export const customerLink = (order) => {
   const phone = international(order.userPhone || order.shippingAddress?.phone);
   if (!phone || !mayWrite(order)) return '';
   const status = order.status || 'placed';
-  const news = ['placed', 'waiting_for_approval'].includes(status) ? `We have received your order #${orderCode(order)}.${itemList(order)}` : getStatusMessage(order, status).body;
+  const news = ['placed', 'awaiting_confirmation', 'waiting_for_approval'].includes(status) ? `We have received your order #${orderCode(order)}.${itemList(order)}` : getStatusMessage(order, status).body;
+  const when = [order.deliveryDate, order.deliveryTime].filter(Boolean).join(', ');
+  const ask = status === 'awaiting_confirmation' ? `\n${order.fulfillmentType === 'pickup' ? 'Pickup' : 'Delivery'}: ${when}\nTotal: ${rupees(order.totalAmount)}${toNumber(order.advanceRequired) > 0 ? `, advance ${rupees(order.advanceRequired)}` : ''}\nPlease answer YES to confirm this order.` : '';
   const pay = status === 'out_for_delivery' && toCollect(order) > 0 ? ` Please keep ${rupees(toCollect(order))} ready.` : '';
-  return waLink(phone, `Assalam o Alaikum ${order.userName || ''},\n${news}${pay}\nAlizay Baking`.replace(' ,', ','));
+  return waLink(phone, `Assalam o Alaikum ${order.userName || ''},\n${news}${ask}${pay}\nAlizay Baking`.replace(' ,', ','));
+};
+
+// A price for a guest's custom cake: there is no chat, the bakery sends it itself
+export const quoteLink = (request, price) => {
+  const phone = international(request.userPhone);
+  return phone ? waLink(phone, `Assalam o Alaikum ${request.userName || ''},\nabout your custom cake request #${orderCode(request)} for ${request.deliveryDate || ''}${price ? `:\nour price is ${rupees(price)}. Would you like to order it?` : '.'}\nAlizay Baking`.replace(' ,', ',')) : '';
 };
 
 // Everything the rider needs, without a receiver: WhatsApp asks whom to send it to

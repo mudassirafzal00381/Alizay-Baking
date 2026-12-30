@@ -30,7 +30,14 @@ describe('delivery settings', () => {
     ['must end after', { deliverySlots: [{ from: '13:00', to: '10:00' }] }],
     ['overlaps', { deliverySlots: [{ from: '10:00', to: '13:00' }, { from: '12:00', to: '14:00' }] }],
     ['whole number', { deliverySlots: [{ from: '10:00', to: '13:00', limit: 1.5 }] }],
-    ['0 to 120 hours', { customLeadHours: 500 }],
+    ['0 to 720 hours', { customLeadHours: 721 }],
+    ['at least 24 hours', { customLeadHours: 12 }],
+    ['0 to 720 hours', { weddingLeadHours: -1 }],
+    ['from 1 to 365', { eventDays: 0 }],
+    ['from 1 to 365', { orderDays: 1.5 }],
+    ['most orders per day', { maxOrdersPerDay: -2 }],
+    ['needs a date', { closedDates: [{ date: '', reason: 'Eid' }] }],
+    ['list twice', { closedDates: [{ date: '2027-01-01' }, { date: '2027-01-01' }] }],
   ])('refuses: %s', (words, extra) => expect(form(extra).problem).toContain(words));
 
   it('are typed in and saved', async () => {
@@ -43,8 +50,15 @@ describe('delivery settings', () => {
     fireEvent.change(screen.getByLabelText('From 1'), { target: { value: '10:00' } });
     fireEvent.change(screen.getByLabelText('To 1'), { target: { value: '13:00' } });
     await user.type(screen.getByLabelText('Most Orders 1'), '5');
+    await user.click(screen.getByText('Add Closed Day'));
+    fireEvent.change(screen.getByLabelText('Date 1'), { target: { value: '2027-03-20' } });
+    await user.type(screen.getByLabelText('Reason 1'), 'Eid');
+    await user.type(screen.getByLabelText('Preparation Time of Wedding Cakes (hours)'), '96');
+    await user.type(screen.getByLabelText('Normal Orders: Days Ahead'), '14');
+    await user.type(screen.getByLabelText('Most Orders per Day'), '20');
     await user.click(screen.getByText(/Save (All )?Settings|Save Changes/));
-    await waitFor(() => expect(getData('settings/global')).toMatchObject({ deliveryZones: [{ name: 'Saddar', fee: 120, freeAbove: 0 }], deliverySlots: [{ from: '10:00', to: '13:00', limit: 5 }] }));
+    await waitFor(() => expect(getData('settings/global')).toMatchObject({ deliveryZones: [{ name: 'Saddar', fee: 120, freeAbove: 0 }], deliverySlots: [{ from: '10:00', to: '13:00', limit: 5 }],
+      closedDates: [{ date: '2027-03-20', reason: 'Eid' }], weddingLeadHours: 96, orderDays: 14, maxOrdersPerDay: 20, defaultLeadHours: '', eventDays: '' }));
   });
 });
 
@@ -137,5 +151,35 @@ describe('from visit to order', () => {
     await openPage('/', { docs: { [`visitCounts/${todayString()}`]: { total: 7, website_visit: 7, direct_visit: 7 }, 'visitCounts/2020-01-01': { total: 90, website_visit: 90 } } });
     const table = await screen.findByRole('table', { name: 'Source' });
     expect(within(within(table).getByText(/Website/).closest('tr')).getAllByRole('cell')[0]).toHaveTextContent('7');
+  });
+});
+
+describe('orders of guests', () => {
+  const GUEST = { ...ORDER, userId: 'guest', status: 'awaiting_confirmation', confirmBy: 'whatsapp', source: 'website', phoneVerified: false, totalAmount: 5000, advancePaid: 0, advanceRequired: 2500, products: [{ productName: 'Truffle', quantity: 1 }] };
+  it('can be confirmed on WhatsApp with one tap, by the bakery itself', () => {
+    const text = new URL(customerLink(GUEST)).searchParams.get('text');
+    expect(text).toMatch(/Delivery: .*10:00 AM.*Total: PKR 5,000, advance PKR 2,500.*answer YES/s);
+    expect(customerLink({ ...GUEST, confirmBy: 'call' })).toBe('');
+  });
+  it('show how to confirm them and the steps of the advance', async () => {
+    const user = userEvent.setup();
+    await openPage('/orders', { docs: { 'orders/one': GUEST } });
+    await user.click(screen.getByTitle('View Details'));
+    expect(screen.getByText(/Order without a login/)).toBeVisible();
+    expect(screen.getAllByText('Pending').length).toBeGreaterThan(0);
+    await user.click(screen.getByText('Customer Says It Is Sent'));
+    await waitFor(() => expect(getData('orders/one').depositReportedBy).toBe('me'));
+    expect(getData('orders/one').advancePaid).toBe(0);
+  });
+  it('get the price of a custom cake outside the chat', async () => {
+    const user = userEvent.setup();
+    await openPage('/custom-orders', { docs: { 'customOrders/r': { orderNumber: 'AB-1050', userId: 'guest', userName: 'Omar', userPhone: '03334445555', confirmBy: 'whatsapp', status: 'pending_review', category: 'Cakes', deliveryDate: '2027-01-20', createdAt: new Date() } } });
+    await user.click(await screen.findByTitle(/No chat/));
+    await user.type(screen.getByLabelText('Your Price (PKR)'), '4500');
+    await user.click(screen.getByText('Save Price'));
+    const link = await screen.findByText('Open WhatsApp with this price');
+    expect(new URL(link.href).searchParams.get('text')).toContain('PKR 4,500');
+    expect(getData('customOrders/r')).toMatchObject({ quotePrice: 4500, status: 'quote_sent' });
+    expect(listData('chats')).toHaveLength(0);
   });
 });

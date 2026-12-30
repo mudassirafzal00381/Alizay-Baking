@@ -10,7 +10,8 @@ import { getRequestDisplayData } from '../utils/customOrder';
 import { toDate } from '../utils/format';
 import { customerPhoto, openImage } from '../utils/image';
 import { getSourceKey, SOURCES } from '../utils/orderSource';
-import { isNewOrder, orderCode } from '../utils/orderStatus';
+import { isNewOrder, orderCode, hasAccount } from '../utils/orderStatus';
+import GuestQuote from '../components/GuestQuote';
 import { useNavigate } from 'react-router-dom';
 import { Eye, Loader2, MessageSquare, ArrowRight, X, Calendar, Search, Clock } from 'lucide-react';
 
@@ -245,8 +246,8 @@ const CustomOrders = () => {
                         </button>
                         <button
                           style={{ background: 'none', border: 'none', color: 'var(--color-text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
-                          onClick={() => handleChatRedirect(req.userId)}
-                          title="Chat with Customer"
+                          onClick={() => (hasAccount(req) ? handleChatRedirect(req.userId) : handleOpenDetails(req))}
+                          title={hasAccount(req) ? 'Chat with Customer' : 'No chat: contact this guest'}
                         >
                           <MessageSquare size={18} />
                         </button>
@@ -397,6 +398,7 @@ const CustomOrders = () => {
                 />
               ) : (
                 <div>
+                  {!hasAccount(selectedReq) && <GuestQuote key={selectedReq.id} request={selectedReq} />}
                   <h3 style={{ fontWeight: 'bold', fontSize: '1.1rem', marginBottom: '1rem', color: 'var(--color-primary)' }}>Inspiration Media</h3>
 
                   {/* Design Image Card */}

@@ -1,5 +1,6 @@
 export const ORDER_STATUSES = [
   ['placed', 'Order Placed'],
+  ['awaiting_confirmation', 'Awaiting Confirmation'],
   ['waiting_for_approval', 'Waiting for Approval'],
   ['pending', 'Pending'],
   ['confirmed', 'Confirmed'],
@@ -10,6 +11,9 @@ export const ORDER_STATUSES = [
   ['rejected', 'Rejected'],
   ['cancelled', 'Cancelled'],
 ];
+
+// A guest or a deleted account has no chat and gets no notifications
+export const hasAccount = (order) => Boolean(order.userId) && !['guest', 'deleted'].includes(order.userId);
 
 export const FINAL_STATUSES = ['delivered', 'rejected', 'cancelled'];
 
@@ -22,7 +26,7 @@ export const orderCode = (order) => order?.orderNumber || String(order?.id || ''
 
 // "New" until somebody of the bakery has opened it
 export const isNewOrder = (order) =>
-  !order.openedAt && ['placed', 'waiting_for_approval', 'pending', 'pending_review'].includes(order.status || 'placed');
+  !order.openedAt && ['placed', 'awaiting_confirmation', 'waiting_for_approval', 'pending', 'pending_review'].includes(order.status || 'placed');
 
 export const PAYMENT_METHODS_MAP = {
   cod: 'Cash on Delivery 💵'

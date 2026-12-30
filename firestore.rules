@@ -49,7 +49,7 @@ service cloud.firestore {
       return ['orderNumber', 'source', 'channel', 'claimedPlatform', 'appVersion', 'campaign', 'openedAt', 'openedBy',
         'lastChange', 'totalMismatch', 'expectedTotal', 'bakeryNotes', 'customOrderId', 'convertedOrderId',
         'advanceRequired', 'phoneVerified', 'phoneCheckedBy', 'phoneCheckedAt', 'moneyHeld', 'refunded',
-        'deliveryArea', 'landmark', 'mapLink', 'slot', 'whatsappUpdates'];
+        'deliveryArea', 'landmark', 'mapLink', 'slot', 'whatsappUpdates', 'confirmBy', 'depositReportedAt', 'depositReportedBy'];
     }
 
     match /users/{uid} {
@@ -159,11 +159,14 @@ service cloud.firestore {
       // The bakery changes the status or marks an order as seen; products, price, number and
       // source stay as they are
       allow update: if (isStaff()
-          && changed().hasOnly(['status', 'updatedAt', 'lastChange', 'openedAt', 'openedBy', 'phoneCheckedAt', 'phoneCheckedBy'])
+          && changed().hasOnly(['status', 'updatedAt', 'lastChange', 'openedAt', 'openedBy', 'phoneCheckedAt', 'phoneCheckedBy', 'depositReportedAt', 'depositReportedBy'])
           && (!changed().hasAny(['phoneCheckedAt', 'phoneCheckedBy'])
             || (request.resource.data.phoneCheckedBy == request.auth.uid && request.resource.data.phoneCheckedAt == request.time))
+          // "The customer says it is sent". Only functions/payments.js says that it has arrived.
+          && (!changed().hasAny(['depositReportedAt', 'depositReportedBy'])
+            || (request.resource.data.depositReportedBy == request.auth.uid && request.resource.data.depositReportedAt == request.time))
           && (!changed().hasAny(['status', 'lastChange'])
-            || (changeIsWritten() && request.resource.data.status in ['placed', 'waiting_for_approval', 'pending', 'confirmed',
+            || (changeIsWritten() && request.resource.data.status in ['placed', 'awaiting_confirmation', 'waiting_for_approval', 'pending', 'confirmed',
               'baking', 'decorating', 'out_for_delivery', 'delivered', 'rejected', 'cancelled']))
           && (!changed().hasAny(['openedAt', 'openedBy'])
             || (request.resource.data.openedBy == request.auth.uid && request.resource.data.openedAt == request.time)))

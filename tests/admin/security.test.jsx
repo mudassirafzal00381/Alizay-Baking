@@ -205,17 +205,17 @@ describe('signs of a fake order', () => {
 });
 
 describe('advance settings', () => {
-  it('cannot be switched on without accounts, and are saved as numbers', async () => {
-    const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
+  it('start with half for custom cakes, warn without an account, and are saved as numbers', async () => {
+    vi.spyOn(window, 'alert').mockImplementation(() => {});
     const user = userEvent.setup();
     await openPage('/settings');
-    await type(user, await screen.findByLabelText('Advance in Percent'), '50');
+    expect((await screen.findByLabelText('Advance in Percent')).value).toBe('50');
+    expect(screen.getByText(/No account is entered yet/)).toBeVisible();
+    await type(user, screen.getByLabelText('Advance in Percent'), '40');
     await type(user, screen.getByLabelText('For Orders From (PKR)'), '3000');
-    await user.click(screen.getByRole('button', { name: 'Save Settings' }));
-    expect(alert).toHaveBeenCalledWith(expect.stringContaining('payment accounts'));
     await user.type(screen.getByLabelText(/Official Payment Accounts/), 'Example Bank');
     await user.click(screen.getByRole('button', { name: 'Save Settings' }));
-    await waitFor(() => expect(getData('settings/global')).toMatchObject({ advancePercent: 50, advanceFrom: 3000, advanceForCustom: false, paymentAccounts: 'Example Bank' }));
+    await waitFor(() => expect(getData('settings/global')).toMatchObject({ advancePercent: 40, advanceFrom: 3000, advanceForCustom: true, paymentAccounts: 'Example Bank' }));
     expect(callsTo('set', 'settings/global').length).toBeGreaterThan(0);
   });
 });

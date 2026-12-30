@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { MAX_LEAD } from '../../customer-app/src/utils/delivery.js';
+import { MAX_DAYS, MAX_LEAD, USUAL } from '../../customer-app/src/utils/delivery.js';
 
 const inputStyle = { width: '100%', marginTop: '0.4rem', padding: '0.65rem', border: '1px solid var(--glass-border)', borderRadius: '8px', outline: 'none', font: 'inherit' };
 const labelStyle = { fontSize: '0.85rem', color: 'var(--color-text-muted)' };
@@ -30,7 +30,16 @@ const Rows = ({ title, hint, rows, fields, empty, addLabel, onChange }) => (
   </div>
 );
 
-// Areas with their own fee, time slots with a limit, and how early custom cakes must be ordered
+const NUMBERS = [
+  ['defaultLeadHours', 'Preparation Time of Products (hours)', USUAL.lead, 0, MAX_LEAD],
+  ['weddingLeadHours', 'Preparation Time of Wedding Cakes (hours)', USUAL.weddingLead, 0, MAX_LEAD],
+  ['customLeadHours', 'Preparation Time of Custom Cakes (hours)', USUAL.customLead, USUAL.customLead, MAX_LEAD],
+  ['orderDays', 'Normal Orders: Days Ahead', USUAL.orderDays, 1, MAX_DAYS],
+  ['eventDays', 'Custom, Wedding and Event Cakes: Days Ahead', USUAL.eventDays, 1, MAX_DAYS],
+  ['maxOrdersPerDay', 'Most Orders per Day', 'no limit', 0, 1000],
+];
+
+// Areas with their own fee, time slots with a limit, closed days, and how early and how far ahead customers can order
 const DeliverySettings = ({ settings, setSettings }) => (
   <div style={{ marginBottom: '2rem', borderTop: '1px solid var(--glass-border)', paddingTop: '2rem' }}>
     <Rows
@@ -45,10 +54,21 @@ const DeliverySettings = ({ settings, setSettings }) => (
       fields={[['from', 'From', 'time'], ['to', 'To', 'time'], ['limit', 'Most Orders', 'number', 'Empty: no limit']]}
       onChange={(deliverySlots) => setSettings({ ...settings, deliverySlots })}
     />
-    <label style={labelStyle}>Preparation Time of Custom Cakes (hours)
-      <input type="number" min="0" max={MAX_LEAD} className="glass" style={{ ...inputStyle, maxWidth: '260px', display: 'block' }} value={settings.customLeadHours ?? ''} placeholder="Empty: 24" onChange={(e) => setSettings({ ...settings, customLeadHours: e.target.value })} />
-    </label>
-    <p style={{ marginTop: '0.4rem', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>Customers cannot order a cake with their own design sooner than this. Every product has its own preparation time on the Products page.</p>
+    <Rows
+      title="Closed Days" addLabel="Add Closed Day" rows={settings.closedDates} empty={{ date: '', reason: '' }}
+      hint="Customers cannot choose these days. They see the reason."
+      fields={[['date', 'Date', 'date'], ['reason', 'Reason', 'text', 'e.g. Eid']]}
+      onChange={(closedDates) => setSettings({ ...settings, closedDates })}
+    />
+    <h3 style={{ margin: '0 0 0.75rem' }}>When Customers Can Order</h3>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', alignItems: 'end' }}>
+      {NUMBERS.map(([key, label, usual, min, max]) => (
+        <label key={key} style={labelStyle}>{label}
+          <input type="number" min={min} max={max} className="glass" style={inputStyle} value={settings[key] ?? ''} placeholder={`Empty: ${usual}`} onChange={(e) => setSettings({ ...settings, [key]: e.target.value })} />
+        </label>
+      ))}
+    </div>
+    <p style={{ marginTop: '0.6rem', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>The slowest item in the cart decides the preparation time. A product can have its own time on the Products page. A product with an occasion counts as an event cake. Cancelled orders do not count for the most orders per day.</p>
   </div>
 );
 export default DeliverySettings;

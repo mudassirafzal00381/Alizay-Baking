@@ -2,6 +2,8 @@
 // who the customer is. Of an order only the bill stays, without a name: the tax laws ask a shop
 // to keep its records for six years (Sales Tax Act 1990 s. 24, Income Tax Ordinance 2001 s. 174;
 // fbr.gov.pk, read on 26 December 2026).
+const { normalizePhone } = require('./orders');
+
 const LOGIN_MINUTES = 10; // somebody who finds an open phone must not be able to delete the account
 const FINISHED = ['delivered', 'cancelled', 'rejected'];
 const NAME = 'Deleted customer';
@@ -48,14 +50,17 @@ const createAccountApi = ({ db, auth, HttpsError, clock = () => new Date() }) =>
     await db.recursiveDelete(userRef);
 
     // An order that is being baked still needs an address; finishOrder below removes it afterwards
-    const orders = await mine('orders');
+    // Somebody who proved the number with a code also owns the orders that a guest made with it
+    const phone = normalizePhone(token.phone_number);
+    const asGuest = async (name) => (phone ? (await mine(name, 'userPhone', phone)).filter((item) => item.data().userId === 'guest' && item.data().confirmBy) : []);
+    const orders = [...await mine('orders'), ...await asGuest('orders')];
     await inSteps(orders, async (order) => {
-      const lines = await order.ref.collection('history').where('by', '==', uid).get();
+      const lines = await order.ref.collection('history').where('by', 'in', [uid, 'guest']).get();
       await inSteps(lines.docs, (line) => line.ref.update({ by: 'deleted', byName: NAME }));
       if (FINISHED.includes(order.data().status)) await order.ref.set(billOnly(order.data()));
       else await order.ref.update({ userId: 'deleted', userEmail: '', accountDeleted: true });
     });
-    const requests = await mine('customOrders');
+    const requests = [...await mine('customOrders'), ...await asGuest('customOrders')];
     await inSteps(requests, async (request) => {
       await inSteps(await mine('notifications', 'customCakeId', request.id), (item) => item.ref.delete());
       await request.ref.delete();

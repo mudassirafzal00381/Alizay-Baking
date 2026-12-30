@@ -46,7 +46,7 @@ Work on one stage at a time, only when the owner asks for it.
 - What is tested, known gaps, load and cost numbers: `docs/TESTING.md`; checklist for people with a phone: `docs/Phone_Checklist.pdf` (made from `phone-checklist.html`).
 - Play Store and App Store: `docs/STORES.md` (forms, mock review, steps), texts in `store/listing.json`, pictures in `store/graphics/`. Reported reviews: `functions/reviews.js`. Stars come only from real reviews (`customer-app/src/utils/reviews.js`).
 - Security review, limits, two-step login, App Check plan: `docs/SECURITY.md`; hacked account or leaked data: `docs/INCIDENT.md`. Money: only `functions/payments.js` (payments, refunds; daily totals in `src/pages/Payments.jsx`; gateway comparison: `docs/PAYMENTS.md`). Access alerts: `functions/team.js`. Floods: `functions/spam.js`, `limits.js`. Browser limits (CSP): `vercel.json`, `website/src/proxy.js`.
-- Areas, time slots, preparation time, map links: `functions/delivery.js` and its twin `customer-app/src/utils/delivery.js` (keep in step). Food facts and shared sentences: `customer-app/src/utils/shopWords.js`. Visit counts: `functions/visits.js`. Guide and proposals: `docs/PAKISTAN.md`; 90-day plan: `docs/MARKETING.md`.
+- Areas, time slots, preparation time, map links: `functions/delivery.js` and its twin `customer-app/src/utils/delivery.js` (keep in step). Food facts and shared sentences: `customer-app/src/utils/shopWords.js`. Visit counts: `functions/visits.js`. How early and how far ahead, closed days, most orders per day: same files, `USUAL` holds the owner's values. Guide and proposals: `docs/PAKISTAN.md`; 90-day plan: `docs/MARKETING.md`.
 - Which database is used: `environments.js` next to each `firebase/config.js`. See `docs/DATABASES.md`.
 
 ## Checks

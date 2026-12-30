@@ -44,6 +44,13 @@ describe('orders', () => {
   });
   onlyFor('mark as seen', TEAM, (db, person) => updateDoc(doc(db, 'orders/mine'), { openedAt: serverTimestamp(), openedBy: person }));
   refused('mark as seen in the name of a colleague', () => updateDoc(at('staff', 'orders/mine'), { openedAt: serverTimestamp(), openedBy: 'owner' }));
+  onlyFor('write down that the customer says the advance is sent', TEAM, (db, person) => updateDoc(doc(db, 'orders/mine'), { depositReportedAt: serverTimestamp(), depositReportedBy: person }));
+  refused('write that down in the name of a colleague, or for another time', async () => {
+    await assertFails(updateDoc(at('staff', 'orders/mine'), { depositReportedAt: new Date(2020, 1, 1), depositReportedBy: 'staff' }));
+    return updateDoc(at('staff', 'orders/mine'), { depositReportedAt: serverTimestamp(), depositReportedBy: 'owner' });
+  });
+  onlyFor('put an order back to "awaiting confirmation"', TEAM, (db, person) => change(db, person, { order: { status: 'awaiting_confirmation' }, line: { to: 'awaiting_confirmation' } }));
+  refused('make an order that says how it is confirmed: only the server does that', () => addDoc(collection(as.customer, 'orders'), orderFor('customer', { confirmBy: 'call' })));
   onlyFor('read or change the order counter', [], (db) => setDoc(doc(db, 'counters/orders'), { next: 1 }));
   onlyFor('delete', OWNERS, (db) => deleteDoc(doc(db, 'orders/mine')));
   onlyFor('place an order for yourself', ['customer', 'other', ...TEAM], (db, person) =>

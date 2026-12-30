@@ -1,26 +1,24 @@
 'use client';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
-import { isTooSoon } from '../../../customer-app/src/utils/delivery.js';
+import { closedOn, closedText, daysAhead, isTooSoon } from '../../../customer-app/src/utils/delivery.js';
 import { normalizePhone, PHONE_ERROR } from '../../../customer-app/src/utils/validation.js';
 import { submitOnce } from '../lib/client/server';
 import { useSession } from '../lib/client/session';
-import { usePhoneCheck } from '../lib/client/usePhoneCheck';
 import { useReady } from '../lib/client/useReady';
 import { forgetWish, useWish } from '../lib/client/wish';
 import { dayChoices } from '../lib/slots';
-import CodeField from './CodeField';
+import ConfirmChoice from './ConfirmChoice';
 import Field from './Field';
 import PhotoField from './PhotoField';
 
-const CustomCakeForm = ({ questions, whatsapp, hours }) => {
+const CustomCakeForm = ({ questions, whatsapp, hours, rules }) => {
   const session = useSession();
   const canType = useReady();
-  const check = usePhoneCheck('robot-check');
   const [category, setCategory] = useState(questions[0].name);
   const [answers, setAnswers] = useState({});
   const [photo, setPhoto] = useState(null);
-  const [form, setForm] = useState({ name: '', phone: '', date: '', notes: null });
+  const [form, setForm] = useState({ name: '', phone: '', date: '', notes: null, confirmBy: 'call', trap: '' });
   const [problems, setProblems] = useState({});
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
@@ -33,11 +31,11 @@ const CustomCakeForm = ({ questions, whatsapp, hours }) => {
   const set = (field) => (event) => {
     setForm((old) => ({ ...old, [field]: event.target.value }));
     setProblems((old) => ({ ...old, [field]: '' }));
-    if (field === 'phone') check.forget();
   };
   // The first day that leaves the bakery enough time, counted like on the server
-  const days = dayChoices(365).filter((day) => !isTooSoon(day.value, '23:59', hours));
+  const days = dayChoices(daysAhead(rules, [{ custom: true }]) + 1).filter((day) => !isTooSoon(day.value, '23:59', hours));
   const [first, last] = [days[0], days[days.length - 1]];
+  const closed = closedOn(rules, form.date);
   const { fields } = questions.find((item) => item.name === category);
   const ready = session.status !== 'loading';
   const phone = normalizePhone(form.phone || session.guestPhone);
@@ -47,7 +45,7 @@ const CustomCakeForm = ({ questions, whatsapp, hours }) => {
     event.preventDefault();
     if (working.current || !ready) return;
     const found = {
-      ...(form.date >= first.value && form.date <= last.value ? {} : { date: `Please choose ${first.label} or later.` }),
+      ...(closed ? { date: closedText(closed) } : form.date >= first.value && form.date <= last.value ? {} : { date: `Please choose a day from ${first.label} to ${last.label}.` }),
       ...(session.profile || form.name.trim() ? {} : { name: 'Please enter your name.' }),
       ...(session.profile || phone ? {} : { phone: PHONE_ERROR }),
     };
@@ -60,14 +58,10 @@ const CustomCakeForm = ({ questions, whatsapp, hours }) => {
     working.current = true;
     setBusy(true);
     try {
-      let { user } = session;
-      if (mustConfirm) {
-        if (check.sentTo !== phone) { await check.send(phone); return; }
-        user = await check.confirm();
-      }
       const chosen = Object.fromEntries(fields.map(({ name }) => [name, String(answers[name] || '').trim()]).filter(([, value]) => value));
-      const { orderNumber } = await submitOnce('requestCustomOrder', user.uid, {
+      const { orderNumber } = await submitOnce('requestCustomOrder', mustConfirm ? 'guest' : session.user.uid, {
         category, dynamicOptions: chosen, specialInstructions: notes.trim(), designImageUrl: photo || '', deliveryDate: form.date, ...(session.profile ? {} : { userName: form.name.trim() }),
+        ...(mustConfirm ? { userPhone: phone, confirmBy: form.confirmBy, ...(form.trap ? { trap: form.trap } : {}) } : {}),
       });
       forgetWish();
       setSent({ orderNumber, account: Boolean(session.profile) });
@@ -107,19 +101,24 @@ const CustomCakeForm = ({ questions, whatsapp, hours }) => {
       </fieldset>
       <fieldset disabled={!canType}>
         <legend>For when and for whom?</legend>
-        <Field label="Date" type="date" min={first.value} max={last.value} value={form.date} onChange={set('date')} problem={problems.date} />
+        <Field label="Date" type="date" min={first.value} max={last.value} value={form.date} onChange={set('date')} problem={problems.date || (closed ? closedText(closed) : '')} />
+        <p className="help">You can choose a day from {first.label} to {last.label}.</p>
         {!session.profile && (
           <>
             <Field label="Name" autoComplete="name" maxLength={100} value={form.name} onChange={set('name')} problem={problems.name} />
             <Field label="Mobile number" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} placeholder="0300-1234567" value={form.phone || session.guestPhone || ''} onChange={set('phone')} problem={problems.phone} />
-            <p className="help">We send a code to this number. Have an account? <Link href="/account?next=/custom-cake">Log in</Link></p>
+            <p className="help">Have an account? <Link href="/account?next=/custom-cake">Log in</Link></p>
           </>
         )}
       </fieldset>
-      {mustConfirm && check.sentTo && check.sentTo === phone && <CodeField check={check} onAgain={() => { setProblem(''); check.send(phone).catch((error) => setProblem(error.message)); }} />}
+      {mustConfirm && (
+        <fieldset disabled={!canType}>
+          <legend>How may we answer you?</legend>
+          <ConfirmChoice value={form.confirmBy} onChange={(confirmBy) => setForm((old) => ({ ...old, confirmBy }))} trap={form.trap} onTrap={(trap) => setForm((old) => ({ ...old, trap }))} />
+        </fieldset>
+      )}
       <p className="problem" role="alert">{problem}{problem && whatsapp && <> <a href={whatsapp} target="_blank" rel="noopener">Ask on WhatsApp</a></>}</p>
-      <button className="main wide" type="submit" disabled={busy || !ready}>{busy ? 'One moment...' : mustConfirm && check.sentTo !== phone ? 'Send me a code by SMS' : 'Ask for a price'}</button>
-      <div id="robot-check" />
+      <button className="main wide" type="submit" disabled={busy || !ready}>{busy ? 'One moment...' : 'Ask for a price'}</button>
     </form>
   );
 };

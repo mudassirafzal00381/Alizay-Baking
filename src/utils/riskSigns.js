@@ -20,9 +20,11 @@ export const riskSigns = (order, orders) => {
   if (names.size >= 3) signs.push(`This phone number was used with ${names.size} different names.`);
   const amounts = others.filter((item) => item.status === 'delivered').map((item) => toNumber(item.totalAmount)).filter((amount) => amount > 0);
   if (amounts.length >= 10 && toNumber(order.totalAmount) > 4 * median(amounts)) signs.push('This order is much larger than usual.');
-  if (FROM_CUSTOMERS(order) && order.phoneVerified === false && !order.phoneCheckedAt && !samePerson.some((item) => item.status === 'delivered')) {
+  if (order.confirmBy) {
+    if (order.status === 'awaiting_confirmation') signs.push(`Order without a login. The customer asked for a ${order.confirmBy === 'whatsapp' ? 'WhatsApp message' : 'phone call'}. Ask if the order is real, then change the status to "Confirmed".`);
+  } else if (FROM_CUSTOMERS(order) && order.phoneVerified === false && !order.phoneCheckedAt && !samePerson.some((item) => item.status === 'delivered')) {
     signs.push('First order, and the phone number is not confirmed. Call before baking.');
   }
   return signs;
 };
-export const needsCall = (order) => FROM_CUSTOMERS(order) && order.phoneVerified === false && !order.phoneCheckedAt;
+export const needsCall = (order) => !order.confirmBy && FROM_CUSTOMERS(order) && order.phoneVerified === false && !order.phoneCheckedAt;

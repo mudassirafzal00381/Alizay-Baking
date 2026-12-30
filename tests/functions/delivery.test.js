@@ -12,6 +12,7 @@ const tools = { db: adminDb, FieldValue, HttpsError, clock: () => now };
 let api;
 const visits = visitsModule.createVisitApi(tools);
 const SETTINGS = {
+  defaultLeadHours: 0, // these tests are about something else; booking.test.js has the preparation times
   deliveryZones: [{ name: 'Saddar', fee: 100, freeAbove: 2000 }, { name: 'Bahria Town', fee: 400, freeAbove: 0 }],
   deliverySlots: [{ from: '16:00', to: '19:00', limit: 0 }, { from: '10:00', to: '13:00', limit: 2 }],
 };
@@ -107,7 +108,7 @@ describe('time slots', () => {
 });
 
 describe('a typed time, when there are no slots', () => {
-  const HOURS = { openTime: '09:00', closeTime: '21:00' };
+  const HOURS = { defaultLeadHours: 0, openTime: '09:00', closeTime: '21:00' };
   const at = (deliveryTime, extra = {}, uid = 'sara') => place({ fulfillmentType: 'pickup', deliveryArea: undefined, slot: undefined, deliveryTime, expectedTotal: 1000, ...extra }, uid);
   beforeEach(() => start(HOURS));
 
@@ -140,7 +141,7 @@ describe('a typed time, when there are no slots', () => {
 
 describe('the last minute of a month in Pakistan', () => {
   const at = (deliveryDate, deliveryTime = '11 PM') => place({ fulfillmentType: 'pickup', deliveryArea: undefined, slot: undefined, deliveryDate, deliveryTime, expectedTotal: 1000 });
-  beforeEach(() => start({}));
+  beforeEach(() => start({ defaultLeadHours: 0 }));
 
   it('is still the old day at 23:59 and the new year one minute later', async () => {
     now = new Date('2026-12-31T18:58:00Z'); // 23:58, still 2026
@@ -177,8 +178,9 @@ describe('preparation time', () => {
   it('gives a cake with the customer\'s own picture 24 hours, or what the owner has set', async () => {
     const photo = { items: [{ productId: 'cookie', quantity: 5, customization: { designImageUrl: 'data:image/png;base64,AAAA' } }], deliveryDate: '2026-06-16', slot: '16:00-19:00' };
     await expect(place(photo)).rejects.toMatchObject(reason('too-soon'));
-    start({ ...SETTINGS, customLeadHours: 3 });
-    await place(photo);
+    start({ ...SETTINGS, customLeadHours: 48 });
+    await expect(place({ ...photo, deliveryDate: '2026-06-17' })).rejects.toMatchObject({ details: { hours: 48 } });
+    await place({ ...photo, deliveryDate: '2026-06-18' });
   });
   it('checks custom requests by their day', async () => {
     const request = (deliveryDate) => api.requestCustomOrder({ key: `request-test-key-${counter += 1}`, category: 'Cakes', deliveryDate }, as('sara'));
@@ -207,15 +209,21 @@ describe('address, consent and kitchen', () => {
 
 describe('the same rules on the phone and on the server', () => {
   it('gives the same answers', () => {
-    const settings = [{}, undefined, SETTINGS, { deliveryZones: [{ name: ' X ', fee: '99.6' }, { fee: 3 }, null], deliverySlots: [{ from: '9', to: '10:00' }, null, { from: '09:00', to: '08:00' }], customLeadHours: 0 }, { customLeadHours: '' }, { customLeadHours: 999 }];
+    const settings = [{}, undefined, SETTINGS, { deliveryZones: [{ name: ' X ', fee: '99.6' }, { fee: 3 }, null], deliverySlots: [{ from: '9', to: '10:00' }, null, { from: '09:00', to: '08:00' }], customLeadHours: 0 }, { customLeadHours: '' }, { customLeadHours: 999 },
+      { defaultLeadHours: 5, weddingLeadHours: '', orderDays: 10, eventDays: 500, closedDates: [{ date: '2026-06-17', reason: ' Eid ' }, null], maxOrdersPerDay: '7' }];
+    const carts = [[], [{ product: { leadHours: 48 } }], [{ product: { category: 'Wedding Cakes' } }], [{ product: { category: 'Custom' } }, {}], [{ product: { occasion: 'Birthday' } }], [{ custom: true }]];
     for (const one of settings) {
       expect(shared.areasOf(one)).toEqual(delivery.areasOf(one));
       expect(shared.slotsOf(one)).toEqual(delivery.slotsOf(one));
       expect(shared.customLead(one)).toBe(delivery.customLead(one));
+      expect(shared.dayLimit(one)).toBe(delivery.dayLimit(one));
+      for (const day of ['2026-06-16', '2026-06-17']) expect(shared.closedOn(one, day)).toEqual(delivery.closedOn(one, day));
+      for (const cart of carts) for (const rule of ['hoursNeeded', 'daysAhead']) expect(shared[rule](one, cart)).toBe(delivery[rule](one, cart));
       for (const area of ['Saddar', 'Bahria Town', 'X', '']) for (const sum of [0, 1999, 2000, 3000]) for (const type of ['delivery', 'pickup']) expect(shared.feeFor(one, sum, type, area)).toBe(delivery.feeFor(one, sum, type, area));
     }
     expect(delivery.customLead({})).toBe(24);
-    expect(delivery.customLead({ customLeadHours: 0 })).toBe(0);
+    expect(delivery.customLead({ customLeadHours: 0 })).toBe(24);
+    expect(shared.USUAL).toEqual(delivery.USUAL);
     for (const [text, time] of [['05:30 PM', '17:30'], ['5', '17:00'], ['12 am', '00:00'], ['12:15 pm', '12:15'], ['17:45', '17:45'], ['10:00 AM - 1:00 PM', '10:00'], ['99', '23:59'], ['', '23:59']]) {
       expect(delivery.readTime(text)).toBe(time);
       expect(shared.readTime(text)).toBe(time);

@@ -12,7 +12,8 @@ export const buildDateOptions = (count = 7, now = new Date()) =>
   Array.from({ length: count }, (_, i) => {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
     const dayName = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-US', { weekday: 'short' });
-    return { id: `date_${i}`, label: `${dayName}\n${d.getDate()}`, fullDate: toLocalDateString(d) };
+    const dayOfMonth = i < 7 ? d.getDate() : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    return { id: `date_${i}`, label: `${dayName}\n${dayOfMonth}`, fullDate: toLocalDateString(d) };
   });
 
 // Firestore timestamp, Date, ISO text or number -> Date (null if not a date)

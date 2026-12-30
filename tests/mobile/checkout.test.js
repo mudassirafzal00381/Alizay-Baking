@@ -181,6 +181,7 @@ describe('checkout', () => {
   });
 
   it('sends same-day orders for approval, using the local day', async () => {
+    seed({ 'settings/global': { defaultLeadHours: 0 } });
     await openCheckout();
     await goToPayment(/Today/, '11:59 PM');
     await press(/Place Order/);

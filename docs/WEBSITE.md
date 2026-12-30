@@ -9,7 +9,7 @@ Do terminal kholein.
 1. `npm run db` aur "Test database is ready" ka intezar karein.
 2. `npm --prefix website run dev` aur browser mein `http://localhost:3200` kholein.
 
-Login: `customer@...` wala test account jo pehla terminal likhta hai. Guest order ka SMS code asal mein nahi aata; pehle terminal mein likha hota hai.
+Login: `customer@...` wala test account jo pehla terminal likhta hai. Guest order mein SMS code nahi hota: customer call ya WhatsApp chunta hai aur order "Awaiting confirmation" rehta hai. SMS code sirf guest ke data delete karne par aata hai (test mein pehle terminal mein likha hota hai).
 
 ## Admin panel se kya badalta hai
 

@@ -2,7 +2,7 @@ import { collection, doc, getDoc, serverTimestamp, updateDoc, writeBatch } from 
 import { db } from '../firebase/config';
 import { buildCustomOrderProduct, getRequestDisplayData } from '../utils/customOrder';
 import { parsePrice, todayString } from '../utils/format';
-import { orderCode } from '../utils/orderStatus';
+import { hasAccount, orderCode } from '../utils/orderStatus';
 import { advanceFor } from '../utils/pricing';
 import { notifyCustomer, sendBakeryMessage } from './chat';
 import { addHistory } from './orders';
@@ -46,7 +46,7 @@ export const convertRequest = async (request, form, person) => {
   // Both changes are saved together, so a request can never lose its order
   const batch = writeBatch(db);
   const lastChange = addHistory(batch, orderRef, person, { action: 'created', from: '', to: 'confirmed' });
-  const origin = Object.fromEntries(['orderNumber', 'source', 'claimedPlatform', 'appVersion', 'campaign']
+  const origin = Object.fromEntries(['orderNumber', 'source', 'claimedPlatform', 'appVersion', 'campaign', 'confirmBy']
     .filter(key => latest.data()[key] !== undefined).map(key => [key, latest.data()[key]]));
   batch.set(orderRef, {
     ...origin,
@@ -77,12 +77,12 @@ export const convertRequest = async (request, form, person) => {
   batch.update(requestRef, { status: 'confirmed', convertedOrderId: orderRef.id });
   await batch.commit();
 
-  if (request.userId) {
+  if (hasAccount(request)) {
     // The order exists from here on: a failed message must not look like a failed order
     const results = await Promise.allSettled([
       sendBakeryMessage(
         request.userId,
-        `🎉 Custom cake request has been approved and confirmed as Order ${shortId({ ...origin, id: orderRef.id })}!\nDelivery/Collection Date: ${form.date} (${form.timeSlot})${advanceRequired > 0 ? `\nAdvance to pay before we start: PKR ${advanceRequired.toLocaleString()}\n${settings.paymentAccounts || ''}` : ''}`,
+        `🎉 Custom cake request has been approved and confirmed as Order ${shortId({ ...origin, id: orderRef.id })}!\nDelivery/Collection Date: ${form.date} (${form.timeSlot})${advanceRequired > 0 ? `\nAdvance to pay before we start: PKR ${advanceRequired.toLocaleString()}\n${settings?.paymentAccounts || 'We tell you our payment account here in the chat.'}` : ''}`,
         { preview: '🎉 Custom order confirmed!', userName: request.userName }
       ),
       notifyCustomer(request.userId, {
@@ -104,6 +104,7 @@ export const sendQuote = async (request, value) => {
   const { weight, flavor } = getRequestDisplayData(request);
 
   await updateDoc(doc(db, 'customOrders', request.id), { quotePrice: price, status: 'quote_sent' });
+  if (!hasAccount(request)) return price; // a guest has no chat: the bakery sends it on WhatsApp
   await sendBakeryMessage(
     request.userId,
     `💰 Custom Cake Quotation:\n- Weight: ${weight}\n- Flavour: ${flavor}\n- Quote Price: PKR ${price.toLocaleString()}\nLet me know if you would like to proceed!`,

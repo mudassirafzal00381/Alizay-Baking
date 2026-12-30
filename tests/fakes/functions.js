@@ -42,7 +42,7 @@ const queryOf = (query) => ({
   get: async () => runQuery(query),
 });
 const runQuery = ({ path, wanted, max }) => ({
-  docs: [...state().docs].filter(([key, data]) => key.startsWith(`${path}/`) && key.split('/').length === path.split('/').length + 1 && wanted.every(([field, value, sign]) => (sign === '>' ? data[field] > value : data[field] === value)))
+  docs: [...state().docs].filter(([key, data]) => key.startsWith(`${path}/`) && key.split('/').length === path.split('/').length + 1 && wanted.every(([field, value, sign]) => ({ '>': data[field] > value, '>=': data[field] >= value, '<=': data[field] <= value, '<': data[field] < value, in: Array.isArray(value) && value.includes(data[field]) }[sign] ?? data[field] === value)))
     .slice(0, max).map(([key]) => snapshot(key)),
 });
 let queue = Promise.resolve(); // one transaction after the other

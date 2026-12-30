@@ -1,7 +1,8 @@
 // Dates and hours a customer can choose, always in the bakery's own time (Pakistan is UTC+5)
 import { toLocalDateString } from '../../../customer-app/src/utils/date.js';
-import { isTooSoon, readTime, slotsOf } from '../../../customer-app/src/utils/delivery.js';
+import { closedOn, daysAhead, hoursNeeded, isTooSoon, MAX_DAYS, readTime, slotsOf } from '../../../customer-app/src/utils/delivery.js';
 import { clock, isTime } from './contact.js';
+import { longDate } from './format.js';
 
 const bakeryNow = (now) => {
   const there = new Date(now.getTime() + 5 * 3600000);
@@ -44,4 +45,34 @@ export const timeChoices = (settings, day, hours = 0, full = [], now = new Date(
     const note = over ? 'over' : isTooSoon(day.value, from, hours, now) ? 'too soon' : full.includes(choice.value) ? 'full' : '';
     return { ...choice, note };
   });
+};
+
+// All days up to the last one that can be booked. `note` says why a day cannot be chosen.
+// `lines`: { product, custom }, `full`: days that have the most orders already.
+export const dayOptions = (settings, lines, full = [], now = new Date()) => {
+  const hours = hoursNeeded(settings, lines);
+  return dayChoices(daysAhead(settings, lines) + 1, 0, now).map((day) => {
+    const closed = closedOn(settings, day.value);
+    const note = closed ? `closed${closed.reason ? `: ${closed.reason}` : ''}`
+      : full.includes(day.value) ? 'fully booked'
+        : timeChoices(settings, day, hours, [], now).every((time) => time.note) ? 'too soon' : '';
+    return { ...day, note };
+  });
+};
+
+// Until when somebody has to order for the next possible day: { time: '8:00 PM today', day: 'Thursday, 31 December' }
+export const orderBy = (settings, hours, full = [], now = new Date()) => {
+  const slots = slotsOf(settings);
+  const starts = (slots.length > 0 ? slots.map((slot) => slot.from) : hourChoices(settings, false, now).map(readTime)).sort();
+  const last = starts[starts.length - 1];
+  if (!last) return null;
+  for (let i = 0; i <= MAX_DAYS; i += 1) {
+    const [day] = dayChoices(1, i, now);
+    if (closedOn(settings, day.value) || full.includes(day.value) || isTooSoon(day.value, last, hours || 0.0001, now)) continue;
+    const until = new Date(Date.parse(`${day.value}T${last}:00+05:00`) - hours * 3600000 + 5 * 3600000); // bakery time
+    const date = until.toISOString().slice(0, 10);
+    const name = { [dayChoices(1, 0, now)[0].value]: 'today', [dayChoices(1, 1, now)[0].value]: 'tomorrow' }[date];
+    return { time: `${clock(until.toISOString().slice(11, 16))} ${name || `on ${longDate(date)}`}`, day: longDate(day.value) };
+  }
+  return null;
 };

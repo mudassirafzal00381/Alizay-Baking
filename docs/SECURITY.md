@@ -102,7 +102,7 @@ Role `users/{uid}` mein hi rakha. Claims login token mein aik ghante tak purane 
 - Limits, alerts aur payment **functions deploy hone ke baad** hi kaam karte hain (Blaze plan).
 - Chat ki rok likhne ke **baad** lagti hai: kuch zyada messages aa sakte hain. Chor bohat se accounts bana le to App Check hi rokega.
 - Naye device ki khabar panel khud bhejta hai. Apna program likhne wala chor is se bach sakta hai; asal rok do-qadmi login hai.
-- App aur website ke password wale customers ka number SMS se confirm nahi hota. Un ka pehla order "Call before baking" dikhata hai. Website ke guest SMS code dete hain.
+- App aur website ke password wale customers ka number SMS se confirm nahi hota. Un ka pehla order "Call before baking" dikhata hai. Website ke guest SMS code nahi dete: order "Awaiting confirmation" rehta hai jab tak bakery call ya WhatsApp na kare. Hadein: aik number 3 order roz, aik internet address 10 order ghante mein, sab guests 60 order ghante mein, aur aik chhupa khana jo sirf robot bharte hain (`functions/orders.js`).
 - App ka login token phone par aam storage mein hai (Firebase JS ka apna tareeqa), encrypted nahi.
 - 3 moderate khatre app ke **build tools** mein hain (`@expo/fingerprint`). Phone mein nahi jate. Hal Expo ka purana version mangta hai, is liye chhora.
 - Firebase phone login (reCAPTCHA) CSP ke saath asli Google par nahi chala: emulator robot check nahi karta. Staging par pehle azmayein.

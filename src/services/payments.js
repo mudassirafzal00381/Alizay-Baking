@@ -18,5 +18,9 @@ export const confirmPayment = (payment) => ask('confirmPayment', payment);
 export const refundPayment = (refund) => ask('refundPayment', refund);
 export const cancelPayment = (orderId, paymentId) => ask('cancelPayment', { orderId, paymentId });
 
+// "The customer says it is sent." It counts as paid only after confirmPayment.
+export const markDepositReported = (order, person) =>
+  updateDoc(doc(db, 'orders', order.id), { depositReportedAt: serverTimestamp(), depositReportedBy: person.uid });
+
 export const markPhoneChecked = (order, person) =>
   updateDoc(doc(db, 'orders', order.id), { phoneCheckedAt: serverTimestamp(), phoneCheckedBy: person.uid });

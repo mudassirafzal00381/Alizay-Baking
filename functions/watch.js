@@ -56,7 +56,7 @@ const createWatch = ({ db, FieldValue, HttpsError, tellOwners, listBackups, site
   // Once an hour is enough, and keeps the reads low
   const hourly = {
     waiting: async (now) => {
-      const lists = await Promise.all(['placed', 'waiting_for_approval'].map((status) => db.collection('orders').where('status', '==', status).get()));
+      const lists = await Promise.all(['placed', 'awaiting_confirmation', 'waiting_for_approval'].map((status) => db.collection('orders').where('status', '==', status).get()));
       const late = lists.flatMap(({ docs }) => docs.map((saved) => saved.data())).filter((order) => {
         const age = now.getTime() - timeOf(order.createdAt);
         return !order.openedAt && age > LIMITS.waiting && age < 14 * 24 * HOUR; // older ones are forgotten tests

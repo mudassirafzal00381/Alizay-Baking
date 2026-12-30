@@ -127,6 +127,14 @@ div.message { display: grid; gap: 14px; }
 .lines .quantity span { display: none; }
 .end { display: grid; justify-items: end; gap: 6px; }
 .short li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.summary { list-style: none; margin: 0; padding: 0; }
+.summary li { display: flex; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); align-items: start; }
+.summary img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; background: var(--rose-pale); flex: none; }
+.summary div { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.summary span { color: var(--soft); font-size: 15px; }
+.summary > li > b { white-space: nowrap; }
+.order-by { min-height: 1.6em; }
+.trap { position: absolute; left: -9999px; }
 .bill > div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; }
 .bill dt { flex: none; max-width: 50%; }
 .bill dd { text-align: right; }

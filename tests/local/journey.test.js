@@ -16,7 +16,7 @@ const run = `j${Date.now().toString(36)}`;
 const password = 'pass1234';
 const people = { customer: `c${run}`, staff: `s${run}` };
 const staff = { uid: people.staff, name: 'Sam' };
-const tomorrow = new Date(Date.now() + 29 * 3600000).toISOString().slice(0, 10);
+const tomorrow = new Date(Date.now() + 53 * 3600000).toISOString().slice(0, 10); // the day after: everything needs 24 hours
 const live = new Map(); // what the admin panel shows
 let env;
 let phone; // the database as the customer sees it

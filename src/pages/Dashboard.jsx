@@ -223,7 +223,7 @@ const Dashboard = () => {
                         <td>
                           <span className={`badge ${order.status === 'delivered' ? 'badge-success' :
                             order.status === 'cancelled' || order.status === 'rejected' ? 'badge-danger' :
-                              order.status === 'pending' || order.status === 'waiting_for_approval' ? 'badge-warning' :
+                              ['pending', 'awaiting_confirmation', 'waiting_for_approval'].includes(order.status) ? 'badge-warning' :
                                 'badge-primary'
                             }`}>
                             {statusLabel(order.status)}

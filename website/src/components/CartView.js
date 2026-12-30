@@ -13,7 +13,7 @@ import CountStep from './CountStep';
 import Quantity from './Quantity';
 
 // What one lb, piece or box of it costs, for a line of the cart or of a saved order
-const unitPrice = ({ product, ...line }) => {
+export const unitPrice = ({ product, ...line }) => {
   const item = product ? { ...product, productPrice: product.basePrice } : line;
   const unit = product ? perUnit(product) : linePerUnit(line);
   return unit && `${rupees(getItemTotal({ productPrice: item.productPrice, discount: item.discount, quantity: 1, sizeMultiplier: 1 }))} ${unit}`;

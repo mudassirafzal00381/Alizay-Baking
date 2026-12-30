@@ -1,4 +1,4 @@
-import { MAX_LEAD } from '../../customer-app/src/utils/delivery.js';
+import { MAX_LEAD, USUAL } from '../../customer-app/src/utils/delivery.js';
 import { ALLERGENS } from '../../customer-app/src/utils/shopWords.js';
 
 const checkRow = { display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '8px', margin: 0, cursor: 'pointer', fontWeight: 400 };
@@ -12,8 +12,8 @@ const FoodFields = ({ product, onChange }) => {
     <>
       <div className="form-group">
         <label>Preparation Time in Hours (Optional)</label>
-        <input type="number" min="0" max={MAX_LEAD} step="1" aria-label="Preparation Time" value={product.leadHours || ''} placeholder="e.g. 24" onChange={(e) => onChange({ ...product, leadHours: e.target.value })} />
-        <span style={hint}>Customers cannot order it for sooner than this.</span>
+        <input type="number" min="0" max={MAX_LEAD} step="1" aria-label="Preparation Time" value={product.leadHours || ''} placeholder="Empty: as in Settings" onChange={(e) => onChange({ ...product, leadHours: e.target.value })} />
+        <span style={hint}>Customers cannot order it for sooner than this. Empty: {USUAL.lead} hours, wedding cakes {USUAL.weddingLead}, or what you set in Settings.</span>
       </div>
       <div className="form-group">
         <label>Ingredients (Optional)</label>
