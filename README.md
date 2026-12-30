@@ -1,16 +1,36 @@
-# React + Vite
+# 🎂 Alizay Baking — Bakery Ordering System
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A complete ordering system for **Alizay Baking**, a home bakery and shop: customers browse products and place standard or custom cake orders, while the owner manages products, inventory and orders from an admin panel — all on one Firebase project.
 
-Currently, two official plugins are available:
+## ✨ Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- 📱 **Customer app** — browse products, order standard or custom cakes with image upload, track order status in real time
+- 🛠️ **Admin panel** — product, inventory and order management
+- 🌐 Website storefront included in the same codebase
+- 🔐 Server-side pricing and security: price, discount, delivery fee, stock and roles are decided by the server, never trusted from the browser
+- 🧪 Automated tests, including Firestore security-rules tests on the Firebase emulator
 
-## React Compiler
+## 🧰 Tech Stack
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+| Layer | Technology |
+|---|---|
+| Frontend | React + Vite |
+| Backend | Firebase (Firestore, Auth, Cloud Functions, Storage) |
+| Testing | Vitest + Firebase Emulator Suite |
+| Hosting | Vercel / Netlify configs included |
 
-## Expanding the ESLint configuration
+## 🚀 Run Locally
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```bash
+npm install
+npm run dev     # development server
+npm test        # unit tests
+npm run build   # production build
+```
+
+Project structure: `customer-app/` (customer experience), `src/` + `store/` (admin/storefront), `functions/` (Cloud Functions), `firestore.rules` (security rules), `docs/` (project documentation).
+
+
+---
+
+Built by **[Muhammad Mudassir](https://github.com/mudassirafzal00381)** — Full Stack Developer · [Portfolio](https://mudassirafzal00381.github.io/muhammadmudassir/) · [LinkedIn](https://www.linkedin.com/in/muhammad-mudassir-336b9b410/)
