@@ -3,9 +3,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { collection, getDocs, doc, setDoc } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { auth, db } from '../firebase/config';
+import CakePlanSettings from '../components/CakePlanSettings';
 import DeliverySettings from '../components/DeliverySettings';
 import OfferSettings from '../components/OfferSettings';
 import { prepareOffers } from '../utils/offers';
+import { prepareCakePlan } from '../utils/cakePlanSettings';
 import { prepareDelivery } from '../utils/deliverySettings';
 import MobileAppSettings from '../components/MobileAppSettings';
 import SecuritySettings from '../components/SecuritySettings';
@@ -102,6 +104,8 @@ const prepareSettings = (form) => {
   if (problem) return { problem };
   const { problem: offerProblem, data: offers } = prepareOffers(form.offers);
   if (offerProblem) return { problem: offerProblem };
+  const { problem: planProblem, data: cakePlan } = prepareCakePlan(form);
+  if (planProblem) return { problem: planProblem };
   const tiers = [];
   for (const tier of form.customPricingTiers) {
     const name = String(tier.name || '').trim();
@@ -111,7 +115,7 @@ const prepareSettings = (form) => {
     tiers.push({ ...tier, name, price });
   }
   const cleaned = Object.fromEntries(['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook', 'address', 'mapsLink', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink', 'paymentAccounts'].map(key => [key, text(key)]));
-  return { data: { ...form, ...cleaned, ...delivery, ...offers, advancePercent: percent, advanceFrom: from, advanceForCustom: form.advanceForCustom === true, customPricingTiers: tiers } };
+  return { data: { ...form, ...cleaned, ...delivery, ...offers, ...cakePlan, advancePercent: percent, advanceFrom: from, advanceForCustom: form.advanceForCustom === true, customPricingTiers: tiers } };
 };
 
 const Settings = () => {
@@ -441,6 +445,8 @@ const Settings = () => {
               )}
             </div>
           </div>
+
+          <CakePlanSettings settings={settings} setSettings={setSettings} />
 
           <div style={{ marginBottom: '2rem', borderTop: '1px solid var(--glass-border)', paddingTop: '2rem' }}>
             <h3 style={{ marginBottom: '0.5rem' }}>Advance Payment</h3>

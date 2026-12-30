@@ -25,6 +25,7 @@ Live website: https://alizay-baking.netlify.app
 - [x] **Phase 3:** the same facts everywhere: contact, delivery, questions, policies (30 December 2026). The code is ready on the branch `website-phase-3`; **not online yet**, the saved contact details are **not changed yet**, and Terms, Refunds and Privacy **wait for the owner's approval** (see "Phase 3" below)
 
 - [x] **Phase 5:** enough information to decide: product page and cart (30 December 2026). The code is ready on the branch `website-phase-5`; **not online yet**, and the food facts **wait for the owner** (see "Phase 5" below)
+- [x] **Phase 6:** the cake builder as an ordering tool (30 December 2026). The code is ready on the branch `website-phase-6`; **not online yet**. The estimate is **switched off until the owner confirms the prices** (see "Phase 6" below)
 
 The owner has not described the later phases yet. This list is **only a proposal**.
 
@@ -278,4 +279,29 @@ They are in the code (`USUAL` in `functions/delivery.js` and its twin, `advanceF
 - The owner's list (every weight, invalid weight, editing, long message, wrong file, pickup and delivery totals) is in `tests/website/choices.test.jsx`, `tests/functions/choices.test.js` and `booking.test.jsx`, and in a real browser (`guestOrder` in `tests/e2e/website.js`).
 - Nine rules were switched off on purpose. Eight were noticed at once; for the ninth (old cart lines without a number) a test was added, which then failed as it should.
 - Crawler: website 72 pages and 3 test orders, no problem. In the run before, deleting an account once ran into a time limit; it did not come back, cause not found. App 70 screens on the small phone and admin 95 pages: no problem.
+- Not tested: real phones, sending on WhatsApp, the load test, the live website and servers.
+
+## Phase 6: the cake builder as an ordering tool
+
+### How it works now
+
+- **Six steps:** occasion and date, guests and size, design and flavour, delivery or pickup, contact, review (`website/src/components/CustomCakeForm.js`, rules in `website/src/lib/cakeForm.js`). No cake is chosen beforehand: all cakes are one choice, and the bakery's category follows from the occasion. The other questions still come from the admin page Builder Options.
+- **One calculation** for the first page, the form, the admin panel and the server: `customer-app/src/utils/cakePlan.js` and its twin `functions/cakePlan.js`. Guests / 5 (the middle of 4 to 6 people per lb) in half pounds: 9 guests 2 lb, 17 guests 3.5 lb, 35 guests 7 lb in 2 tiers, 200 guests 40 lb in 4 tiers. Up to 2000 guests and 500 lb.
+- **Settings > Custom Cake Calculator:** people per pound, from how many lb a cake has 2, 3 and 4 tiers (6, 12 and 25 lb are **our proposal**), price of one more tier (empty: nothing), "show customers an estimate" (off), hours for an answer (empty: no promise), contact for weddings and events (empty: not shown).
+- **Estimate:** weight x price per lb from "Custom Cake Pricing", plus the extra tiers, plus delivery. Without a chosen finish it goes from the cheapest to the most expensive. "2 Pound Cake" is the price of a whole cake and is not used. The website only shows it; the server counts it again and saves it as `estimate`. `quotePrice` stays 0 until the bakery sends the price.
+- **Kept while filling in:** in this tab only (`sessionStorage`), never in the address. After sending, only the reference number and the WhatsApp text stay. That text has no name, number or address.
+- **Request:** new checked fields `guests`, `estimate`, `deliveryTime`, `fulfillmentType`, `deliveryAddress`, `deliveryArea`, `venue`, `landmark`, `moreImages` (3 pictures together). The app sends none of them and works as before. The admin panel shows them and fills in the order form; filling, allergies and budget go into the instructions for the baking team.
+- **Wedding:** needs its 72 hours also when the cake itself is called something else.
+- **Example cakes** beside the form: products with the tick "We made this cake ourselves, and the photo is ours". None has it yet, so nothing is shown.
+- **Not offered, as the owner said:** tasting and setup at the venue. So there is no fee for them.
+- Also corrected: after a login or a new account the website goes on at once, and no longer waits for an answer of the database. This was seen in the browser test as "delete account" running into a time limit.
+
+No migration: every new setting and field can be missing.
+
+### Tests (30 December 2026)
+
+- Unit tests: functions and website 591, app 168, admin 202 passed. Rules and server in the emulators: 1050 passed. Lint, secret check, admin and website build: fine.
+- The owner's list (9, 17, 35 and 200 guests, back and next, refresh, failed picture, first page to form) is in `tests/website/cakeForm.test.jsx` and `cake.test.jsx`, and in a real browser (`customRequest` in `tests/e2e/website.js`).
+- Eleven rules were broken on purpose. Ten were noticed at once; for the eleventh (allergies reach the order) a test was added, which then failed as it should.
+- Crawler: website 70 pages and 3 test orders, app 70 screens on the small phone, admin 95 pages: no problem.
 - Not tested: real phones, sending on WhatsApp, the load test, the live website and servers.

@@ -13,7 +13,7 @@ const EXAMPLE_SHOP = {
     instagram: 'https://instagram.com/example', facebook: 'https://facebook.com/example', address: 'Shop 1, Example Street', foodLicence: 'EXAMPLE-1',
     openTime: '09:00', closeTime: '21:00',
     offers: [{ title: 'Example party box', items: 'Truffle cake 2 lb, 6 cookies, candles', price: 4200, from: day(-1), until: day(6), terms: 'One box per order. Not together with other offers.' }, { title: 'Offer of last month', items: 'Cake', price: 100, from: day(-40), until: day(-10), terms: 'Over.' }],
-    customPricingTiers: [{ id: 'a', name: 'Standard sponge and cream', price: 1200 }, { id: 'b', name: 'Fondant art', price: 2000 }],
+    customPricingTiers: [{ id: 'a', name: 'Standard sponge and cream', price: 1200 }, { id: 'b', name: 'Fondant art', price: 2000 }], showEstimate: true, extraTierPrice: 500,
   },
   'categories/wedding': { name: 'Wedding Cakes', status: 'Active', image: 'pink_wedding_cake' },
   'categories/donuts': { name: 'Donuts', status: 'Active' },

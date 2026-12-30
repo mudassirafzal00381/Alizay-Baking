@@ -23,7 +23,7 @@ const defaultFieldsFallback = {
     { name: 'Number of Layers', type: 'select', options: '1 Layer, 2 Layers, 3 Layers, 4+ Layers' },
     { name: 'Shape', type: 'select', options: 'Round, Square, Heart, Custom' },
     { name: 'Pound/Weight', type: 'select', options: '1 lb, 2 lb, 3 lb, 4 lb, 5 lb, Custom' },
-    { name: 'Number of Servings', type: 'select', options: '6-8 People, 10-15 People, 20-30 People, 40+ People' }
+    { name: 'Number of Servings', type: 'text', options: '' }
   ],
   cupcake: [
     { name: 'Quantity', type: 'select', options: '6 pcs, 12 pcs, 18 pcs, 24 pcs, Custom' },

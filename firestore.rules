@@ -49,7 +49,7 @@ service cloud.firestore {
       return ['orderNumber', 'source', 'channel', 'claimedPlatform', 'appVersion', 'campaign', 'openedAt', 'openedBy',
         'lastChange', 'totalMismatch', 'expectedTotal', 'bakeryNotes', 'customOrderId', 'convertedOrderId',
         'advanceRequired', 'phoneVerified', 'phoneCheckedBy', 'phoneCheckedAt', 'moneyHeld', 'refunded',
-        'deliveryArea', 'landmark', 'mapLink', 'slot', 'whatsappUpdates', 'confirmBy', 'depositReportedAt', 'depositReportedBy'];
+        'deliveryArea', 'landmark', 'mapLink', 'slot', 'whatsappUpdates', 'confirmBy', 'depositReportedAt', 'depositReportedBy', 'estimate', 'moreImages'];
     }
 
     match /users/{uid} {

@@ -1,6 +1,6 @@
 // What a customer chooses for a cake: weight, flavour and the words on it. The server checks the
 // weight and the flavour again: keep `flavourChoicesOf` in step with functions/orders.js.
-import { FACTS } from './shopFacts.js';
+import { servingsOf } from './cakePlan.js';
 import { sameName, uniqueNames } from './occasions.js';
 import { isCake } from './pricing.js';
 import { perUnit, soldByWeight, unitOf } from './units.js';
@@ -16,9 +16,11 @@ export const poundsOf = (size) => {
   return pounds >= MIN_POUNDS && pounds <= MAX_POUNDS ? pounds : NaN;
 };
 
-const [fewest, most] = FACTS.servings.split(' to ').map(Number);
+const range = (from, to) => (Math.round(from) === Math.round(to) ? String(Math.round(to)) : `${Math.round(from)} to ${Math.round(to)}`);
 // 1.5 -> "6 to 9 people"
-export const servingsFor = (pounds) => `${Math.round(fewest * pounds)} to ${Math.round(most * pounds)} people`;
+export const servingsFor = (pounds, settings) => { const { from, to } = servingsOf(settings); return `${range(from * pounds, to * pounds)} people`; };
+// People for one pound: "4 to 6"
+export const perPound = (settings) => { const { from, to } = servingsOf(settings); return range(from, to); };
 
 // Letters as a person counts them, also in Urdu and with an emoji
 export const lettersIn = (text) => [...String(text ?? '')].length;

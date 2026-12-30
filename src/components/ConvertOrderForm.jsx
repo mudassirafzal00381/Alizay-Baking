@@ -24,12 +24,12 @@ const ConvertOrderForm = ({ request, onBack, onDone, onBusyChange }) => {
   const [form, setForm] = useState({
     price: request.quotePrice ? String(request.quotePrice) : '',
     weight: getInitialWeight(request),
-    fulfillment: 'delivery',
-    address: '',
+    fulfillment: request.fulfillmentType === 'pickup' ? 'pickup' : 'delivery', // what the customer has asked for
+    address: [request.venue, request.deliveryAddress, request.landmark, request.deliveryArea].filter(Boolean).join(', '),
     city: FACTS.area,
     deliveryCharges: null, // until somebody types: the charge from Settings
-    date: '',
-    timeSlot: '12 PM - 3 PM',
+    date: /^\d{4}-\d{2}-\d{2}$/.test(request.deliveryDate || '') ? request.deliveryDate : '',
+    timeSlot: request.deliveryTime || '12 PM - 3 PM',
     paymentMethod: 'cod',
     notes: ''
   });

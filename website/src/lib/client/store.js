@@ -7,12 +7,13 @@ const listeners = new Map();
 const memory = new Map(); // when the browser refuses to save (private window, full)
 const parsed = new Map(); // text -> value, so that React sees the same object twice
 
-const readText = (key) => {
+// `area`: 'localStorage' stays, 'sessionStorage' ends with this tab
+const readText = (key, area) => {
   if (memory.has(key)) return memory.get(key);
-  try { return window.localStorage.getItem(key) ?? ''; } catch { return ''; }
+  try { return window[area].getItem(key) ?? ''; } catch { return ''; }
 };
-export const readStored = (key, fallback) => {
-  const text = readText(key);
+export const readStored = (key, fallback, area = 'localStorage') => {
+  const text = readText(key, area);
   const known = parsed.get(key);
   if (known && known.text === text) return known.value;
   let value = fallback;
@@ -20,10 +21,10 @@ export const readStored = (key, fallback) => {
   parsed.set(key, { text, value });
   return value;
 };
-export const writeStored = (key, value) => {
+export const writeStored = (key, value, area = 'localStorage') => {
   const text = value === undefined ? '' : JSON.stringify(value);
   try {
-    if (text) window.localStorage.setItem(key, text); else window.localStorage.removeItem(key);
+    if (text) window[area].setItem(key, text); else window[area].removeItem(key);
     memory.delete(key);
   } catch {
     memory.set(key, text);
@@ -37,12 +38,12 @@ const subscribe = (key) => (listen) => {
   window.addEventListener('storage', other);
   return () => { listeners.get(key).delete(listen); window.removeEventListener('storage', other); };
 };
-export const createStore = (key, fallback) => {
+export const createStore = (key, fallback, area) => {
   const watch = subscribe(key);
-  const read = () => readStored(key, fallback);
+  const read = () => readStored(key, fallback, area);
   return {
     read,
-    write: (value) => writeStored(key, value),
+    write: (value) => writeStored(key, value, area),
     use: () => useSyncExternalStore(watch, read, () => undefined),
   };
 };

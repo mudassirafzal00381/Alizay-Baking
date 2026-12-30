@@ -29,7 +29,7 @@ export const FALLBACK_CONFIG = {
     { name: 'Number of Layers', type: 'select', options: '1 Layer, 2 Layers, 3 Layers, 4+ Layers' },
     { name: 'Shape', type: 'select', options: 'Round, Square, Heart, Custom' },
     { name: 'Pound/Weight', type: 'select', options: '1 lb, 2 lb, 3 lb, 4 lb, 5 lb, Custom' },
-    { name: 'Number of Servings', type: 'select', options: '6-8 People, 10-15 People, 20-30 People, 40+ People' },
+    { name: 'Number of Servings', type: 'text', options: '' }, // any number: 9, 17 and 35 guests too
     { name: 'Cream/Frosting', type: 'select', options: 'Buttercream, Fondant, Whipped Cream, Ganache' },
     { name: 'Theme', type: 'text', options: '' },
     { name: 'Colours', type: 'text', options: '' },

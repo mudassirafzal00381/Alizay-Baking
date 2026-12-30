@@ -57,7 +57,7 @@ const OrderView = ({ kind, id, whatsapp }) => {
       {order.specialInstructions && <p>Note: {order.specialInstructions}</p>}
       <dl className="bill">
         {order.deliveryDate && <div><dt>{order.fulfillmentType === 'pickup' ? 'You collect it' : 'Date'}</dt><dd>{longDate(order.deliveryDate)}{order.deliveryTime && `, ${order.deliveryTime}`}</dd></div>}
-        {order.fulfillmentType === 'delivery' && <><div><dt>Address</dt><dd>{[order.deliveryAddress, order.landmark, order.deliveryArea, order.deliveryCity].filter(Boolean).join(', ')}</dd></div><div><dt>Delivery</dt><dd>{order.deliveryFee > 0 ? rupees(order.deliveryFee) : 'Free'}</dd></div></>}
+        {order.fulfillmentType === 'delivery' && <><div><dt>Address</dt><dd>{[order.venue, order.deliveryAddress, order.landmark, order.deliveryArea, order.deliveryCity].filter(Boolean).join(', ')}</dd></div><div><dt>Delivery</dt><dd>{order.isCustomRequest && order.deliveryFee === undefined ? 'We tell you with the price' : order.deliveryFee > 0 ? rupees(order.deliveryFee) : 'Free'}</dd></div></>}
         <Money order={order} />
       </dl>
       <Advance order={order} />

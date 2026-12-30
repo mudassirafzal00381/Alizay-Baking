@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { readMapLink } from '../../../customer-app/src/utils/delivery.js';
 import { normalizePhone, PHONE_ERROR } from '../../../customer-app/src/utils/validation.js';
 import { addAddress, isValidEmail, logIn, logOut, removeAddress, resetPassword, saveOffers, saveProfile, signUp, watchAddresses } from '../lib/client/account';
@@ -36,10 +36,10 @@ const useForm = (start) => {
 };
 const Result = ({ form }) => <><p className="problem" role="alert">{form.problem}</p><p className="done" role="status">{form.done}</p></>;
 
-const Login = ({ onReady }) => {
+const Login = ({ onStart, onReady }) => {
   const form = useForm({ email: '', password: '' });
   return (
-    <form className="form" noValidate onSubmit={form.submit(({ email, password }) => ({ email: isValidEmail(email) ? '' : 'Please enter your email.', password: password ? '' : 'Please enter your password.' }), async ({ email, password }) => { await logIn(email, password); onReady(); })}>
+    <form className="form" noValidate onSubmit={form.submit(({ email, password }) => ({ email: isValidEmail(email) ? '' : 'Please enter your email.', password: password ? '' : 'Please enter your password.' }), async ({ email, password }) => { onStart(); await logIn(email, password); onReady(); })}>
       <Field label="Email" type="email" autoComplete="email" {...form.field('email')} />
       <Field label="Password" type="password" autoComplete="current-password" {...form.field('password')} />
       <Result form={form} />
@@ -47,13 +47,13 @@ const Login = ({ onReady }) => {
     </form>
   );
 };
-const NewAccount = ({ onReady }) => {
+const NewAccount = ({ onStart, onReady }) => {
   const form = useForm({ name: '', phone: '', email: '', password: '' });
   return (
     <form className="form" noValidate onSubmit={form.submit(({ name, phone, email, password }) => ({
       name: name.trim() ? '' : 'Please enter your name.', phone: normalizePhone(phone) ? '' : PHONE_ERROR,
       email: isValidEmail(email) ? '' : 'Please enter a valid email address.', password: password.length >= 6 ? '' : 'At least 6 letters or numbers.',
-    }), async (values) => { await signUp({ ...values, phone: normalizePhone(values.phone) }); onReady(); })}>
+    }), async (values) => { onStart(); await signUp({ ...values, phone: normalizePhone(values.phone) }); onReady(); })}>
       <Field label="Name" autoComplete="name" maxLength={100} {...form.field('name')} />
       <Field label="Mobile number" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} placeholder="0300-1234567" {...form.field('phone')} />
       <Field label="Email" type="email" autoComplete="email" {...form.field('email')} />
@@ -146,7 +146,17 @@ const AccountView = ({ next }) => {
   const router = useRouter();
   const session = useSession();
   const [tab, setTab] = useState('login');
-  const onReady = () => { if (next) router.push(next); };
+  // On with what the customer was doing (`next`): as soon as the account is there, and not only when
+  // the database has answered, which can take long with a weak connection. Once per login.
+  const waiting = useRef(false);
+  const onStart = () => { waiting.current = true; };
+  const onReady = () => { if (waiting.current && next) router.push(next); waiting.current = false; };
+  const known = session.status === 'in' && Boolean(session.profile);
+  useEffect(() => {
+    if (!known || !waiting.current) return;
+    waiting.current = false;
+    if (next) router.push(next);
+  }, [known, next, router]);
 
   if (session.status === 'loading') return <p className="waiting" role="status">Opening your account...</p>;
   if (session.status === 'out') {
@@ -156,8 +166,8 @@ const AccountView = ({ next }) => {
         <p>Use the same email and password as in our app.</p>
         <div className="tabs" role="group" aria-label="Account">{TABS.map(([key, name]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{name}</button>)}</div>
         {session.problem && <p className="problem" role="alert">{session.problem}</p>}
-        {tab === 'login' && <Login onReady={onReady} />}
-        {tab === 'new' && <NewAccount onReady={onReady} />}
+        {tab === 'login' && <Login onStart={onStart} onReady={onReady} />}
+        {tab === 'new' && <NewAccount onStart={onStart} onReady={onReady} />}
         {tab === 'forgotten' && <Forgotten />}
         <p>Ordered without an account? <Link href="/track">Track your order</Link></p>
       </>

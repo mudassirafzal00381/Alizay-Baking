@@ -74,7 +74,7 @@ const ChooseProduct = ({ product, rules, line: saved, onDone }) => {
             {sizes.map((pounds) => (
               <label key={pounds}>
                 <input type="radio" name={`${id}-size`} value={pounds} checked={size === pounds} onChange={() => change(setSize)(pounds)} />
-                <b>{pounds} lb</b>{cake && <span>{servingsFor(pounds)}</span>}<span>{rupees(priceOf(pounds, 1))}</span>
+                <b>{pounds} lb</b>{cake && <span>{servingsFor(pounds, rules)}</span>}<span>{rupees(priceOf(pounds, 1))}</span>
               </label>
             ))}
             {cake && <Link href="/custom-cake"><b>Need a larger cake?</b><span>Ask for a custom cake</span></Link>}

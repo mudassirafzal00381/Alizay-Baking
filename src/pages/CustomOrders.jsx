@@ -7,6 +7,7 @@ import SourceBadge, { NewBadge } from '../components/SourceBadge';
 import { useAccess } from '../context/access';
 import { markOpened } from '../services/orders';
 import { getRequestDisplayData } from '../utils/customOrder';
+import { getRequestChoices } from '../../customer-app/src/utils/customRequest.js';
 import { toDate } from '../utils/format';
 import { customerPhoto, openImage } from '../utils/image';
 import { getSourceKey, SOURCES } from '../utils/orderSource';
@@ -359,16 +360,27 @@ const CustomOrders = () => {
                           <div><strong>Frosting Type:</strong><div style={{ marginTop: '2px', color: '#334155' }}>{displayData.frosting}</div></div>
                           <div><strong>Decoration Style:</strong><div style={{ marginTop: '2px', color: '#334155' }}>{displayData.decoration}</div></div>
                           <div><strong>Shape:</strong><div style={{ marginTop: '2px', color: '#334155' }}>{displayData.shape}</div></div>
+                          <div><strong>Tiers:</strong><div style={{ marginTop: '2px', color: '#334155' }}>{displayData.tiers}</div></div>
                           <div><strong>Layers:</strong><div style={{ marginTop: '2px', color: '#334155' }}>{displayData.layers}</div></div>
                           <div><strong>Delivery Date & Time:</strong><div style={{ marginTop: '2px', color: '#334155', display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <Calendar size={14} />
                             {formatRequestDate(selectedReq)}
-                            {selectedReq.timeSlot ? `(${selectedReq.timeSlot})` : ''}
+                            {selectedReq.timeSlot || selectedReq.deliveryTime ? `(${selectedReq.timeSlot || selectedReq.deliveryTime})` : ''}
                           </div></div>
                           <div><strong>Theme Colour:</strong><div style={{ marginTop: '2px', color: '#334155' }}>{displayData.theme}</div></div>
                           <div><strong>Servings:</strong><div style={{ marginTop: '2px', color: '#334155' }}>{displayData.servings}</div></div>
                           <div><strong>Font style:</strong><div style={{ marginTop: '2px', color: '#334155' }}>{displayData.font}</div></div>
                           <div><strong>Message on Cake:</strong><div style={{ marginTop: '2px', color: '#334155', fontStyle: 'italic' }}>{displayData.message ? `"${displayData.message}"` : 'None'}</div></div>
+                        </div>
+
+                        {/* Everything else the customer has answered: filling, allergies, budget... */}
+                        <div style={{ marginBottom: '1.5rem' }}>
+                          <strong>All Answers:</strong>
+                          <ul style={{ background: '#f8fafc', padding: '0.75rem 0.75rem 0.75rem 1.75rem', borderRadius: '8px', marginTop: '6px', color: '#334155' }}>
+                            {getRequestChoices(selectedReq).map(({ name, value }) => <li key={name}>{name}: <b>{value}</b></li>)}
+                            {selectedReq.fulfillmentType && <li>{selectedReq.fulfillmentType === 'pickup' ? 'The customer collects it' : <>Deliver to: <b>{[selectedReq.venue, selectedReq.deliveryAddress, selectedReq.landmark, selectedReq.deliveryArea].filter(Boolean).join(', ')}</b></>}</li>}
+                            {selectedReq.estimate && <li>Estimate the customer saw, without delivery: <b>PKR {Number(selectedReq.estimate.low).toLocaleString()}{selectedReq.estimate.high !== selectedReq.estimate.low && ` to ${Number(selectedReq.estimate.high).toLocaleString()}`}</b></li>}
+                          </ul>
                         </div>
 
                         {/* Special instructions text box */}
@@ -417,6 +429,10 @@ const CustomOrders = () => {
                       )}
                     </div>
                   </div>
+
+                  {(Array.isArray(selectedReq.moreImages) ? selectedReq.moreImages : []).filter(customerPhoto).map((image, i) => (
+                    <img key={i} src={image} alt={`Design Reference ${i + 2}`} style={{ maxWidth: '48%', maxHeight: '160px', borderRadius: '8px', cursor: 'zoom-in', objectFit: 'contain', marginBottom: '1.5rem' }} onClick={() => openImage(image)} />
+                  ))}
 
                   {/* Design Video Card */}
                   <div style={{ marginBottom: '1.5rem' }}>

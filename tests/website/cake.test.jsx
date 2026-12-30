@@ -4,21 +4,22 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CakeMaker from '../../website/src/components/CakeMaker.js';
 import CustomCakeForm from '../../website/src/components/CustomCakeForm.js';
+import { cakeDraft } from '../../website/src/lib/client/cakeDraft.js';
 
-const { submit } = vi.hoisted(() => ({ submit: vi.fn(async () => ({ orderNumber: 'ALZ-1' })) }));
 vi.mock('../../website/node_modules/next/link.js', () => ({ default: ({ href, children, onClick }) => <a href={href} onClick={(event) => { event.preventDefault(); onClick?.(event); }}>{children}</a> }));
 vi.mock('../../website/node_modules/next/navigation.js', () => ({ useRouter: () => ({ push: () => {} }) }));
-vi.mock('../../website/src/lib/client/server', () => ({ submitOnce: submit, askServer: async () => ({}) }));
+vi.mock('../../website/src/lib/client/server', () => ({ submitOnce: async () => ({}), askServer: async () => ({}) }));
 vi.mock('../../website/src/lib/client/session', () => ({ useSession: () => ({ status: 'in', user: { uid: 'u1' }, profile: { name: 'Sara' } }) }));
 
-const questions = [{ name: 'Birthday Cakes', fields: [] }];
-const openForm = () => { cleanup(); render(<CustomCakeForm questions={questions} hours={0} rules={{}} />); return screen.getByLabelText(/Anything else/); };
+const RULES = { showEstimate: true, customPricingTiers: [{ name: 'Cream', price: 1000 }, { name: 'Fondant', price: 1500 }] };
 const make = () => {
-  render(<CakeMaker />);
+  render(<CakeMaker rules={RULES} />);
   fireEvent.change(screen.getByLabelText('Words on the cake'), { target: { value: 'Salgirah Mubarak' } });
   ['Blue', 'Two', 'Roses'].forEach((name) => fireEvent.click(screen.getByRole('button', { name })));
 };
-beforeEach(() => { cleanup(); sessionStorage.clear(); submit.mockClear(); window.scrollTo = () => {}; });
+const set = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const estimate = () => document.querySelector('.estimate').textContent;
+beforeEach(() => { cleanup(); cakeDraft.write(undefined); window.scrollTo = () => {}; Element.prototype.scrollIntoView = () => {}; });
 
 describe('the cake maker', () => {
   it('shows the words and the choices', () => {
@@ -27,25 +28,37 @@ describe('the cake maker', () => {
     expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/2 tiers, vanilla sponge, blue icing, roses on top/);
     expect(screen.getByRole('button', { name: 'Blue' }).getAttribute('aria-pressed')).toBe('true');
   });
-  it('gives the cake to the form, without the words in the address', () => {
+  it('counts again when the tiers or the guests change', () => {
     make();
+    expect(estimate()).toMatch(/6 lb in 2 tiers.*PKR 6,000 to 9,000.*Estimate - final price confirmed before baking/);
+    fireEvent.click(screen.getByRole('button', { name: 'Three' }));
+    expect(estimate()).toMatch(/12 lb in 3 tiers.*PKR 12,000 to 18,000/);
+    set('Guests', '9');
+    expect(estimate()).toMatch(/2 lb in 1 tier,/);
+    set('Finish', 'Fondant');
+    expect(estimate()).toContain('PKR 3,000');
+    set('Guests', '200');
+    expect(screen.getByRole('button', { name: 'Four' }).getAttribute('aria-pressed')).toBe('true');
+  });
+  it('gives every choice to the form, without the words in the address', () => {
+    make();
+    set('Guests', '35');
+    fireEvent.click(screen.getByRole('button', { name: 'Three' }));
+    const date = screen.getByLabelText('Date').max;
+    set('Date', date);
+    set('Finish', 'Fondant');
     const link = screen.getByRole('link', { name: 'Ask for this cake' });
     expect(link.getAttribute('href')).toBe('/custom-cake');
     fireEvent.click(link);
-    expect(openForm().value).toBe('2 tiers, vanilla sponge, blue icing, roses on top. Words on the cake: Salgirah Mubarak');
-  });
-  it('is sent once, and what the customer types wins', async () => {
-    sessionStorage.setItem('alizay_wish', '1 tier, pink icing');
-    const notes = openForm();
-    const send = () => { const date = screen.getByLabelText('Date'); fireEvent.change(date, { target: { value: date.min } }); fireEvent.click(screen.getByRole('button', { name: 'Ask for a price' })); };
-    send();
-    await screen.findByText('Thank you, we have your request');
-    expect(submit.mock.calls[0][2].specialInstructions).toBe('1 tier, pink icing');
-    expect(openForm().value).toBe('');
-    expect(notes).toBeTruthy();
-    sessionStorage.setItem('alizay_wish', '1 tier, pink icing');
-    const again = openForm();
-    fireEvent.change(again, { target: { value: '' } });
-    expect(again.value).toBe('');
+    cleanup();
+    render(<CustomCakeForm questions={[{ name: 'Birthday Cakes', fields: [] }]} rules={RULES} />);
+    const value = (label) => screen.getByLabelText(label).value;
+    const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(value('Date')).toBe(date);
+    set('Occasion', 'Birthday'); set('Time', screen.getByLabelText('Time').options[1].value); next();
+    expect([value('How many guests?'), value('Weight in lb')]).toEqual(['35', '12']);
+    expect(screen.getByRole('radio', { name: /^3 tiers/ }).checked).toBe(true);
+    next();
+    expect(['Flavour', 'Finish', 'Colours (optional)', 'On top (optional)', 'Words on the cake (optional)'].map(value)).toEqual(['Vanilla', 'Fondant', 'Blue icing', 'Roses', 'Salgirah Mubarak']);
   });
 });

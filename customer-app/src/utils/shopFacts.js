@@ -1,13 +1,13 @@
 // What the bakery promises, in one place: the website and the app show the same answers and
 // rules (FAQ, Contact, Delivery, Terms, Refunds). Fees, times and hours come from Settings.
 // The other facts are the owner's answers of 30 December 2026. Change them here, nowhere else.
+import { perPound } from './cakeChoices.js';
 import { areasOf, clock, customLead, daysAhead, productLead, slotsOf } from './delivery.js';
 import { toNumber } from './pricing.js';
 import { ALLERGY_HINT, CAKE_STORAGE, deliveryWords, hoursText, rupees } from './shopWords.js';
 
 export const FACTS = {
   area: 'Muzaffargarh', // where the bakery delivers while there is no list of areas
-  servings: '4 to 6', // people for one pound
   changeHours: 12, // changes of a confirmed order, before the delivery time
   problemHours: 2, // to tell the bakery that something is wrong
   busyDays: '2 to 3', // days ahead for Eid and other busy days
@@ -61,7 +61,7 @@ export const cancelRows = () => ['Cakes, cupcakes, cookies and more from the men
 export const sharedQuestions = (settings) => [
   { icon: 'time-outline', q: 'How early should I order?', a: `${leadWords(settings)} ${daysWords(settings)}` },
   { icon: 'calendar-outline', q: 'How early for Eid and other busy days?', a: `Please order ${FACTS.busyDays} days ahead, and earlier if you can: a day can be full. A cake that needs more preparation keeps its own time.` },
-  { icon: 'people-outline', q: 'How much cake do I need?', a: `One pound is enough for ${FACTS.servings} people. How many exactly depends on how large you cut the pieces.` },
+  { icon: 'people-outline', q: 'How much cake do I need?', a: `One pound is enough for ${perPound(settings)} people. How many exactly depends on how large you cut the pieces.` },
   { icon: 'color-palette-outline', q: 'Fondant or cream?', a: 'We make both. Fondant is a smooth sugar cover: good for figures and exact shapes, and sweeter. Cream is softer and lighter, and has to stay cool. Not sure? Send us your picture, and we tell you what fits.' },
   { icon: 'egg-outline', q: 'Do you make eggless cakes?', a: `Yes, on order. Please write "eggless" in the note, or ask us first. ${ALLERGY_HINT}` },
   { icon: 'leaf-outline', q: 'What is in it? I have an allergy.', a: `If we have entered the ingredients and allergens of a product, you see them on its page. If you do not see them there, please ask us. ${ALLERGY_HINT}` },

@@ -1,6 +1,6 @@
-import { servingsFor, WEIGHTS } from '../../../customer-app/src/utils/cakeChoices.js';
+import { perPound, servingsFor, WEIGHTS } from '../../../customer-app/src/utils/cakeChoices.js';
 import { isCake } from '../../../customer-app/src/utils/pricing.js';
-import { FACTS, whereWords } from '../../../customer-app/src/utils/shopFacts.js';
+import { whereWords } from '../../../customer-app/src/utils/shopFacts.js';
 import { CROSS_CONTACT, deliveryWords, PLEASE_ASK } from '../../../customer-app/src/utils/shopWords.js';
 import { servingsText } from '../lib/filters';
 
@@ -26,7 +26,7 @@ const GoodToKnow = ({ product, settings }) => {
     ]],
     ['Size and servings', [
       cake && product.priceUnit === 'lb'
-        ? ['Size guide', `1 lb is enough for ${FACTS.servings} people, ${largest} lb for ${servingsFor(largest)}. It depends on how large you cut the pieces.`]
+        ? ['Size guide', `1 lb is enough for ${perPound(settings)} people, ${largest} lb for ${servingsFor(largest, settings)}. It depends on how large you cut the pieces.`]
         : ['Size', servingsText(product)],
     ]],
     ['Storage, time and delivery', [

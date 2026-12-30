@@ -1,7 +1,6 @@
 // The filters of the menu. They live in the address (/menu?occasion=Birthday&price=0-500), so
 // that Back, a bookmark and a link sent to somebody show the same products.
 import { occasionsOf, sameName, uniqueNames } from '../../../customer-app/src/utils/occasions.js';
-import { FACTS } from '../../../customer-app/src/utils/shopFacts.js';
 import { hoursText } from '../../../customer-app/src/utils/shopWords.js';
 import { searchProducts } from './search.js';
 
@@ -19,7 +18,7 @@ const lowest = (a, b) => a.price - b.price;
 const SORTS = [['price-low', 'Lowest price', lowest], ['price-high', 'Highest price', (a, b) => lowest(b, a)], ['soonest', 'Shortest preparation', (a, b) => a.leadHours - b.leadHours], ['name', 'Name, A to Z', (a, b) => a.name.localeCompare(b.name)]];
 
 export const servingsText = (item) => {
-  if (item.priceUnit === 'lb') return `1 lb serves ${FACTS.servings}`;
+  if (item.priceUnit === 'lb') return `1 lb serves ${item.serves}`;
   const count = pieces(item);
   return count > 1 ? `${count} pieces` : count === 1 ? 'Single piece' : '';
 };

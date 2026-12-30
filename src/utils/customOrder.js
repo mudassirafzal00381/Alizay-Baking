@@ -16,6 +16,7 @@ export const getRequestDisplayData = (req) => {
   };
 
   return {
+    tiers: getValue(['Tiers'], req?.tiers, 'Not selected'),
     flavor: getValue(['Flavour', 'Flavor', 'flavor', ...['Sponge', 'Cookie', 'Donut', 'Brownie'].flatMap((kind) => [`${kind} Flavour`, `${kind} Flavor`])], req?.flavor, 'Not selected'),
     weight: getValue(['Pound/Weight', 'Weight', 'weight', 'Pound Weight', 'Quantity'], req?.weight, 'Not selected'),
     shape: getValue(['Shape', 'shape'], req?.shape, 'Not selected'),
@@ -28,6 +29,12 @@ export const getRequestDisplayData = (req) => {
     font: getValue(['Font style', 'Font', 'font'], req?.font, 'Script')
   };
 };
+
+// The answers that have no place of their own in an order (filling, allergies, budget...) go into
+// the instructions, so that nothing the customer wrote is lost for the baking team
+const IN_ORDER = /^(sponge |cookie |donut |brownie )?flavou?rs?$|^(pound\/weight|weight|pound weight|quantity|shape|number of layers|layers|cream\/frosting|frosting|theme|message on cake|please answer by)$/i;
+export const requestInstructions = (req) => [req?.specialInstructions, req?.venue ? `Venue: ${req.venue}` : '', ...Object.entries(req?.dynamicOptions || {})
+  .filter(([name, value]) => !IN_ORDER.test(name) && String(value ?? '').trim()).map(([name, value]) => `${name}: ${value}`)].filter(Boolean).join('\n');
 
 // Weight/quantity to pre-fill in the convert form: what the customer asked for
 export const getInitialWeight = (req) => {
@@ -62,7 +69,7 @@ export const buildCustomOrderProduct = (req, finalPrice, finalWeight) => {
       decoration: data.decoration,
       message: data.message,
       font: data.font,
-      specialInstructions: req.specialInstructions || '',
+      specialInstructions: requestInstructions(req),
       designImageUrl: req.designImageUrl || '',
       inspirationVideoUrl: req.inspirationVideoUrl || ''
     }

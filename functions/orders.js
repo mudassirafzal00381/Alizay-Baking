@@ -5,6 +5,7 @@ const { areasOf, closedOn, closedText, dayLimit, daysAhead, earliestText, feeFor
 const { addOne, fingerprint, readCount } = require('./limits');
 const { CHANNELS, describeSource } = require('./source');
 const { roleOfLogin } = require('./team');
+const { estimateFor, finishesOf, MAX_CUSTOM_POUNDS, MAX_GUESTS, MAX_TIERS } = require('./cakePlan');
 const { advanceFor, getDiscount, lineTotal, soldByWeight, toNumber, unitOf } = require('./orderTotals');
 
 const FIRST_NUMBER = 1001;
@@ -452,7 +453,8 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
   // A custom cake request has no price yet, but the same key, number and source as an order.
   // The order made from it later keeps this number.
   const requestCustomOrder = async (data, context) => {
-    onlyFields(data, ['key', 'client', 'userName', 'category', 'dynamicOptions', 'specialInstructions', 'designImageUrl', 'deliveryDate', 'userPhone', 'confirmBy', 'trap'], 'request');
+    onlyFields(data, ['key', 'client', 'userName', 'category', 'dynamicOptions', 'specialInstructions', 'designImageUrl', 'deliveryDate', 'userPhone', 'confirmBy', 'trap',
+      'occasion', 'guests', 'pounds', 'tiers', 'finish', 'deliveryTime', 'fulfillmentType', 'deliveryAddress', 'deliveryArea', 'venue', 'landmark', 'moreImages'], 'request');
     const byGuest = readGuest(data);
     if (!byGuest && data.userPhone !== undefined) refuse('"userPhone" may not be sent with this request.');
     if (!byGuest && !context.auth) refuse('Please log in to send a custom order request.', 'unauthenticated');
@@ -461,13 +463,45 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
     const now = clock();
     const options = data.dynamicOptions || {};
     if (!isObject(options) || Object.keys(options).length > 60) refuse('The choices in this request could not be read.');
-    const dynamicOptions = Object.fromEntries(Object.entries(options).map(([question, answer]) => [
+    // From the steps of the website; the app does not send them
+    const count = (value, label, most, whole = true) => {
+      if (value === undefined || value === null) return 0;
+      if (typeof value !== 'number' || !(value > 0) || value > most || (whole && !Number.isInteger(value))) refuse(`${label} could not be read. Please enter a number up to ${most}.`);
+      return value;
+    };
+    const guests = count(data.guests, 'The number of guests', MAX_GUESTS);
+    const pounds = count(data.pounds, 'The weight', MAX_CUSTOM_POUNDS, false);
+    const tiers = count(data.tiers, 'The number of tiers', MAX_TIERS);
+    const occasion = text(data.occasion, 'Occasion', 60);
+    const finish = text(data.finish, 'Finish', 100);
+    const plan = {
+      ...(occasion ? { Occasion: occasion } : {}),
+      ...(guests ? { 'Number of Servings': `${guests} ${guests === 1 ? 'person' : 'people'}` } : {}),
+      ...(pounds ? { 'Pound/Weight': `${pounds} lb` } : {}),
+      ...(tiers ? { Tiers: String(tiers) } : {}),
+      ...(finish ? { 'Cream/Frosting': finish } : {}),
+    };
+    const way = data.fulfillmentType;
+    if (way !== undefined && !['delivery', 'pickup'].includes(way)) refuse('Please choose delivery or pickup.');
+    const area = way === 'delivery' ? text(data.deliveryArea, 'Area', 100) : '';
+    const place = way === 'delivery' ? {
+      deliveryAddress: text(data.deliveryAddress, 'Address', 500, { required: true }),
+      ...Object.fromEntries([['deliveryArea', area], ['venue', text(data.venue, 'Venue', 150)], ['landmark', text(data.landmark, 'Landmark', 150)]].filter(([, value]) => value)),
+    } : {};
+    const time = text(data.deliveryTime, 'Time', 60);
+    if (data.moreImages !== undefined && (!Array.isArray(data.moreImages) || data.moreImages.length > 2)) refuse('Please attach at most 3 pictures.');
+    const moreImages = (data.moreImages || []).map(photo).filter(Boolean);
+    const typed = Object.fromEntries(Object.entries(options).map(([question, answer]) => [
       text(question, 'Question', 100, { required: true }),
       text(typeof answer === 'number' ? String(answer) : answer, question, 1000),
     ]));
     const request = {
       category: text(data.category, 'Category', 100) || 'Custom Cake',
-      dynamicOptions,
+      dynamicOptions: { ...plan, ...typed, ...plan }, // the checked numbers win and stand first
+      ...(guests ? { guests } : {}),
+      ...(way ? { fulfillmentType: way, ...place } : {}),
+      ...(time ? { deliveryTime: time } : {}),
+      ...(moreImages.length > 0 ? { moreImages } : {}),
       specialInstructions: text(data.specialInstructions, 'Special instructions', 3000),
       designImageUrl: photo(data.designImageUrl) || '',
       orderDate: bakeryDay(now),
@@ -486,16 +520,25 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
       const existing = await tx.get(requestRef);
       if (existing.exists) return { requestId: requestRef.id, orderNumber: existing.data().orderNumber };
       const settings = (await tx.get(db.collection('settings').doc('global'))).data();
-      const line = { product: { category: request.category }, custom: true };
+      // Weddings need longer, also when the cake itself is called something else
+      const line = { product: { category: /wedding/i.test(occasion) ? 'Wedding Cakes' : request.category }, custom: true };
       checkDay(settings, request.deliveryDate, [line], now);
       const hours = hoursNeeded(settings, [line]);
-      // A request has a day but no time: the end of that day has to be late enough
-      if (isTooSoon(request.deliveryDate, '23:59', hours, now)) tooSoon(hours, now);
+      // Without a time (the app) the end of that day has to be late enough
+      if (isTooSoon(request.deliveryDate, time ? readTime(time) : '23:59', hours, now)) tooSoon(hours, now);
+      const wrongTime = time && !slotsOf(settings).some(({ label }) => label === time) ? typedTimeProblem(settings, request.deliveryDate, time, now) : '';
+      if (wrongTime) refuse(wrongTime);
+      if (way === 'delivery' && areasOf(settings).length > 0 && !findArea(settings, area)) refuse('Please choose your area.', 'failed-precondition', { reason: 'choose-area' });
+      if (finish && finishesOf(settings).length > 0 && !finishesOf(settings).some(({ name }) => name === finish)) refuse('This kind of cake is not offered any more. Please choose again.', 'failed-precondition', { reason: 'choose-finish' });
+      // Counted here and never taken from the browser. For the bakery, it is not the price.
+      const cake = estimateFor(settings, { pounds, tiers, finish });
+      const estimate = cake && { ...cake, deliveryFee: way ? feeFor(settings, cake.low, way, area) : 0 };
       const limit = await readLimits(tx, byGuest ? guestLimits(typedPhone, context) : [[`request ${caller.uid}`, REQUESTS_PER_DAY]]);
       const number = await readNumber(tx);
       limit.use();
       tx.create(requestRef, {
         ...request,
+        ...(estimate ? { estimate } : {}),
         orderNumber: number.orderNumber,
         userId: caller.uid,
         userName: caller.profile?.name || guestName || 'Customer',

@@ -3,7 +3,7 @@ import { useId, useState } from 'react';
 import { PHOTO_TYPES, preparePhoto } from '../lib/client/photo';
 
 // A picture of the customer, made small in the browser. It is sent together with the order.
-const PhotoField = ({ label, value, onChange }) => {
+const PhotoField = ({ label, value, onChange, sentWith = 'order' }) => {
   const id = useId();
   const [problem, setProblem] = useState('');
   const [progress, setProgress] = useState(null); // 0 to 100 while the picture is being prepared
@@ -31,7 +31,7 @@ const PhotoField = ({ label, value, onChange }) => {
       </div>
       {busy && <progress max={100} value={progress} aria-label="Getting the picture ready" />}
       <p role="alert" className="problem">{problem}</p>
-      <p role="status" className="help">{busy ? 'Getting the picture ready...' : value ? 'Your picture is ready. We get it with your order.' : ''}</p>
+      <p role="status" className="help">{busy ? 'Getting the picture ready...' : value ? `Your picture is ready. We get it with your ${sentWith}.` : ''}</p>
     </div>
   );
 };

@@ -11,7 +11,7 @@ import Tiles from '../components/Tiles';
 import { bakeryData } from '../lib/data';
 import { categoryPath, rupees } from '../lib/format';
 import { menuPath } from '../lib/filters';
-import { getShop, inCategory, withPhotos } from '../lib/shop';
+import { getShop, inCategory, toRules, withPhotos } from '../lib/shop';
 
 export const metadata = { alternates: { canonical: '/' } };
 
@@ -82,7 +82,7 @@ const Home = async () => {
       <section className="band sky" id="cake">
         <h2>Write a name on it</h2>
         <p>Put a cake together and send it to us. We reply with a price before you decide.</p>
-        <CakeMaker />
+        <CakeMaker rules={toRules(settings)} />
         {settings.tiers.length > 0 && <ul className="prices">{settings.tiers.map(({ name, price }) => <li key={name}><span>{name}</span><b>{rupees(price)} {tierUnit(name)}</b></li>)}</ul>}
       </section>
 

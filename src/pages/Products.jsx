@@ -86,6 +86,7 @@ const prepareProduct = ({ flavourText, choiceText, ...form }, defaultCategory) =
       storage: String(form.storage || '').trim(),
       eggless: form.eggless === true,
       halal: form.halal === true,
+      ownWork: form.ownWork === true,
       featured: !!form.featured,
       isFeatured: !!form.featured
     }

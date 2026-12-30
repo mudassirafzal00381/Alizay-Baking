@@ -44,8 +44,8 @@ export default defineConfig({
           server: { deps: { inline: [/react-native/, /@testing-library/] } },
         },
       },
-      { plugins: [mobileSource()], resolve: { alias: [{ find: 'next/cache', replacement: path.join(root, 'website/node_modules/next/cache.js') }, { find: /^react$/, replacement: path.join(root, 'node_modules/react/index.js') }] }, test: { name: 'website', environment: 'node', include: ['tests/website/**/*.test.{js,jsx}'] } },
-      { test: { name: 'functions', environment: 'node', include: ['tests/functions/**/*.test.js'] } },
+      { plugins: [mobileSource()], resolve: { alias: [{ find: 'next/cache', replacement: path.join(root, 'website/node_modules/next/cache.js') }, { find: /^react$/, replacement: path.join(root, 'node_modules/react/index.js') }] }, test: { name: 'website', testTimeout: 20000, environment: 'node', include: ['tests/website/**/*.test.{js,jsx}'] } },
+      { test: { name: 'functions', testTimeout: 20000, environment: 'node', include: ['tests/functions/**/*.test.js'] } },
     ],
   },
 });

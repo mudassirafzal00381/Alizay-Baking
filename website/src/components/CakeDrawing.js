@@ -51,12 +51,13 @@ const CakeDrawing = ({ tiers = 3, colour = 'Pink', sponge = 'Vanilla', top = 'Ca
   const [, crumb, ink] = named(SPONGES, sponge);
   const bottom = 368 - HEIGHT;
   const highest = bottom - (tiers - 1) * HEIGHT;
+  const size = Math.max(400, 498 - highest); // four tiers are higher than wide
   return (
-    <svg className="drawn" viewBox={`0 ${Math.round((highest - 64 + 434) / 2) - 200} 400 400`} {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}>
+    <svg className="drawn" viewBox={`${200 - size / 2} ${Math.round((highest - 64 + 434) / 2 - size / 2)} ${size} ${size}`} {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}>
       <defs><linearGradient id={light}><stop offset="0" stopColor="#5e1733" stopOpacity=".16" /><stop offset=".28" stopColor="#fff" stopOpacity=".22" /><stop offset=".6" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#5e1733" stopOpacity=".28" /></linearGradient></defs>
       <path d="M170 384 H230 L246 424 H154 Z" fill="#1b5f8f" /><ellipse cx="200" cy="424" rx="62" ry="10" fill="#1b5f8f" />
       <ellipse cx="200" cy="384" rx="186" ry="18" fill="#2f86c0" /><ellipse cx="200" cy="378" rx="186" ry="16" fill="#8fd0f5" />
-      {Array.from({ length: tiers }, (_, i) => <g key={i} className="tier"><Tier y={bottom - i * HEIGHT} half={150 - i * 38} colour={named(COLOURS, colour)} sponge={crumb} light={light} /></g>)}
+      {Array.from({ length: tiers }, (_, i) => <g key={i} className="tier"><Tier y={bottom - i * HEIGHT} half={150 - i * (tiers > 3 ? 30 : 38)} colour={named(COLOURS, colour)} sponge={crumb} light={light} /></g>)}
       <g key={`${top}${tiers}`} className="tier"><Top kind={top} y={highest} /></g>
       <text x="200" y={bottom + 78} textAnchor="middle" fontSize={Math.min(34, 430 / Math.max(6, words.length))} fill={ink}>{words}</text>
     </svg>

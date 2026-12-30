@@ -6,7 +6,7 @@ import { getDiscount, getItemTotal, isCake, toNumber } from '../../../customer-a
 import { unitOf } from '../../../customer-app/src/utils/units.js';
 import { isInStock } from '../../../customer-app/src/utils/stock.js';
 import { dayLimit, productLead } from '../../../customer-app/src/utils/delivery.js';
-import { flavourChoicesOf } from '../../../customer-app/src/utils/cakeChoices.js';
+import { flavourChoicesOf, perPound } from '../../../customer-app/src/utils/cakeChoices.js';
 import { flavoursOf, occasionsOf, sameName, shownOccasions } from '../../../customer-app/src/utils/occasions.js';
 import { activeOffers } from '../../../customer-app/src/utils/offers.js';
 import { ratingOf } from '../../../customer-app/src/utils/stars.js';
@@ -18,10 +18,11 @@ import { cleanFields, FALLBACK_CONFIG, getFallbackKey } from '../../../customer-
 export const FRESH_FOR = 45;
 
 const PRODUCT_FIELDS = ['name', 'category', 'price', 'discount', 'stock', 'isAvailable', 'featured', 'isFeatured', 'description', 'occasion', 'occasions', 'flavours',
-  'leadHours', 'ingredients', 'allergens', 'eggless', 'halal', 'priceUnit', 'unitCount', 'hasPhoto', 'photoAlt', 'allergensChecked', 'sugarFree', 'storage', 'flavourChoices'];
+  'leadHours', 'ingredients', 'allergens', 'eggless', 'halal', 'priceUnit', 'unitCount', 'hasPhoto', 'photoAlt', 'allergensChecked', 'sugarFree', 'storage', 'flavourChoices', 'ownWork'];
 const SETTINGS_FIELDS = ['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook', 'openTime', 'closeTime', 'customPricingTiers',
   'address', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink', 'mapsLink', 'replyFrom', 'replyTo', 'deliveryFee', 'deliveryFreeAbove', 'advancePercent', 'advanceFrom', 'advanceForCustom', 'deliveryZones', 'deliverySlots', 'customLeadHours',
-  'defaultLeadHours', 'weddingLeadHours', 'orderDays', 'eventDays', 'closedDates', 'maxOrdersPerDay', 'offers'];
+  'defaultLeadHours', 'weddingLeadHours', 'orderDays', 'eventDays', 'closedDates', 'maxOrdersPerDay', 'offers',
+  'showEstimate', 'servingsFrom', 'servingsTo', 'tierPounds', 'extraTierPrice', 'replyWithin', 'eventContact'];
 
 // The address changes with the document, so that a photo can be kept for a long time
 const photoOf = (collection, { id, updateTime }) => `/photo/${collection}/${encodeURIComponent(id)}?v=${Date.parse(updateTime) || 0}`;
@@ -47,10 +48,12 @@ export const toProduct = (doc, settings, reviews = []) => {
     unitCount: toNumber(doc.unitCount),
     inStock: isInStock(doc),
     leadHours: productLead(settings, doc), // its own, or what Settings says for this kind
+    serves: perPound(settings), // people for one lb
     facts: foodFacts(doc, settings),
     featured: doc.featured === true || doc.isFeatured === true,
     photo: photoOf('products', doc),
     hasPhoto: doc.hasPhoto !== false,
+    ownWork: doc.ownWork === true && doc.hasPhoto !== false, // the bakery says: we made this cake
     photoAlt: doc.hasPhoto === false ? `${doc.name || 'Cake'}: photo coming soon` : String(doc.photoAlt || doc.name || 'Cake'),
   };
 };
@@ -83,7 +86,7 @@ export const loadShop = async () => {
 };
 
 // A new name whenever toProduct gets new fields: a copy saved by the previous version does not have them
-const savedShop = unstable_cache(loadShop, ['shop-with-choices'], { revalidate: FRESH_FOR });
+const savedShop = unstable_cache(loadShop, ['shop-with-plans'], { revalidate: FRESH_FOR });
 
 // The saved menu is given out once more after it has expired, also hours later when nobody
 // visited in between. Such an old one is loaded again; it is only used when that fails.
@@ -161,6 +164,7 @@ export const toMenu = (products) => Object.fromEntries(products.map(({ id, name,
 // Fees, times and preparation time, as the cart and the checkout need them
 // (not how many orders a day has, only that there is a limit)
 export const toRules = (settings) => ({
-  ...Object.fromEntries(['openTime', 'closeTime', 'deliveryFee', 'deliveryFreeAbove', 'deliveryZones', 'deliverySlots', 'defaultLeadHours', 'weddingLeadHours', 'customLeadHours', 'orderDays', 'eventDays', 'closedDates'].map((key) => [key, settings[key]])),
+  ...Object.fromEntries(['openTime', 'closeTime', 'deliveryFee', 'deliveryFreeAbove', 'deliveryZones', 'deliverySlots', 'defaultLeadHours', 'weddingLeadHours', 'customLeadHours', 'orderDays', 'eventDays', 'closedDates',
+    'customPricingTiers', 'showEstimate', 'servingsFrom', 'servingsTo', 'tierPounds', 'extraTierPrice'].map((key) => [key, settings[key]])),
   limitDays: dayLimit(settings) > 0,
 });
