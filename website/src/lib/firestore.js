@@ -43,6 +43,15 @@ export const listDocs = async (collection, fields) => {
   return docs;
 };
 
+// Only the documents where `field` is `value`; the rules allow nothing else for some lists
+export const listWhere = async (collection, field, value, fields) => {
+  const { base, apiKey } = address();
+  const structuredQuery = { from: [{ collectionId: collection }], select: { fields: fields.map((fieldPath) => ({ fieldPath })) }, where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: { booleanValue: value } } }, limit: 2000 };
+  const response = await fetch(`${base}:runQuery?key=${encodeURIComponent(apiKey)}`, { method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(10000), body: JSON.stringify({ structuredQuery }) });
+  if (!response.ok) throw new Error(`The database answered ${response.status} for ${collection}`);
+  return (await response.json()).filter((row) => row.document).map((row) => toDoc(row.document));
+};
+
 export const getDocument = async (path, fields) => {
   const found = await get(path, mask('mask.fieldPaths', fields), null);
   return found && toDoc(found);

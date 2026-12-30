@@ -16,6 +16,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { COLORS } from '../../constants/colors';
+import { fitsOccasion } from '../../utils/occasions';
 import { CATEGORIES } from '../../constants/dummyData';
 import { getAllProducts, getProductsByCategory, getAllCategories, getFeaturedProducts } from '../../firebase/productService';
 import ProductCard from '../../components/ProductCard';
@@ -81,16 +82,7 @@ const ProductListScreen = () => {
         // w Filter products by occasion keyword
         if (occasion) {
           const allProds = await getAllProducts();
-          const keyword = occasion.toLowerCase().replace('cakes', '').replace('cake', '').trim();
-          data = allProds.filter(p =>
-            (p.occasion && p.occasion.toLowerCase().trim() === occasion.toLowerCase().trim()) ||
-            // An occasion called just "Cakes" leaves no keyword, which would match everything
-            (keyword && (
-              p.name?.toLowerCase().includes(keyword) ||
-              p.description?.toLowerCase().includes(keyword) ||
-              p.category?.toLowerCase().includes(keyword)
-            ))
-          );
+          data = allProds.filter((p) => fitsOccasion(p, occasion));
           // w Show all products
         } else if (activeFilter === 'All') {
           data = await getAllProducts();

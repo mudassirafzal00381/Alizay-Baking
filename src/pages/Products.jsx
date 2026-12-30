@@ -5,6 +5,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import FoodFields from '../components/FoodFields';
+import GroupFields from '../components/GroupFields';
+import { flavoursOf, occasionsOf, uniqueNames } from '../../customer-app/src/utils/occasions.js';
 import { isLeadTime } from '../utils/deliverySettings';
 import { MAX_LEAD } from '../../customer-app/src/utils/delivery.js';
 import { useSaveMutation } from '../utils/useSaveMutation';
@@ -47,7 +49,7 @@ const fetchQuickActions = async () => {
 const EMPTY_PRODUCT = { name: '', category: '', price: '', priceUnit: '', unitCount: '', stock: 99, featured: false };
 
 // Check the form and prepare the values to save
-const prepareProduct = (form, defaultCategory) => {
+const prepareProduct = ({ flavourText, ...form }, defaultCategory) => {
   const name = String(form.name || '').trim();
   const price = parsePrice(form.price);
   if (!name) return { problem: 'Please enter a product name.' };
@@ -65,6 +67,9 @@ const prepareProduct = (form, defaultCategory) => {
       price,
       unitCount: form.priceUnit === 'box' ? Number(form.unitCount) : null,
       category: form.category || defaultCategory,
+      occasions: occasionsOf(form),
+      occasion: occasionsOf(form)[0] || '',
+      flavours: flavourText === undefined ? flavoursOf(form) : uniqueNames(flavourText.split(',')),
       stock: inStock ? Math.max(parseInt(form.stock, 10) || 99, 1) : 0,
       isAvailable: inStock,
       leadHours: Number(form.leadHours) || 0,
@@ -132,9 +137,7 @@ const Products = () => {
     ? categories.filter(c => c.status === 'Active' || !c.status).map(c => c.name)
     : ['Cake', 'Cupcakes', 'Donuts', 'Custom Cakes', 'Wedding Cakes'];
 
-  const activeOccasions = quickActions.length > 0
-    ? quickActions.filter(q => q.status === 'Active' || !q.status).map(q => q.label)
-    : ['Birthday Cakes', 'Wedding Cakes', 'Engagement Cakes', 'Graduation Cakes', 'Good Wishes'];
+  const activeOccasions = quickActions.filter(q => (q.status === 'Active' || !q.status) && q.category !== 'custom_builder').map(q => q.label);
 
   const defaultCategory = activeCategories[0] || 'Cake';
 
@@ -444,7 +447,7 @@ const Products = () => {
                 </div>
 
                 <div className="form-group">
-                  <label>Category</label>
+                  <label>Category (What It Is)</label>
                   <select
                     aria-label="Category"
                     value={newProduct.category || defaultCategory}
@@ -456,18 +459,7 @@ const Products = () => {
                   </select>
                 </div>
 
-                <div className="form-group">
-                  <label>Occasion (Optional)</label>
-                  <select
-                    value={newProduct.occasion || ''}
-                    onChange={(e) => setNewProduct({ ...newProduct, occasion: e.target.value })}
-                  >
-                    <option value="">None</option>
-                    {activeOccasions.map(occName => (
-                      <option key={occName} value={occName}>{occName}</option>
-                    ))}
-                  </select>
-                </div>
+                <GroupFields product={newProduct} names={activeOccasions} onChange={setNewProduct} />
 
                 <div className="form-group">
                   <label>Price (PKR) *</label>
@@ -582,7 +574,7 @@ const Products = () => {
                 </div>
 
                 <div className="form-group">
-                  <label>Category</label>
+                  <label>Category (What It Is)</label>
                   <select
                     aria-label="Category"
                     value={editingProduct.category || defaultCategory}
@@ -594,18 +586,7 @@ const Products = () => {
                   </select>
                 </div>
 
-                <div className="form-group">
-                  <label>Occasion (Optional)</label>
-                  <select
-                    value={editingProduct.occasion || ''}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, occasion: e.target.value })}
-                  >
-                    <option value="">None</option>
-                    {withCurrent(activeOccasions, editingProduct.occasion).map(occName => (
-                      <option key={occName} value={occName}>{occName}</option>
-                    ))}
-                  </select>
-                </div>
+                <GroupFields product={editingProduct} names={activeOccasions} onChange={setEditingProduct} />
 
                 <div className="form-group">
                   <label>Price (PKR) *</label>

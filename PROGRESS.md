@@ -228,3 +228,30 @@ They are in the code (`USUAL` in `functions/delivery.js` and its twin, `advanceF
 - Found by a test and corrected: a custom order saved very quickly in the admin panel would have had no delivery charge.
 - Crawler: website 60 pages and 3 test orders, no problem (the Firebase messages of Phases 1 and 2 did not come back; one earlier run was useless because the computer went to sleep). App 70 screens on the small phone, no problem. Admin 95 pages, no problem.
 - Not tested: real phones, sending on WhatsApp, the load test, the live website and servers.
+
+## Phase 4: shopping by occasion
+
+### How it works now
+
+- **Three separate things:** type = `category` (Cakes, Cookies...), `occasions` (a list, more than one is fine), `flavours` (a list). Rules for website, admin and app: `customer-app/src/utils/occasions.js`. The old single `occasion` counts only while a product has no `occasions`; the admin panel keeps it in step (the first occasion) for older copies of the app.
+- **Which occasions customers see:** those that are active on the admin page Occasions and have at least one product. The owner's eight come first, then Good Wishes, Graduation, Hajj & Umrah.
+- **Menu:** search in `website/src/lib/search.js`, filters, sorting and chips in `filters.js`. Everything is in the address, so Back, bookmarks and links work, also without JavaScript. A choice that finds nothing is not offered; that is why **Eggless is not there until a product is marked eggless**.
+- **Search:** every word must fit. Long words (7 letters or more) and words that no product has are also compared with small typing mistakes: 1 mistake from 4 letters, 2 from 8.
+- **Stars:** only from approved reviews with a customer account. The four samples in the real database have none and do not count.
+- **Offers:** Settings > Offers (name, items, price, first and last day, terms; all needed). Shown from the first to the last day in Pakistan. Without an offer and without a product with a lower price, Offers is not in the header, footer or sitemap. Offers are ordered on WhatsApp: the cart does not know their price.
+- **90 days ahead** counts for cakes with an occasion, no longer for cookies and cupcakes (`isEventLine`, both twins).
+
+### Waiting for the owner: the mapping
+
+`docs/Occasions_Plan.pdf` has all 41 products, with what comes from the bakery's own words and what is only an idea. **Nothing is saved.** `npm run catalog -- plan staging occasions` (or `production`) shows the 60 changes; `apply` saves a backup first; `undo` also removes the occasions that were added. Until then the website works with the old single occasion. Rules: `tools/catalog/occasions.js`.
+
+### Tests (30 December 2026)
+
+- Unit tests: functions and website 468, app 168, admin 191 passed. Rules and server in the emulators: 1050 passed. Lint, secret check, admin and website build: fine.
+- The owner's list ("birthday" finds all birthday products, filters together, Back keeps them) is in `tests/website/finding.test.jsx`, with the 41 real names and the proposed mapping, and in a real browser on a phone and a computer size (`findInMenu` in `tests/e2e/website.js`).
+- Five rules were switched off on purpose (typing mistakes, filters together, sample reviews, empty occasions, last day of an offer): each time tests failed, as they should.
+- Crawler: website 72 pages and 3 test orders, app 70 screens on the small phone, admin 95 pages: no problem.
+- The mapping was rehearsed in the emulator with a copy of the test menu: apply, undo (exactly the old menu again), apply. Prices did not change.
+- Only the browser showed that the menu page with filters answered with an error (functions given to a browser component); now there is a test for it.
+- 16 checkout tests failed every evening, because "tomorrow, 5 PM" is then less than 24 hours away. The app was right; the tests now have a fixed morning or order two days ahead.
+- Not tested: real phones, sending on WhatsApp, the load test, the live website and servers.

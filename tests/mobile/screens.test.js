@@ -116,6 +116,27 @@ describe('product page', () => {
     await settle();
     expect(window.alert.mock.calls[0][0]).toMatch(/too large/);
   });
+  it('lists a product under every occasion it was given, and older ones as before', async () => {
+    await open(ProductListScreen, { occasion: 'Eid', title: 'Eid' }, {
+      'products/a': { ...COOKIE, name: 'Two Occasions', occasions: ['Birthday', 'Eid'], occasion: 'Birthday' },
+      'products/b': { ...COOKIE, name: 'Only Birthday', occasions: ['Birthday'], description: 'Not for Eid' },
+      'products/c': { ...COOKIE, name: 'Older Product', occasion: 'Eid ' },
+    });
+    expect(pageText()).toContain('Two Occasions');
+    expect(pageText()).toContain('Older Product');
+    expect(pageText()).not.toContain('Only Birthday');
+  });
+  it('hides an occasion without a product on the home page', async () => {
+    await open(HomeScreen, {}, {
+      'products/a': { ...COOKIE, occasions: ['Eid'] },
+      'quick_actions/a': { label: 'Eid', emoji: '🌙', category: 'Cookies', status: 'Active' },
+      'quick_actions/b': { label: 'Corporate', emoji: '💼', category: 'Cookies', status: 'Active' },
+      'quick_actions/c': { label: 'Customize', emoji: '🎂', category: 'custom_builder', status: 'Active' },
+    });
+    await waitFor(() => expect(pageText()).toContain('Customize'));
+    expect(pageText()).toContain('Eid');
+    expect(pageText()).not.toContain('Corporate');
+  });
   it('sorts the list by the price after discount', async () => {
     await open(ProductListScreen, {}, {
       'products/a': { ...COOKIE, name: 'Dear', price: 300 },

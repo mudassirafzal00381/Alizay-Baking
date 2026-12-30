@@ -2,7 +2,8 @@
 import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
 import { fingerprint, NOT_OURS, productChanges, spell } from '../../tools/catalog/changes.js';
-import { isMissing, makePlan, undoFields } from '../../tools/catalog/fix.js';
+import { GROUP_RULES, newOccasions } from '../../tools/catalog/occasions.js';
+import { canDelete, isMissing, makePlan, undoFields } from '../../tools/catalog/fix.js';
 import { CONTACT, CONTACT_RULES } from '../../tools/catalog/contact.js';
 
 const MENU = {
@@ -64,6 +65,26 @@ it('spells one way', () => {
 it('has no known misspelling in the questions, labels and texts', async () => {
   const files = ['customer-app/src/utils/builder.js', 'customer-app/src/screens/home/HomeScreen.js', 'src/pages/BuilderOptions.jsx', 'src/pages/Settings.jsx', 'src/pages/Orders.jsx', 'src/utils/slips.js', 'src/pages/CustomOrders.jsx', 'src/pages/Messages.jsx', 'website/src/app/page.js', 'website/src/components/CakeMaker.js', 'website/src/components/ChooseProduct.js', 'website/src/components/CustomCakeForm.js'];
   for (const file of files) expect(await readFile(new URL(`../../${file}`, import.meta.url), 'utf8'), file).not.toMatch(/Creame\b|Choclate|(?<=[>'" ])(Flavors?|Colors?)(?=[<'":, ])/);
+});
+
+it('gives every product its type, occasions and flavours, and can take it back', () => {
+  const menu = {
+    products: [{ id: 'RR6dRH1eSRmcmWRDOY9l', name: 'Teddy Bear Cake', category: 'Baby Cake', occasion: 'Birthday ', price: 1400 }, { id: 'new', name: 'Added later', category: 'Baby Cake' }],
+    categories: [{ id: 'a', name: 'Chocolate Cake', status: 'Active' }, { id: 'b', name: 'Baby Cake', status: 'Active' }, { id: 'c', name: 'cup cake' }],
+    quick_actions: [{ id: 'q', label: 'Birthday ', category: 'Cake' }, { id: 'r', label: 'Customize', category: 'custom_builder' }],
+  };
+  const plan = makePlan(menu, GROUP_RULES, newOccasions);
+  const after = (path) => plan.find((change) => change.path === path)?.after;
+  expect(after('products/RR6dRH1eSRmcmWRDOY9l')).toEqual({ category: 'Cakes', occasions: ['Birthday', 'Baby Shower', 'Kids'], occasion: 'Birthday', flavours: [] });
+  expect(after('products/new')).toBeUndefined();
+  expect([after('categories/a'), after('categories/b'), after('categories/c')]).toEqual([{ name: 'Cakes' }, { status: 'Inactive' }, { name: 'Cupcakes' }]);
+  expect([after('quick_actions/q'), after('quick_actions/r')]).toEqual([{ label: 'Birthday', category: 'Cakes' }, undefined]);
+  const eid = plan.find((change) => change.path === 'quick_actions/eid');
+  expect(eid.isNew).toBe(true);
+  expect(after('quick_actions/birthday')).toBeUndefined(); // is there already
+  expect(canDelete(eid, { ...eid.after })).toBe(true);
+  expect(canDelete(eid, { ...eid.after, emoji: 'x' })).toBe(false);
+  expect(canDelete(plan[0], plan[0].after)).toBe(false); // never a product
 });
 
 it('corrects only the contact details in Settings, and can take it back', () => {

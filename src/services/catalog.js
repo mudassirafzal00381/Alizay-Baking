@@ -1,5 +1,6 @@
 import { collection, doc, getDoc, getDocs, query, where, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase/config';
+import { occasionsOf, sameName, uniqueNames } from '../../customer-app/src/utils/occasions.js';
 
 const BATCH_SIZE = 400; // Firestore allows 500 changes at a time
 
@@ -34,4 +35,17 @@ export const renameCategoryReferences = async (oldName, newName) => {
   await batch.commit();
 };
 
-export const renameOccasionReferences = (oldName, newName) => renameIn('products', 'occasion', oldName, newName);
+// A product can have several occasions; older products have one as text
+export const renameOccasionReferences = async (oldName, newName) => {
+  const snapshot = await getDocs(collection(db, 'products'));
+  const found = snapshot.docs.filter((item) => occasionsOf(item.data()).some((name) => sameName(name, oldName)));
+  for (let i = 0; i < found.length; i += BATCH_SIZE) {
+    const batch = writeBatch(db);
+    found.slice(i, i + BATCH_SIZE).forEach((item) => {
+      const { occasion, occasions } = item.data();
+      const swap = (name) => (sameName(name, oldName) ? newName : name);
+      batch.update(doc(db, 'products', item.id), { ...(occasion ? { occasion: swap(occasion) } : {}), ...(Array.isArray(occasions) ? { occasions: uniqueNames(occasions.map(swap)) } : {}) });
+    });
+    await batch.commit();
+  }
+};

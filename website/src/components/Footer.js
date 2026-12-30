@@ -8,7 +8,7 @@ const PAGES = [
   ['Rules', [['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/delete-account', 'Delete account']]],
 ];
 
-const Footer = ({ settings }) => {
+const Footer = ({ settings, offers }) => {
   const times = openingTimes(settings);
   const whatsapp = whatsappLink(settings);
   const social = socialLinks(settings);
@@ -30,7 +30,7 @@ const Footer = ({ settings }) => {
         {whatsapp && <a className="whatsapp" href={whatsapp} target="_blank" rel="noopener">Ask on WhatsApp</a>}
       </div>
       {PAGES.map(([name, links]) => (
-        <nav key={name} aria-label={name}><h3>{name}</h3><ul>{links.map(([href, label]) => <li key={href}><Link href={href} prefetch={false}>{label}</Link></li>)}</ul></nav>
+        <nav key={name} aria-label={name}><h3>{name}</h3><ul>{links.filter(([href]) => offers || href !== '/offers').map(([href, label]) => <li key={href}><Link href={href} prefetch={false}>{label}</Link></li>)}</ul></nav>
       ))}
       {social.length > 0 && (
         <p className="elsewhere">

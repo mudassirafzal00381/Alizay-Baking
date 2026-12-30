@@ -7,7 +7,7 @@ import Footer from '../components/Footer';
 import Header from '../components/Header';
 import TestBanner from '../components/TestBanner';
 import { whatsappLink } from '../lib/contact';
-import { getShop } from '../lib/shop';
+import { getShop, hasOffers } from '../lib/shop';
 import { IN_GOOGLE, SITE_URL } from '../lib/site';
 
 const title = Lilita_One({ subsets: ['latin'], weight: '400', variable: '--title' });
@@ -29,15 +29,17 @@ export const metadata = {
 export const viewport = { width: 'device-width', initialScale: 1, themeColor: '#ffc2d4' };
 
 const RootLayout = async ({ children }) => {
-  const { settings } = await getShop();
+  const shop = await getShop();
+  const { settings } = shop;
+  const offers = hasOffers(shop); // without one, Offers is not in the menus
   return (
     <html lang="en-PK" className={`${title.variable} ${text.variable} ${icing.variable}`}>
       <body>
         <a className="skip" href="#main">Skip to the page</a>
         <TestBanner />
-        <Header />
+        <Header offers={offers} />
         <main id="main">{children}</main>
-        <Footer settings={settings} />
+        <Footer settings={settings} offers={offers} />
         <BottomBar whatsapp={whatsappLink(settings, 'Assalam o Alaikum, I have a question about an order.')} />
         <Campaign />
         <CountStep step="visit" />

@@ -154,7 +154,16 @@ for (const url of pages) {
 }
 await runJobs(tabs, clicks, async (tab, job) => {
   await withCart(tab, job.url);
-  await tab.page.locator(BUTTONS).nth(job.index).click({ timeout: 8000 });
+  const button = tab.page.locator(BUTTONS).nth(job.index);
+  // The filters are a closed part on a phone and always open on a computer, without its button
+  const there = await button.evaluate((element) => {
+    if (element.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }) && element.getBoundingClientRect().height > 0) return true;
+    if (element.matches('summary')) return false;
+    element.closest('details')?.setAttribute('open', '');
+    return true;
+  });
+  if (!there) return;
+  await button.click({ timeout: 8000 });
   await tab.page.waitForTimeout(300);
   await tab.check();
   summary.buttons += 1;
@@ -179,6 +188,48 @@ const expectOrder = async (tab, name, number, wanted) => {
   summary.orders += 1;
 };
 const customer = ACCOUNTS.find(({ uid }) => uid === 'customer');
+
+// Filters live in the address: Back from a product shows the same products and choices again
+const findInMenu = async (tab) => {
+  const { page } = tab;
+  const cards = () => page.locator('.cards > li').count();
+  const wanted = async (place, count) => {
+    await page.getByRole('status').getByText(`${count} product`).waitFor();
+    await page.waitForLoadState('load'); // the styles too
+    await settle(page);
+    if (await cards() !== count) report(tab.place, `${place}: ${await cards()} products, not ${count}`);
+  };
+  await open(tab, '/');
+  await page.locator('.kinds').getByRole('link', { name: 'Birthday' }).click();
+  await wanted('occasion', 3);
+  const filters = page.locator('.filters');
+  if (await filters.locator('summary').isVisible()) await filters.locator('summary').click();
+  await page.getByLabel('Type').selectOption('Birthday Cakes');
+  await page.getByLabel('Sort by').selectOption('price-high');
+  await page.getByRole('button', { name: 'Show results' }).click();
+  await wanted('occasion and type', 2);
+  await checkPage(tab);
+  const query = new URL(page.url()).search;
+  if (query !== '?occasion=Birthday&type=Birthday+Cakes&sort=price-high') report(tab.place, `The address is ${query}`);
+  await page.locator('.cards a').first().click();
+  await page.getByRole('button', { name: 'Add to cart' }).waitFor();
+  await page.goBack();
+  await wanted('Back', 2);
+  if (new URL(page.url()).search !== query) report(tab.place, 'Back lost the filters');
+  if (await page.getByLabel('Type').inputValue() !== 'Birthday Cakes') report(tab.place, 'Back lost the choice in the form');
+  await page.getByRole('link', { name: 'Remove Birthday Cakes' }).click();
+  await wanted('one filter removed', 3);
+  await page.goBack();
+  await wanted('Back to both filters', 2);
+  if (await page.getByLabel('Type').inputValue() !== 'Birthday Cakes') report(tab.place, 'The form does not show the filters of the address');
+  await page.getByLabel('Search the menu').fill('pizza');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await wanted('nothing', 0);
+  await page.getByText('Nothing on the menu fits all of this.').waitFor();
+  await checkPage(tab);
+  await page.getByRole('link', { name: 'Clear all' }).click();
+  await page.waitForURL(`${base}/menu`);
+};
 
 const guestOrder = async (tab) => {
   const { page } = tab;
@@ -374,7 +425,7 @@ const contactForm = async (tab) => {
   await checkPage(tab);
 };
 
-await Promise.all([['guest order', guestOrder, PHONE], ['contact form', contactForm, PHONE], ['delete account', deleting, PHONE], ['customer order', customerOrder, DESKTOP], ['custom cake', customRequest, PHONE]].map(async ([name, job, viewport]) => {
+await Promise.all([['guest order', guestOrder, PHONE], ['menu filters', findInMenu, PHONE], ['menu filters on a computer', findInMenu, DESKTOP], ['contact form', contactForm, PHONE], ['delete account', deleting, PHONE], ['customer order', customerOrder, DESKTOP], ['custom cake', customRequest, PHONE]].map(async ([name, job, viewport]) => {
   const tab = await newTab(viewport, wrongTries);
   tab.place = name;
   try { await job(tab); } catch (error) {

@@ -197,6 +197,29 @@ describe('occasions', () => {
     fireEvent.submit(screen.getByLabelText('Target').closest('form'));
     await waitFor(() => expect(getData('products/p1').occasion).toBe('Eid ul Fitr'));
   });
+
+  it('renaming keeps the other occasions of a product', async () => {
+    const user = userEvent.setup();
+    await openPage('/quick-actions', { docs: { ...CATEGORIES, 'quick_actions/q1': { label: 'Eid', category: 'Cookies', emoji: '🌙' }, 'products/p1': { name: 'A', occasions: ['Birthday', 'Eid'], occasion: 'Birthday' }, 'products/p2': { name: 'B', occasions: ['Kids'], occasion: 'Kids' } } });
+    await user.click(screen.getByTitle('Edit Eid'));
+    await type(user, screen.getByLabelText('Occasion Name'), 'Eid ul Fitr');
+    fireEvent.submit(screen.getByLabelText('Target').closest('form'));
+    await waitFor(() => expect(getData('products/p1')).toMatchObject({ occasions: ['Birthday', 'Eid ul Fitr'], occasion: 'Birthday' }));
+    expect(getData('products/p2').occasions).toEqual(['Kids']);
+  });
+
+  it('a product gets several occasions and flavours', async () => {
+    const user = userEvent.setup();
+    await openPage('/products', { docs: { ...CATEGORIES, 'quick_actions/a': { label: 'Birthday' }, 'quick_actions/b': { label: 'Eid' }, 'quick_actions/c': { label: 'Customize', category: 'custom_builder' }, 'products/p1': { name: 'Tart', price: 900, priceUnit: 'piece', category: 'Cookies', stock: 5, occasion: 'Birthday ' } } });
+    await user.click(screen.getByTitle('Edit Tart'));
+    expect(screen.getByLabelText('Birthday')).toBeChecked();
+    expect(screen.queryByLabelText('Customize')).toBeNull();
+    await user.click(screen.getByLabelText('Eid'));
+    await type(user, screen.getByLabelText('Flavours'), 'Chocolate, , nutella,chocolate');
+    await user.click(screen.getByText('Save Changes'));
+    await waitFor(() => expect(getData('products/p1')).toMatchObject({ occasions: ['Birthday', 'Eid'], occasion: 'Birthday', flavours: ['Chocolate', 'nutella'] }));
+    expect(getData('products/p1').flavourText).toBeUndefined();
+  });
 });
 
 describe('builder options', () => {

@@ -30,9 +30,15 @@ beforeEach(() => {
   process.env.SHOP_DATABASE = 'local';
   asked = [];
   saved.value = null;
-  vi.stubGlobal('fetch', async (address) => {
+  vi.stubGlobal('fetch', async (address, options) => {
     const url = new URL(address);
     asked.push(url);
+    // Reviews are asked for with a query, because the rules only give out approved ones
+    if (url.pathname.endsWith(':runQuery')) {
+      const { select, where } = JSON.parse(options.body).structuredQuery;
+      const rows = Object.entries(docs).filter(([key, data]) => key.startsWith('reviews/') && data[where.fieldFilter.field.fieldPath] === where.fieldFilter.value.booleanValue);
+      return Response.json([{ readTime: UPDATED }, ...rows.map(([key, data]) => ({ document: { name: `x/${key}`, updateTime: UPDATED, fields: fieldsOf(Object.fromEntries(select.fields.map(({ fieldPath }) => [fieldPath, data[fieldPath] ?? null]))) } }))]);
+    }
     const path = url.pathname.split('/documents/')[1];
     const wanted = url.searchParams.getAll('mask.fieldPaths');
     const toDoc = ([key, data]) => ({ name: `x/${key}`, updateTime: UPDATED, fields: fieldsOf(Object.fromEntries(Object.entries(data).filter(([field]) => wanted.includes(field)))) });
@@ -78,6 +84,24 @@ describe('menu', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.stubGlobal('fetch', async () => new Response('', { status: 500 }));
     expect((await getFreshShop()).products[0].fullPrice).toBe(999);
+  });
+
+  it('has stars only from approved reviews of real customers', async () => {
+    Object.assign(docs, {
+      'reviews/real': { productId: 'cake', rating: 4, userId: 'u1', isApproved: true }, 'reviews/second': { productId: 'cake', rating: 5, userId: 'u2', isApproved: true },
+      'reviews/waiting': { productId: 'cake', rating: 1, userId: 'u3', isApproved: false }, 'reviews/sample': { productId: 'cookie', rating: 5, isApproved: true },
+    });
+    const { products } = await loadShop();
+    expect(products.map((item) => item.rating)).toEqual([{ count: 2, average: 4.5 }, { count: 0, average: 0 }]);
+  });
+
+  it('gives several occasions to the customer and to the checkout', async () => {
+    Object.assign(docs['products/cake'], { occasion: 'Old', occasions: ['Birthday', 'Eid'], flavours: ['Chocolate'] });
+    Object.assign(docs, { 'quick_actions/a': { label: 'Eid' }, 'quick_actions/b': { label: 'Corporate' } });
+    const { products, occasions } = await loadShop();
+    expect(products[0]).toMatchObject({ occasions: ['Birthday', 'Eid'], flavours: ['Chocolate'] });
+    expect(occasions).toEqual(['Eid']); // Corporate has no product, Birthday is not switched on
+    expect(toMenu(products).cake.occasions).toEqual(['Birthday', 'Eid']);
   });
 
   it('finds products by any of their words, and by category', async () => {

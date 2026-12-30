@@ -4,6 +4,7 @@ import { doc, setDoc } from 'firebase/firestore';
 import { PORTS, PROJECTS } from '../../src/firebase/environments.js';
 import { DOCS } from '../e2e/seed.js';
 
+const day = (offset) => new Date(Date.now() + 5 * 3600000 + offset * 86400000).toISOString().slice(0, 10); // in Pakistan
 const projectId = PROJECTS.local.projectId;
 // Shop details and products with photos, so that the website looks like a real one
 const EXAMPLE_SHOP = {
@@ -11,13 +12,18 @@ const EXAMPLE_SHOP = {
     ...DOCS['settings/global'], storeName: 'Alizay Baking', playStoreLink: 'https://play.google.com/store/apps/details?id=com.alizaybaking.app', email: 'shop@example.test', phone: '03001234567', whatsapp: '03001234567',
     instagram: 'https://instagram.com/example', facebook: 'https://facebook.com/example', address: 'Shop 1, Example Street', foodLicence: 'EXAMPLE-1',
     openTime: '09:00', closeTime: '21:00',
+    offers: [{ title: 'Example party box', items: 'Truffle cake 2 lb, 6 cookies, candles', price: 4200, from: day(-1), until: day(6), terms: 'One box per order. Not together with other offers.' }, { title: 'Offer of last month', items: 'Cake', price: 100, from: day(-40), until: day(-10), terms: 'Over.' }],
     customPricingTiers: [{ id: 'a', name: 'Standard sponge and cream', price: 1200 }, { id: 'b', name: 'Fondant art', price: 2000 }],
   },
   'categories/wedding': { name: 'Wedding Cakes', status: 'Active', image: 'pink_wedding_cake' },
   'categories/donuts': { name: 'Donuts', status: 'Active' },
-  'products/chocolate': { name: 'Chocolate Truffle Cake', category: 'Birthday Cakes', price: 1800, discount: 10, stock: 50, featured: true, image: 'chocolate_truffle', description: 'Dark chocolate cake with buttercream roses.', occasion: 'Birthday',
+  'products/chocolate': { name: 'Chocolate Truffle Cake', category: 'Birthday Cakes', price: 1800, discount: 10, stock: 50, featured: true, image: 'chocolate_truffle', description: 'Dark chocolate cake with buttercream roses.', occasions: ['Birthday', 'Anniversary'], flavours: ['Chocolate'],
     leadHours: 6, ingredients: 'Flour, sugar, cocoa, eggs, butter, cream', allergens: ['Milk', 'Egg', 'Wheat (gluten)'], halal: true },
-  'products/royal': { name: 'Royal Wedding Cake', category: 'Wedding Cakes', price: 2500, stock: 50, featured: true, image: 'royal_wedding_cake', description: 'Tiered cake, made for your guest list.' },
+  'products/royal': { name: 'Royal Wedding Cake', category: 'Wedding Cakes', price: 2500, stock: 50, featured: true, image: 'royal_wedding_cake', description: 'Tiered cake, made for your guest list.', occasions: ['Wedding', 'Engagement'], flavours: ['Vanilla'] },
+  'products/cupcakes': { name: 'Vanilla Cupcakes', category: 'Donuts', price: 900, priceUnit: 'box', unitCount: 6, stock: 50, eggless: true, occasions: ['Birthday', 'Eid'], flavours: ['Vanilla'], description: 'Six cupcakes with vanilla cream.' },
+  ...Object.fromEntries(['Wedding', 'Engagement', 'Anniversary', 'Eid', 'Corporate'].map((label) => [`quick_actions/${label.toLowerCase()}`, { label, emoji: '🎂', category: 'Birthday Cakes', status: 'Active' }])), // Corporate has no product
+  'reviews/real': { userId: 'customer', userName: 'Sara Khan', productId: 'chocolate', productName: 'Chocolate Truffle Cake', rating: 4, comment: 'Soft and fresh.', isApproved: true, status: 'Approved' },
+  'reviews/sample': { userName: 'Nobody', productId: 'royal', rating: 5, comment: 'A sample without a customer.', isApproved: true, status: 'Approved' },
   'products/donut': { name: 'Pink Glazed Donut', category: 'Donuts', price: 180, stock: 0, image: 'pink_donut' },
 };
 // Test accounts of the emulator only

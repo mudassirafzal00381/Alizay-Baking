@@ -4,6 +4,8 @@ import { collection, getDocs, doc, setDoc } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { auth, db } from '../firebase/config';
 import DeliverySettings from '../components/DeliverySettings';
+import OfferSettings from '../components/OfferSettings';
+import { prepareOffers } from '../utils/offers';
 import { prepareDelivery } from '../utils/deliverySettings';
 import MobileAppSettings from '../components/MobileAppSettings';
 import SecuritySettings from '../components/SecuritySettings';
@@ -50,6 +52,7 @@ const getInitialSettings = (saved) => ({
   deliveryZones: listOf(saved?.deliveryZones),
   deliverySlots: listOf(saved?.deliverySlots),
   closedDates: listOf(saved?.closedDates),
+  offers: listOf(saved?.offers),
   // Fallback to legacy fields if pricing tiers aren't set up yet
   customPricingTiers: Array.isArray(saved?.customPricingTiers) ? saved.customPricingTiers : [
     { id: 'sponge', name: 'Standard Sponge/Cream', price: Number(saved?.customSpongePrice) || 1200 },
@@ -97,6 +100,8 @@ const prepareSettings = (form) => {
   if (wantsAdvance && percent === 0) return { problem: 'Please enter how many percent the advance is.' };
   const { problem, data: delivery } = prepareDelivery(form);
   if (problem) return { problem };
+  const { problem: offerProblem, data: offers } = prepareOffers(form.offers);
+  if (offerProblem) return { problem: offerProblem };
   const tiers = [];
   for (const tier of form.customPricingTiers) {
     const name = String(tier.name || '').trim();
@@ -106,7 +111,7 @@ const prepareSettings = (form) => {
     tiers.push({ ...tier, name, price });
   }
   const cleaned = Object.fromEntries(['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook', 'address', 'mapsLink', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink', 'paymentAccounts'].map(key => [key, text(key)]));
-  return { data: { ...form, ...cleaned, ...delivery, advancePercent: percent, advanceFrom: from, advanceForCustom: form.advanceForCustom === true, customPricingTiers: tiers } };
+  return { data: { ...form, ...cleaned, ...delivery, ...offers, advancePercent: percent, advanceFrom: from, advanceForCustom: form.advanceForCustom === true, customPricingTiers: tiers } };
 };
 
 const Settings = () => {
@@ -353,6 +358,7 @@ const Settings = () => {
           </div>
 
           <DeliverySettings settings={settings} setSettings={setSettings} />
+          <OfferSettings settings={settings} setSettings={setSettings} />
 
           <div style={{ marginBottom: '2rem', marginTop: '2rem', borderTop: '1px solid var(--glass-border)', paddingTop: '2rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import CheckoutScreen from '../../customer-app/src/screens/cart/CheckoutScreen';
 import CartScreen from '../../customer-app/src/screens/cart/CartScreen';
@@ -11,8 +11,10 @@ import { failNext, getData, listData, seed, state } from '../fakes/store.js';
 import { toasts } from '../stubs/toast.js';
 import { storage } from '../stubs/async-storage.js';
 import { navigation, route } from '../stubs/navigation.js';
-import { CAKE, COOKIE, cartItem, renderApp, saveCart, signedIn } from './helpers';
+import { CAKE, COOKIE, cartItem, morning, renderApp, saveCart, signedIn } from './helpers';
 
+beforeEach(morning);
+afterAll(() => vi.useRealTimers());
 const CartProbe = ({ run }) => { run(useCart()); return null; };
 const lastToast = () => toasts.at(-1);
 const fill = (placeholder, value) => fireEvent.change(screen.getByPlaceholderText(placeholder), { target: { value } });

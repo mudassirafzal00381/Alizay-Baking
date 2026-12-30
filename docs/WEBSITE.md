@@ -23,7 +23,9 @@ Login: `customer@...` wala test account jo pehla terminal likhta hai. Guest orde
 
 **Shakal:** pehle page par customer apna cake bana kar us par naam likh sakta hai (`CakeMaker.js`). "Ask for this cake" se yeh pasand custom cake ke form mein khud likhi aati hai. Rang aur icing `globals.css` mein hain.
 
-Jo cheez khali ho, website par nahi dikhti. Koi cheez khud se nahi banayi gayi. Reviews website par nahi hain, kyun ke abhi wale 4 reviews asli nahi.
+Jo cheez khali ho, website par nahi dikhti. Koi cheez khud se nahi banayi gayi. Cards par sitare sirf un reviews se aate hain jo asli customer ne likhe aur aap ne approve kiye. Purane 4 namoona reviews nahi ginay jate.
+
+**Mauqe aur offers:** Products mein har cheez ke liye kai mauqe (Birthday, Eid...) aur zaiqe chunein. Jis mauqe mein koi product nahi, woh nahi dikhta. Settings > Offers mein naam, cheezen, qeemat, tareekhein aur sharten likhein; aakhri din ke baad offer aur us ka link khud hat jata hai.
 
 ## Muft namoona: Netlify (test menu)
 

@@ -47,7 +47,7 @@ it('places, finds and cancels an order through the server function', async () =>
   const [product] = (await getAllProducts()).filter((item) => item.id === 'local-cake');
   const { orderId, orderNumber } = await placeOrder({
     userId: uid, userName: 'Hina', userPhone: '03001234567', paymentMethod: 'cod', fulfillmentType: 'pickup',
-    deliveryDate: toLocalDateString(new Date(Date.now() + 86400000)), deliveryTime: '5 PM', totalAmount: 900,
+    deliveryDate: toLocalDateString(new Date(Date.now() + 2 * 86400000)), deliveryTime: '5 PM', totalAmount: 900,
     products: [{ productId: product.id, quantity: 1, customization: { size: '1lb' } }],
   });
   expect(orderNumber).toMatch(/^AB-\d+$/);

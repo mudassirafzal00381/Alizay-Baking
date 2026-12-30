@@ -49,6 +49,7 @@ import QuickActionCard from '../../components/QuickActionCard';
 import ProductCard from '../../components/ProductCard';
 import ReviewCard from '../../components/ReviewCard';
 import { useReviews } from '../../utils/reviews';
+import { fitsOccasion } from '../../utils/occasions';
 import SectionHeader from '../../components/SectionHeader';
 import NotificationBadge from '../../components/NotificationBadge';
 import { HomeScreenSkeleton } from '../../components/SkeletonLoader';
@@ -169,7 +170,8 @@ const HomeScreen = () => {
       const activeActions = quickActionsData.length > 0
         ? quickActionsData.filter(q => q.status === 'Active' || !q.status)
         : QUICK_ACTIONS;
-      setDbQuickActions(activeActions);
+      // An occasion without any product is not shown
+      setDbQuickActions(activeActions.filter((q) => q.category === 'custom_builder' || !q.label || productsData.some((p) => fitsOccasion(p, q.label))));
 
     } catch (error) {
       console.error('Error loading home data:', error);

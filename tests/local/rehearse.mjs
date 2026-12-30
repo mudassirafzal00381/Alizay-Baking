@@ -25,5 +25,14 @@ run('undo', 'local', file);
 assert.equal(text(await read(local)), text(before));
 console.log('undo gives exactly the old menu back');
 run('apply', 'local');
+// Phase 4: type, occasions and flavours
+const phase1 = await read(local);
+const second = /Backup: (\S+)/.exec(run('apply', 'local', 'occasions'))[1];
+for (const [path, data] of Object.entries(await read(local))) if (phase1[path]) assert.deepEqual([data.price, data.discount], [phase1[path].price, phase1[path].discount], path);
+run('undo', 'local', second);
+assert.equal(text(await read(local)), text(phase1));
+console.log('undo of the occasions gives exactly the menu before back');
+run('apply', 'local', 'occasions');
+console.log(run('plan', 'local', 'occasions').trim().split('\n').pop());
 console.log(run('plan', 'local').trim().split('\n').pop());
 await Promise.all(getApps().map((app) => deleteApp(app)));

@@ -1,5 +1,5 @@
 // Stage 7 in the app: areas, time slots, preparation time, map pin, WhatsApp and food facts
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { Platform } from 'react-native';
 import CheckoutScreen from '../../customer-app/src/screens/cart/CheckoutScreen';
@@ -8,7 +8,7 @@ import { placeOf } from '../../customer-app/src/utils/places';
 import { toLocalDateString } from '../../customer-app/src/utils/date';
 import { getData, listData, seed } from '../fakes/store.js';
 import { toasts } from '../stubs/toast.js';
-import { COOKIE, cartItem, renderApp, saveCart, signedIn } from './helpers';
+import { COOKIE, cartItem, morning, renderApp, saveCart, signedIn } from './helpers';
 
 const press = async (text) => { await act(async () => { fireEvent.click(screen.getByText(text)); }); };
 const fill = (placeholder, value) => fireEvent.change(screen.getByPlaceholderText(placeholder), { target: { value } });
@@ -31,7 +31,8 @@ const open = async (settings = SHOP, product = COOKIE) => {
   type(/street|house/i, 'House 1');
   type(/muzaffargarh/i, 'Lahore');
 };
-beforeEach(() => { toasts.length = 0; });
+beforeEach(() => { toasts.length = 0; morning(); });
+afterAll(() => vi.useRealTimers());
 
 describe('checkout with areas and time slots', () => {
   it('asks for the area and orders with its charge, slot, landmark and pin', async () => {

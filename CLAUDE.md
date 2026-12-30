@@ -42,6 +42,7 @@ Work on one stage at a time, only when the owner asks for it.
 - Cloud Functions: `functions/`. Database rules: `firestore.rules`.
 - Orders: made only in `functions/orders.js` (`placeOrder`, `requestCustomOrder`). Number, source, history and roll-out: `docs/ORDERS.md`.
 - What a price is for (lb, piece, box, dozen): `customer-app/src/utils/units.js`, on the server `unitOf` in `functions/orderTotals.js` (keep in step). Correcting the saved menu with backup and undo: `tools/catalog/`. Website phases: `PROGRESS.md`.
+- Type, occasions and flavours of a product, which occasions customers see: `customer-app/src/utils/occasions.js` (website, admin, app). Search, filters and chips of the menu: `website/src/lib/search.js`, `filters.js`. Offers with dates and terms: `customer-app/src/utils/offers.js`, entered in Settings.
 - Roles: Owner and Staff in `users/{uid}.role`. Keep `src/context/access.js` and `firestore.rules` in step.
 - What is tested, known gaps, load and cost numbers: `docs/TESTING.md`; checklist for people with a phone: `docs/Phone_Checklist.pdf` (made from `phone-checklist.html`).
 - Play Store and App Store: `docs/STORES.md` (forms, mock review, steps), texts in `store/listing.json`, pictures in `store/graphics/`. Reported reviews: `functions/reviews.js`. Stars come only from real reviews (`customer-app/src/utils/reviews.js`).

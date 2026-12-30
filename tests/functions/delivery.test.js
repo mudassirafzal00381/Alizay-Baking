@@ -211,7 +211,7 @@ describe('the same rules on the phone and on the server', () => {
   it('gives the same answers', () => {
     const settings = [{}, undefined, SETTINGS, { deliveryZones: [{ name: ' X ', fee: '99.6' }, { fee: 3 }, null], deliverySlots: [{ from: '9', to: '10:00' }, null, { from: '09:00', to: '08:00' }], customLeadHours: 0 }, { customLeadHours: '' }, { customLeadHours: 999 },
       { defaultLeadHours: 5, weddingLeadHours: '', orderDays: 10, eventDays: 500, closedDates: [{ date: '2026-06-17', reason: ' Eid ' }, null], maxOrdersPerDay: '7' }];
-    const carts = [[], [{ product: { leadHours: 48 } }], [{ product: { category: 'Wedding Cakes' } }], [{ product: { category: 'Custom' } }, {}], [{ product: { occasion: 'Birthday' } }], [{ custom: true }]];
+    const carts = [[], [{ product: { leadHours: 48 } }], [{ product: { category: 'Wedding Cakes' } }], [{ product: { category: 'Custom' } }, {}], [{ product: { category: 'Cakes', occasion: 'Birthday' } }], [{ product: { category: 'Cakes', occasions: ['Eid'], occasion: '' } }], [{ product: { category: 'Cakes', occasions: [], occasion: 'Old' } }], [{ product: { category: 'Cookies', occasions: ['Eid'] } }], [{ custom: true }]];
     for (const one of settings) {
       expect(shared.areasOf(one)).toEqual(delivery.areasOf(one));
       expect(shared.slotsOf(one)).toEqual(delivery.slotsOf(one));

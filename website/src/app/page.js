@@ -4,13 +4,14 @@ import { deliveryWords } from '../../../customer-app/src/utils/shopWords.js';
 import { tierUnit } from '../../../customer-app/src/utils/units.js';
 import CakeDrawing from '../components/CakeDrawing';
 import CakeMaker from '../components/CakeMaker';
-import Categories from '../components/Categories';
 import Facts from '../components/Facts';
 import Products from '../components/Products';
 import Search from '../components/Search';
+import Tiles from '../components/Tiles';
 import { bakeryData } from '../lib/data';
 import { categoryPath, rupees } from '../lib/format';
-import { getShop } from '../lib/shop';
+import { menuPath } from '../lib/filters';
+import { getShop, inCategory, withPhotos } from '../lib/shop';
 
 export const metadata = { alternates: { canonical: '/' } };
 
@@ -22,11 +23,12 @@ const STEPS = [
 ];
 
 const Home = async () => {
-  const { products, categories, settings, sliders } = await getShop();
+  const { products, categories, occasions, settings, sliders } = await getShop();
   // Nothing sold out in the shop window; products with a photo first, then the admin's featured ones
   const shown = [...products].filter((item) => item.inStock).sort((a, b) => b.hasPhoto - a.hasPhoto || b.featured - a.featured);
+  const types = categories.filter((item) => inCategory(products, item).length > 0);
   const best = shown.slice(0, shown.length >= 9 ? 9 : shown.length >= 5 ? 5 : 4); // these numbers fill the rows
-  const weddings = categories.find(({ name }) => /wedding/i.test(name));
+  const weddings = types.find(({ name }) => /wedding/i.test(name));
   return (
     <>
       <Facts data={bakeryData(settings)} />
@@ -45,9 +47,16 @@ const Home = async () => {
 
       <section className="band party">
         <h2>What are you celebrating?</h2>
-        {categories.length > 0 && <Categories categories={categories} />}
+        {occasions.length > 0 && <Tiles items={withPhotos(occasions, products).map((item) => ({ ...item, path: menuPath({ occasion: item.name }) }))} />}
         <Search />
       </section>
+
+      {types.length > 0 && (
+        <section className="band types">
+          <h2>Or choose by type</h2>
+          <ul>{types.map((item) => <li key={item.id}><Link href={categoryPath(item)} prefetch={false}><b>{item.name}</b> {inCategory(products, item).length} to choose from</Link></li>)}</ul>
+        </section>
+      )}
 
       {best.length > 0 && (
         <section className="band">

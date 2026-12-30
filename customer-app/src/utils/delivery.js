@@ -2,6 +2,7 @@
 // and the menu, for the app, the website and the admin panel. The server decides again with
 // functions/delivery.js: keep both files in step (tests/functions/delivery.test.js compares them).
 import { oneFee } from './pricing.js';
+import { soldByWeight } from './units.js';
 
 const toNumber = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
 
@@ -46,8 +47,10 @@ const productLead = (settings, product) => leadHours(product?.leadHours)
 
 // `lines`: { product, custom }; custom means with a design of the customer
 const isCustomLine = ({ product, custom }) => Boolean(custom) || /custom/i.test(product?.category || '');
-// Custom and wedding cakes, and everything with an occasion (birthday, graduation...): booked long before
-const isEventLine = (line) => isCustomLine(line) || isWedding(line.product) || Boolean(String(line.product?.occasion || '').trim());
+// Custom and wedding cakes, and cakes for an occasion (birthday, graduation...): booked long before.
+// Not cookies or cupcakes, although they suit an occasion too.
+const hasOccasion = ({ occasions, occasion } = {}) => (Array.isArray(occasions) ? occasions : [occasion]).some((name) => String(name || '').trim());
+const isEventLine = (line) => isCustomLine(line) || isWedding(line.product) || (soldByWeight(line.product) && hasOccasion(line.product || {}));
 // The slowest item decides.
 const hoursNeeded = (settings, lines) => Math.max(0, ...lines.map((line) => Math.max(productLead(settings, line.product), isCustomLine(line) ? customLead(settings) : 0)));
 // How many days after today can be chosen. One event cake opens the long list for the whole
