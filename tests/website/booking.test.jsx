@@ -128,11 +128,16 @@ describe('checkout', () => {
     const day = (n) => dayChoices(1, n)[0].value;
     ask.mockResolvedValue({ days: [day(6)], full: [] });
     open({ ...SETTINGS, maxOrdersPerDay: 5, closedDates: [{ date: day(5), reason: 'Eid' }] });
-    const option = (n) => screen.getByLabelText('Day').querySelector(`option[value="${day(n)}"]`);
-    await waitFor(() => expect(option(6).disabled).toBe(true));
-    expect([option(1), option(5), option(6)].map((one) => [one.disabled, one.textContent.replace(/^[^(]*/, '')])).toEqual([[true, '(too soon)'], [true, '(closed: Eid)'], [true, '(fully booked)']]);
-    expect(option(4).disabled).toBe(false);
-    expect(option(60)).toBeTruthy();
+    const box = () => screen.getByLabelText('Day'); // 90 days: a calendar and not a long list
+    expect([box().type, box().max]).toEqual(['date', day(90)]);
+    expect([day(3), day(4)]).toContain(box().min); // late in the evening it is the day after
+    const answer = async (n, words) => { put('Day', day(n)); await waitFor(() => expect(screen.queryByText(/is not possible/)?.textContent || '').toMatch(words)); };
+    await answer(1, /is not possible \(too soon\)\. Please choose another day/);
+    await answer(5, /\(closed: Eid\)/);
+    await answer(6, /\(fully booked\)/);
+    expect(screen.getByLabelText('Time').disabled).toBe(true);
+    await answer(60, /^$/);
+    expect(screen.getByLabelText('Time').disabled).toBe(false);
     expect(screen.getByText(/Royal needs the longest: 3 days/)).toBeTruthy();
   });
 

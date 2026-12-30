@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { deliveryAreas, international, openingTimes, whatsappLink } from '../../website/src/lib/contact.js';
 import { bakeryData, productData } from '../../website/src/lib/data.js';
 import { androidLinks, appleLinks, jsonOrNothing } from '../../website/src/lib/appLinks.js';
-import { idInPath, productPath } from '../../website/src/lib/format.js';
+import { findBySlug, idInPath, productPath, withSlugs } from '../../website/src/lib/format.js';
+import { ownAddress } from '../../website/src/proxy.js';
 import { dayChoices, hourChoices } from '../../website/src/lib/slots.js';
 import { typedTimeProblem } from '../../customer-app/src/utils/delivery.js';
 import { addToCart, readCart, setQuantity } from '../../website/src/lib/client/cart.js';
@@ -121,4 +122,45 @@ it('keeps the cart, joins the same choice, and survives damaged data', () => {
   expect(readCart()).toEqual([]);
   localStorage.setItem('alizay_cart', '[null,{"productId":5},{"productId":"a","quantity":-1}]');
   expect(readCart()).toEqual([]);
+});
+
+describe('short addresses of products', () => {
+  const list = withSlugs([
+    { id: 'zz9', name: 'Chocolate Cake', createTime: '2026-02-01' }, { id: 'aa1', name: 'Chocolate cake!', createTime: '2026-03-01' },
+    { id: 'p3', name: 'Red Velvet', createTime: '2026-01-01', earlierNames: ['Red Velvat', 'Chocolate Cake'] },
+  ]);
+  it('are the name, and the older product keeps it when two have the same', () => {
+    expect(list.map(productPath)).toEqual(['/product/chocolate-cake', '/product/chocolate-cake-aa1', '/product/red-velvet']);
+    expect(withSlugs([...list].reverse()).map(({ slug }) => slug).sort()).toEqual(list.map(({ slug }) => slug).sort()); // whatever the order of the list is
+  });
+  it('lead to the product, also with a name it had before, but never to another one', () => {
+    const open = (slug) => { const { product, moved } = findBySlug(list, slug); return [product?.id, product && moved]; };
+    expect(open('red-velvet')).toEqual(['p3', false]);
+    expect(open('red-velvat')).toEqual(['p3', true]);
+    expect(open('chocolate-cake')).toEqual(['zz9', false]); // an earlier name does not win over a real one
+    expect(open('nothing')).toEqual([undefined, undefined]);
+  });
+});
+
+it('sends the free address to the own domain, but not a preview or while there is no domain', () => {
+  const names = { site: 'https://www.example.com', free: 'shop.netlify.app' };
+  expect(ownAddress('shop.netlify.app', '/menu?q=a', names)).toBe('https://www.example.com/menu?q=a');
+  expect(ownAddress('www.example.com', '/', names)).toBe('');
+  expect(ownAddress('deploy-preview-1--shop.netlify.app', '/', names)).toBe('');
+  expect(ownAddress('shop.netlify.app', '/', { ...names, site: 'https://shop.netlify.app' })).toBe('');
+  expect(ownAddress('localhost:3200', '/', {})).toBe('');
+});
+
+describe('facts for Google', () => {
+  const product = { id: 'p1', slug: 'red-velvet', name: 'Red Velvet', photo: '/a.jpg', price: 1000, basePrice: 1000, fullPrice: 1000, inStock: true, category: 'Cakes', priceUnit: 'lb' };
+  it('have stars only with real reviews', () => {
+    expect(productData({ ...product, rating: { count: 0, average: 0 } })).not.toHaveProperty('aggregateRating');
+    expect(productData({ ...product, rating: { count: 2, average: 4.5 } }, [])).not.toHaveProperty('aggregateRating'); // the page shows none either
+    const facts = productData({ ...product, rating: { count: 2, average: 4.5 } }, [{ name: 'Sara', rating: 5, comment: 'Good', day: '2026-12-01' }]);
+    expect(facts.aggregateRating).toMatchObject({ ratingValue: 4.5, ratingCount: 2 });
+    expect(facts.review[0]).toMatchObject({ author: { name: 'Sara' }, reviewRating: { ratingValue: 5 }, datePublished: '2026-12-01' });
+  });
+  it('say where the bakery is and delivers', () => {
+    expect(bakeryData({ storeName: 'Alizay Baking', address: 'Street 1', deliveryAreas: '' })).toMatchObject({ '@type': 'Bakery', address: { addressLocality: 'Muzaffargarh' }, areaServed: { name: 'Muzaffargarh' } });
+  });
 });

@@ -18,7 +18,7 @@ const decode = (value) => {
 };
 const decodeFields = (fields = {}) => Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, decode(value)]));
 
-const toDoc = ({ name, fields, updateTime }) => ({ ...decodeFields(fields), id: name.split('/').pop(), updateTime });
+const toDoc = ({ name, fields, updateTime, createTime }) => ({ ...decodeFields(fields), id: name.split('/').pop(), updateTime, createTime });
 
 const get = async (path, params, missing) => {
   const { base, apiKey } = address();

@@ -15,7 +15,18 @@ export const contentPolicy = (nonce, { dev = process.env.NODE_ENV === 'developme
   "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');
 
+// One product, two addresses: the old one with --id is sent on (src/app/moved-product)
+const OLD_PRODUCT = /^\/product\/([^/]*--[^/]+)$/;
+// With an own domain the free address (name.netlify.app) leads to it, so that Google knows one website.
+// Previews (deploy-preview-1--name.netlify.app) stay where they are.
+export const ownAddress = (host, path, { site = process.env.SITE_URL || '', free = process.env.FREE_HOST || '' } = {}) => (free && host === free && site && new URL(site).host !== free ? `${site.replace(/\/+$/, '')}${path}` : '');
+
 export const proxy = (request) => {
+  const { pathname, search } = request.nextUrl;
+  const own = ownAddress(request.headers.get('host'), `${pathname}${search}`);
+  if (own) return NextResponse.redirect(own, 301);
+  const old = OLD_PRODUCT.exec(pathname);
+  if (old) return NextResponse.rewrite(new URL(`/moved-product/${old[1]}${search}`, request.url));
   const nonce = btoa(crypto.randomUUID());
   const policy = contentPolicy(nonce);
   const headers = new Headers(request.headers);

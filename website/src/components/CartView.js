@@ -17,6 +17,7 @@ import Extras from './Extras';
 import OrderBy from './OrderBy';
 import Quantity from './Quantity';
 import WayChoice from './WayChoice';
+import Waiting from './Waiting';
 
 // What one lb, piece or box of it costs, for a line of the cart or of a saved order
 export const unitPrice = ({ product, ...line }) => {
@@ -36,8 +37,8 @@ const CartView = ({ menu, rules }) => {
   const cart = useCart();
   const way = useWay();
   const [editing, setEditing] = useState('');
-  if (!cart) return <p className="waiting">Opening your cart...</p>;
-  if (cart.length === 0) return <div className="empty"><div className="cookie"><CakeDrawing tiers={1} top="Cherries" /></div><p>Your cart is empty.</p><p><Link className="main" href="/menu">See the menu</Link></p></div>;
+  if (!cart) return <Waiting>Opening your cart...</Waiting>;
+  if (cart.length === 0) return <div className="empty tall"><div className="cookie"><CakeDrawing tiers={1} top="Cherries" /></div><p>Your cart is empty.</p><p><Link className="main" href="/menu">See the menu</Link></p></div>;
   const bill = priceCart(cart, menu, way, rules);
   const wanted = bill.lines.filter((line) => line.available).map((line) => ({ product: line.product, custom: Boolean(line.customization.designImageUrl) }));
   const hours = hoursNeeded(rules, wanted);

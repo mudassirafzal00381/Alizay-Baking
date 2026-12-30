@@ -46,6 +46,7 @@ Work on one stage at a time, only when the owner asks for it.
 - Weights, servings, message length and flavour choices of a cake: `customer-app/src/utils/cakeChoices.js` (flavours again in `functions/orders.js`, keep in step). Food facts still missing: `missingFacts` in `shopWords.js`, listed on the admin page Products; the owner's list to fill in: `docs/Food_Facts_To_Complete.csv`. One form for product page and cart: `website/src/components/ChooseProduct.js`.
 - Custom cakes: guests to pounds, tiers and estimate in `customer-app/src/utils/cakePlan.js` and its twin `functions/cakePlan.js` (keep in step), entered in Settings (`src/components/CakePlanSettings.jsx`). The steps of the form: `website/src/lib/cakeForm.js`; what is kept during a refresh: `website/src/lib/client/cakeDraft.js`.
 - Proof of our work (portfolio, reviews from outside, About texts): `customer-app/src/utils/ourWork.js`, entered on the owner's page Our Work (`src/pages/OurWork.jsx`) and in Reviews (`AddReview.jsx`); empty means not shown. Pages of occasions, starting price, lead time: `website/src/lib/occasions.js`; meaning of each status: `website/src/lib/tracking.js`.
+- Addresses of products (name only, old ones with id answer 301, earlier names): `withSlugs`, `findBySlug` in `customer-app/src/utils/links.js`, `website/src/app/moved-product`. Own domain and the way back: `docs/DOMAIN.md`.
 - Roles: Owner and Staff in `users/{uid}.role`. Keep `src/context/access.js` and `firestore.rules` in step.
 - What is tested, known gaps, load and cost numbers: `docs/TESTING.md`; checklist for people with a phone: `docs/Phone_Checklist.pdf` (made from `phone-checklist.html`).
 - Play Store and App Store: `docs/STORES.md` (forms, mock review, steps), texts in `store/listing.json`, pictures in `store/graphics/`. Reported reviews: `functions/reviews.js`. Stars come only from real reviews (`customer-app/src/utils/reviews.js`).
@@ -66,5 +67,6 @@ npm run check:build path/to/app.aab   # the finished file for the store (.aab or
 npm run check:live -- local http://localhost:3200   # looks at an online bakery from outside; production only with the owner's yes
 npm run check:secrets # secret keys in the code; add "history" for every commit
 npm run crawl         # opens every page; heavy, run "admin", "mobile" and "website" separately on a small computer
+npm run crawl website sizes  # or orders: one part of the website
 npm run crawl mobile sizes   # only the small phone with large letters, under a minute
 ```

@@ -14,6 +14,7 @@ import { checkAccess, openTab, printProblems, problems, report, runJobs, settle,
 
 const { projectId } = PROJECTS.local;
 const started = Date.now();
+const only = process.argv[2]; // "sizes" (screens, addresses, speed) or "orders"; otherwise everything
 const website = path.join(root, 'website');
 const next = path.join(website, 'node_modules/next/dist/bin/next');
 const env = { ...process.env, DATABASE: 'local', NODE_ENV: 'production', NEXT_TELEMETRY_DISABLED: '1' };
@@ -75,6 +76,7 @@ const checkPage = async (tab) => {
 
 // 1. Every page that can be reached, in both sizes
 const titles = new Map();
+if (only === 'orders') for (const url of ['/', '/menu', '/occasion/birthday', '/our-cakes', '/custom-cake', '/faq', '/checkout', '/account', '/track']) await (await fetch(base + url)).text(); // the first answer of a new server is slow
 const pages = ['/'];
 const queued = new Set(pages);
 const visit = async (tab, url) => {
@@ -88,7 +90,7 @@ const phoneTab = await newTab(PHONE);
 for (const url of ['/sitemap.xml', '/robots.txt']) if (!(await fetch(base + url)).ok) report(url, 'NOT FOUND');
 const inSitemap = [...(await (await fetch(`${base}/sitemap.xml`)).text()).matchAll(/<loc>https?:\/\/[^/]+(\/[^<]*)?<\/loc>/g)].map(([, url]) => url || '/');
 ['/account/orders', '/cart', '/checkout', ...inSitemap].forEach((url) => { if (!queued.has(url)) { queued.add(url); pages.push(url); } });
-for (let i = 0; i < pages.length; i += 1) {
+for (let i = 0; i < (only ? 0 : pages.length); i += 1) {
   phoneTab.place = `phone ${pages[i]}`;
   try {
     const { links, title } = await visit(phoneTab, pages[i]);
@@ -102,15 +104,15 @@ if (!(await fetch(`${base}/product/gone--nothing`)).status.toString().startsWith
 
 const tabs = [phoneTab, ...await Promise.all(Array.from({ length: Math.min(3, WORKERS) - 1 }, () => newTab(DESKTOP)))];
 const desktop = tabs.length > 1 ? tabs.slice(1) : [await newTab(DESKTOP)];
-await runJobs(desktop, pages.map((url) => ({ place: `desktop ${url}`, url })), (tab, job) => visit(tab, job.url));
+await runJobs(desktop, (only ? [] : pages).map((url) => ({ place: `desktop ${url}`, url })), (tab, job) => visit(tab, job.url));
 
 // The smallest phone: nothing wider than the screen, and no word of the top menu broken in two
 const tiny = await newTab({ width: 320, height: 640 });
-for (const url of ['/', '/menu', '/occasion/wedding', '/our-cakes', '/about', '/track', '/product/chocolate-truffle-cake--chocolate', '/custom-cake', '/cart', '/checkout']) {
+for (const url of only === 'orders' ? [] : ['/', '/menu', '/occasion/wedding', '/our-cakes', '/about', '/track', '/product/chocolate-truffle-cake--chocolate', '/custom-cake', '/cart', '/checkout']) {
   tiny.place = `small phone ${url}`;
   await open(tiny, url);
   await checkPage(tiny);
-  const broken = await tiny.page.evaluate(() => [...document.querySelectorAll('.top nav a, .top .cart, .bar a')].filter((link) => {
+  const broken = await tiny.page.evaluate(() => [...document.querySelectorAll('header.top nav a, .top .cart, .brand, .buy button, .stay button')].filter((link) => {
     const text = document.createRange();
     text.selectNodeContents(link);
     return link.checkVisibility() && text.getBoundingClientRect().height > 1.7 * parseFloat(getComputedStyle(link).lineHeight);
@@ -118,6 +120,104 @@ for (const url of ['/', '/menu', '/occasion/wedding', '/our-cakes', '/about', '/
   if (broken.length) report(tiny.place, `BROKEN INTO TWO LINES ${broken.join(', ')}`);
 }
 await tiny.page.context().close();
+
+// Phones, a tablet and a computer: the head of the page fits, nothing lies over prices or buttons, pictures are small and keep their place
+const SIZES = [[360, 740], [390, 844], [768, 1024], [1440, 900]];
+const ORDERING = ['/product/chocolate-truffle-cake', '/custom-cake', '/checkout'];
+await Promise.all((only === 'orders' ? [] : SIZES).map(async ([width, height]) => {
+  const tab = await newTab({ width, height });
+  await open(tab, '/');
+  await tab.page.evaluate(() => localStorage.setItem('alizay_cart', JSON.stringify([{ lineId: 'a', productId: 'chocolate', name: 'Chocolate Truffle Cake', quantity: 1, customization: { size: '2lb' } }])));
+  for (const url of ['/', '/menu', '/category/birthday-cakes', '/occasion/wedding', '/cart', '/contact', '/our-cakes', ...ORDERING]) {
+    tab.place = `${width} px ${url}`;
+    await open(tab, url);
+    await checkPage(tab);
+    const found = await tab.page.evaluate(() => {
+      const box = (selector) => { const all = [...document.querySelectorAll(selector)].filter((el) => el.checkVisibility()); return all.length ? all[0].getBoundingClientRect() : null; };
+      const words = document.createRange();
+      words.selectNodeContents(document.querySelector('.brand > span:last-child'));
+      const floating = [...document.querySelectorAll('a[href*="wa.me"]')].filter((link) => { for (let up = link; up; up = up.parentElement) if (['fixed', 'sticky'].includes(getComputedStyle(up).position) && !up.matches('.top')) return true; return false; });
+      return [
+        ...(words.getBoundingClientRect().right > (box('.wide-only') || box('.cart')).left ? ['THE CART LIES OVER THE NAME'] : []),
+        ...(box('.cart').right > innerWidth ? ['THE CART IS NOT IN SIGHT'] : []),
+        ...floating.map(() => 'WHATSAPP LIES OVER THE PAGE'),
+        ...[...document.querySelectorAll('main img')].filter((img) => !img.src.startsWith('data:')).flatMap((img) => [
+          ...(img.width && img.getAttribute('height') ? [] : [`NO PLACE KEPT for ${img.alt}`]),
+          ...(img.getBoundingClientRect().top > innerHeight * 3 && img.loading !== 'lazy' ? [`NOT LAZY ${img.alt}`] : []),
+        ]),
+      ];
+    });
+    found.forEach((text) => report(tab.place, text));
+    if (width < 800 && ORDERING.includes(url)) { // the amount and the button stay in sight
+      for (const place of ['top', 'middle']) {
+        if (place === 'middle') await tab.page.evaluate(() => { const form = document.querySelector('#main form:not([role=search])').getBoundingClientRect(); window.scrollTo({ top: scrollY + form.top + form.height / 2 - innerHeight / 2, behavior: 'instant' }); });
+        const button = await tab.page.locator('.end-of-form .main').boundingBox();
+        if (!button || button.y < 0 || button.y + button.height > height) report(tab.place, `THE BUTTON IS NOT IN SIGHT at the ${place}`);
+      }
+    }
+  }
+  if (width < 1000) { // the menu, also with the keyboard only
+    tab.place = `${width} px menu`;
+    await open(tab, '/');
+    const { page } = tab;
+    const shown = () => page.locator('.pages nav').isVisible();
+    await page.keyboard.press('Tab');
+    if (await page.evaluate(() => document.activeElement.className) !== 'skip') report(tab.place, 'The first Tab is not "Skip to the page"');
+    for (let i = 0; i < 6 && await page.evaluate(() => document.activeElement.tagName) !== 'SUMMARY'; i += 1) await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    if (!await shown()) report(tab.place, 'Enter does not open the menu');
+    await checkPage(tab);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Escape');
+    if (await shown() || await page.evaluate(() => document.activeElement.tagName) !== 'SUMMARY') report(tab.place, 'Escape does not close the menu');
+    await page.locator('.pages summary').click();
+    await page.locator('.pages nav').getByRole('link', { name: 'Track order' }).click();
+    await page.waitForURL(`${base}/track`);
+    if (await shown()) report(tab.place, 'The menu stays open on the next page');
+  }
+  await tab.page.context().close();
+}));
+
+// Nothing jumps while the cart or the account is being opened, empty or not
+for (const cart of only === 'orders' ? [] : ['[]', JSON.stringify([{ lineId: 'a', productId: 'chocolate', name: 'Chocolate Truffle Cake', quantity: 1, customization: { size: '2lb' } }])]) {
+  const tab = await newTab(PHONE);
+  await tab.page.addInitScript((lines) => {
+    localStorage.setItem('alizay_cart', lines);
+    window.jumped = 0;
+    new PerformanceObserver((list) => list.getEntries().forEach((entry) => { window.jumped += entry.value; })).observe({ type: 'layout-shift', buffered: true });
+  }, cart);
+  for (const url of ['/cart', '/checkout', '/account', '/account/orders', '/custom-cake', '/delete-account', '/order-confirmation']) {
+    await open(tab, url);
+    const jumped = await tab.page.evaluate(() => window.jumped);
+    if (jumped > 0.1) report(`${url} with ${cart === '[]' ? 'an empty' : 'a full'} cart`, `THE PAGE JUMPS ${jumped.toFixed(3)}`);
+  }
+  await tab.page.context().close();
+}
+
+// Addresses and what search engines and WhatsApp read
+const plain = (url) => fetch(base + url, { redirect: 'manual' });
+for (const [from, to] of [['/product/chocolate-truffle-cake--chocolate', '/product/chocolate-truffle-cake'], ['/product/any-old-name--chocolate?utm_source=x', '/product/chocolate-truffle-cake?utm_source=x'], ['/product/gone--nothing', '/product/gone']]) {
+  const answer = await plain(from);
+  if (answer.status !== 301 || answer.headers.get('location') !== to) report(from, `answers ${answer.status} to ${answer.headers.get('location')}, not 301 to ${to}`);
+}
+if ((await plain('/product/chocolate')).status !== 404) report('/product/chocolate', 'An id is no address');
+for (const url of inSitemap) {
+  const page = await (await fetch(base + url)).text();
+  const [, name] = /<title>([^<]*)/.exec(page) || [];
+  const has = (pattern, what) => { if (!pattern.test(page)) report(url, `NO ${what}`); };
+  if (url.includes('--')) report(url, 'An old address is in the sitemap');
+  if (!name || name.length > 75) report(url, `TITLE of ${name?.length} letters: ${name}`);
+  has(/<meta name="description" content="[^"]{20,}/, 'DESCRIPTION');
+  has(new RegExp(`<link rel="canonical" href="[^"]*${url === '/' ? '' : url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/?"`), 'CANONICAL');
+  has(/<meta property="og:image" content="http/, 'PICTURE for a shared link');
+  has(/<meta name="twitter:card" content="summary_large_image"/, 'LARGE PICTURE for a shared link');
+  for (const [, facts] of page.matchAll(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/g)) {
+    try { if (JSON.parse(facts).aggregateRating && !/class="rating|stars/.test(page)) report(url, 'STARS for Google that the page does not show'); } catch { report(url, 'FACTS for Google cannot be read'); }
+  }
+}
+const [, photo] = /src="(\/_next\/image[^"]+)"/.exec(await (await fetch(`${base}/`)).text()) || [];
+const picture = await fetch(`${base}${photo?.replaceAll('&amp;', '&')}`, { headers: { accept: 'image/webp,*/*' } });
+if (picture.headers.get('content-type') !== 'image/webp') report('pictures', `are sent as ${picture.headers.get('content-type')}, not as WebP`);
 
 // Before the page can react (a slow phone), nothing may be typed that would then be lost
 const slow = await browser.newContext({ javaScriptEnabled: false });
@@ -142,7 +242,7 @@ const withCart = async (tab, url) => {
 const BUTTONS = '#main button:not([disabled]), #main summary';
 const kinds = new Set();
 const clicks = [];
-for (const url of pages) {
+for (const url of only ? [] : pages) {
   const kind = url.replace(/\?.*/, '').replace(/^\/(product|category|occasion)\/.*/, '/$1'); // one product stands for all
   if (kinds.has(kind)) continue;
   kinds.add(kind);
@@ -245,6 +345,7 @@ const shots = async (page, name) => {
   await page.setViewportSize(size);
 };
 
+const dayIn = (n) => new Date(Date.now() + (n * 24 + 5) * 3600000).toISOString().slice(0, 10); // in Pakistan
 const guestOrder = async (tab) => {
   const { page } = tab;
   await open(tab, '/?utm_source=instagram&utm_campaign=eid');
@@ -286,8 +387,9 @@ const guestOrder = async (tab) => {
   await page.getByLabel(/Write to me on WhatsApp/).check();
   if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'checkout.png'), fullPage: true });
   // a cake with a picture needs 24 hours: today cannot be chosen, 60 days ahead can
-  if (!await page.getByLabel('Day').locator('option').nth(1).evaluate((option) => option.disabled)) report(tab.place, 'A custom cake can be ordered for today');
-  await page.getByLabel('Day').selectOption({ index: 61 });
+  await page.getByLabel('Day', { exact: true }).fill(dayIn(0));
+  await page.getByText(/is not possible \(too soon\)/).waitFor();
+  await page.getByLabel('Day', { exact: true }).fill(dayIn(61));
   await page.getByLabel('Time').selectOption({ index: 3 });
   await page.getByLabel('WhatsApp', { exact: true }).check();
   if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'checkout-filled.png'), fullPage: true });
@@ -345,7 +447,7 @@ const customerOrder = async (tab) => {
   await page.getByLabel('I collect it').check();
   if (!await page.getByLabel('Name').inputValue()) await page.getByLabel('Name').fill('Sara');
   await page.getByLabel('Mobile number').fill('03001234567');
-  await page.getByLabel('Day').selectOption({ index: 6 });
+  await page.getByLabel('Day', { exact: true }).fill(dayIn(5));
   await page.getByLabel('Time').selectOption({ index: 1 });
   await page.getByRole('button', { name: /Place order/ }).dblclick(); // one order, also with two presses
   await page.waitForURL(/order-confirmation/);
@@ -506,7 +608,10 @@ const contactForm = async (tab) => {
   await checkPage(tab);
 };
 
-await Promise.all([['guest order', guestOrder, PHONE], ['menu filters', findInMenu, PHONE], ['menu filters on a computer', findInMenu, DESKTOP], ['contact form', contactForm, PHONE], ['delete account', deleting, PHONE], ['customer order', customerOrder, DESKTOP], ['custom cake', customRequest, PHONE], ['similar cake', similarCake, PHONE]].map(async ([name, job, viewport]) => {
+const journeys = (only === 'sizes' ? [] : [['guest order', guestOrder, PHONE], ['menu filters', findInMenu, PHONE], ['menu filters on a computer', findInMenu, DESKTOP], ['contact form', contactForm, PHONE], ['delete account', deleting, PHONE], ['customer order', customerOrder, DESKTOP], ['custom cake', customRequest, PHONE], ['similar cake', similarCake, PHONE]]);
+// Three at a time: with more, the computer is slower than any phone and pages seem to hang
+await Promise.all(Array.from({ length: 3 }, async () => { for (let next = journeys.shift(); next; next = journeys.shift()) {
+  const [name, job, viewport] = next;
   const tab = await newTab(viewport, wrongTries);
   tab.place = name;
   try { await job(tab); } catch (error) {
@@ -514,11 +619,11 @@ await Promise.all([['guest order', guestOrder, PHONE], ['menu filters', findInMe
     if (process.env.SHOTS) await tab.page.screenshot({ path: path.join(process.env.SHOTS, `${name}.png`), fullPage: true });
   }
   await tab.page.context().close();
-}));
+} }));
 
 // 4. Speed on a cheap phone with slow 4G (the numbers of Lighthouse's mobile test)
 const speeds = [];
-for (const url of ['/', '/menu', inSitemap.find((item) => item.startsWith('/product/'))]) {
+for (const url of only === 'orders' ? [] : ['/', '/menu', inSitemap.find((item) => item.startsWith('/product/'))]) {
   const context = await browser.newContext({ viewport: PHONE, deviceScaleFactor: 2 });
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
@@ -546,7 +651,7 @@ for (const url of ['/', '/menu', inSitemap.find((item) => item.startsWith('/prod
 }
 
 // 5. The visits above were counted by the real server function
-await rules.withSecurityRulesDisabled(async (context) => {
+if (!only) await rules.withSecurityRulesDisabled(async (context) => {
   const counted = (await getDocs(collection(context.firestore(), 'visitCounts'))).docs.reduce((all, day) => ({ ...all, ...day.data() }), {});
   for (const step of ['website_visit', 'website_product', 'website_cart', 'website_checkout', 'instagram_visit']) if (!(counted[step] > 0)) report('visits', `${step} was not counted`);
 });

@@ -22,6 +22,7 @@ import Field from './Field';
 import OrderItems, { summaryOf } from './OrderItems';
 import PlaceFields, { MAP_PROBLEM } from './PlaceFields';
 import WayChoice from './WayChoice';
+import Waiting from './Waiting';
 
 const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }) => {
   const router = useRouter();
@@ -82,8 +83,8 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
   const known = { name: newest.fullName || session.profile?.name || '', phone: newest.phone || session.profile?.phone || session.guestPhone || '', address: newest.address || '', city: newest.city || FACTS.area, area: findArea(rules, newest.area)?.name || '', landmark: newest.landmark || '', mapLink: newest.mapLink || '' };
   const values = { ...form, type: way, ...Object.fromEntries(Object.entries(known).filter(([field]) => !touched[field])) };
 
-  if (!cart || session.status === 'loading') return <p className="waiting" role="status">Opening the checkout...</p>;
-  if (cart.length === 0 && !busy) return <div className="empty"><p>Your cart is empty.</p><p><Link className="main" href="/menu">See the menu</Link></p></div>;
+  if (!cart || session.status === 'loading') return <Waiting>Opening the checkout...</Waiting>;
+  if (cart.length === 0 && !busy) return <div className="empty tall"><p>Your cart is empty.</p><p><Link className="main" href="/menu">See the menu</Link></p></div>;
 
   const pickup = way === 'pickup';
   const byRider = way === 'delivery';
@@ -99,7 +100,12 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
   const days = dayOptions(rules, wanted, fullDays);
   const months = [...new Set(days.map((day) => day.value.slice(0, 7)))].map((month) => [monthName(month), days.filter((day) => day.value.startsWith(month))]);
   const chosenDay = days.find((day) => day.value === values.date && !day.note);
+  const freeDays = days.filter((day) => !day.note);
+  // A calendar also lets somebody pick a closed or full day: it says why not
+  const why = days.find((day) => day.value === values.date)?.note;
+  const wrongDay = values.date && !chosenDay ? `${longDate(values.date)} is not possible${why ? ` (${why})` : ''}. Please choose another day.` : '';
   const times = chosenDay ? timeChoices(rules, chosenDay, hours, full).filter(({ note }) => note !== 'over') : [];
+  const pieces = cart.reduce((sum, line) => sum + line.quantity, 0);
   const chosenTime = times.find((time) => time.value === values.time && !time.note);
   const sameDay = chosenDay?.today;
   const phone = normalizePhone(values.phone);
@@ -113,7 +119,7 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
     ...(!byRider || values.city.trim() ? {} : { city: 'Please enter the city.' }),
     ...(!byRider || !bill.areaMissing ? {} : { area: 'Please choose your area.' }),
     ...(!byRider || !values.mapLink.trim() || readMapLink(values.mapLink) ? {} : { mapLink: MAP_PROBLEM }),
-    ...(chosenDay ? {} : { date: 'Please choose a day.' }),
+    ...(chosenDay ? {} : { date: wrongDay || 'Please choose a day.' }),
     ...(chosenTime ? {} : { time: 'Please choose a time.' }),
   });
 
@@ -218,10 +224,15 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
 
       <fieldset>
         <legend>{pickup ? 'When will you collect it?' : 'When should it arrive?'}</legend>
-        <Field label="Day" as="select" value={values.date} onChange={set('date')} problem={problems.date}>
+        {days.length > 31 ? (
+          <>
+            <Field label="Day" type="date" min={freeDays[0]?.value} max={freeDays[freeDays.length - 1]?.value} value={values.date} onChange={set('date')} problem={problems.date || wrongDay} />
+            {freeDays.length > 0 && <p className="help">You can choose a day from {freeDays[0].label} to {freeDays[freeDays.length - 1].label}.</p>}
+          </>
+        ) : <Field label="Day" as="select" value={values.date} onChange={set('date')} problem={problems.date || wrongDay}>
           <option value="">Choose a day</option>
           {months.map(([month, list]) => <optgroup key={month} label={month}>{list.map((day) => <option key={day.value} value={day.value} disabled={Boolean(day.note)}>{day.label}{day.note && ` (${day.note})`}</option>)}</optgroup>)}
-        </Field>
+        </Field>}
         <Field label="Time" as="select" value={values.time} onChange={set('time')} problem={problems.time} disabled={!chosenDay}>
           <option value="">{chosenDay ? 'Choose a time' : 'Choose a day first'}</option>
           {times.map(({ value, label, note }) => <option key={value} value={value} disabled={Boolean(note)}>{label}{note && ` (${note})`}</option>)}
@@ -248,13 +259,16 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
           <p className="help">You order without a login, so we contact you on your mobile number first. Your order waits as &quot;Awaiting confirmation&quot; until then.</p>
         </fieldset>
       )}
+      <p className="help">By ordering you accept our <Link href="/terms">terms</Link> and the <Link href="/refunds">refund and cancellation rules</Link>.</p>
+      <div className="end-of-form stay">
+      <p className="phone-only">{pieces} {pieces === 1 ? 'item' : 'items'}{chosenDay ? `, ${longDate(values.date)}` : ''}{chosenTime ? `, ${chosenTime.label}` : ''}</p>
       <p className="problem" role="alert">{problem}{problem && whatsapp && <> <a href={whatsapp} target="_blank" rel="noopener">Ask on WhatsApp</a></>}</p>
       {bill.soldOut.length > 0
         ? <p className="problem">{bill.soldOut.map((line) => line.product?.name || line.name).join(', ')}: sold out. Please <Link href="/cart">remove it from the cart</Link>.</p>
         : bill.unclear.length > 0
         ? <p className="problem">{bill.unclear.map((line) => line.product.name).join(', ')}: something has to be chosen again. Please <Link href="/cart">edit it in the cart</Link>.</p>
         : <button className="main wide" type="submit" disabled={busy}>{busy ? 'Sending your order...' : bill.areaMissing || bill.wayMissing ? 'Place order' : first > 0 ? `Place order, ${rupees(first)} in advance` : `Place order, ${rupees(total)} in cash`}</button>}
-      <p className="help">By ordering you accept our <Link href="/terms">terms</Link> and the <Link href="/refunds">refund and cancellation rules</Link>.</p>
+      </div>
     </form>
   );
 };

@@ -79,6 +79,21 @@ describe('products', () => {
     await waitFor(() => expect(listData('products')[0]).toMatchObject({ priceUnit: 'box', unitCount: 6, hasPhoto: false }));
   });
 
+  it('remembers the earlier name, so that old links still arrive', async () => {
+    const user = userEvent.setup();
+    await openPage('/products', { docs: { ...CATEGORIES, 'products/p': { name: 'Trufle', category: 'Cakes', price: 1000, priceUnit: 'lb', stock: 5, allergensChecked: true } } });
+    const rename = async (from, to) => {
+      await user.click(await screen.findByRole('button', { name: from }));
+      await type(user, screen.getByDisplayValue(from), to);
+      fireEvent.submit(screen.getByLabelText('Price').closest('form'));
+      await waitFor(() => expect(getData('products/p').name).toBe(to));
+    };
+    await rename('Trufle', 'Truffle');
+    expect(getData('products/p').earlierNames).toEqual(['Trufle']);
+    await rename('Truffle', 'Truffle!'); // the same address: nothing to remember
+    expect(getData('products/p').earlierNames).toEqual(['Trufle']);
+  });
+
   it('lists what customers cannot read yet, and saves the food facts', async () => {
     const user = userEvent.setup();
     await openPage('/products', { docs: { ...CATEGORIES, 'products/p': { name: 'Truffle', category: 'Cakes', price: 1000, priceUnit: 'lb', stock: 5 } } });

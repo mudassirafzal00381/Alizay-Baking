@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import CustomCakeForm from '../../components/CustomCakeForm';
-import { depositWords, replyTimes } from '../../../../customer-app/src/utils/shopFacts.js';
+import { depositWords, placeWords, replyTimes } from '../../../../customer-app/src/utils/shopFacts.js';
 import { customWords } from '../../../../customer-app/src/utils/shopWords.js';
 import { tierUnit } from '../../../../customer-app/src/utils/units.js';
 import { whatsappLink } from '../../lib/contact';
@@ -9,7 +9,7 @@ import { rupees } from '../../lib/format';
 import { getQuestions, getShop, toRules } from '../../lib/shop';
 import { pageInfo } from '../../lib/site';
 
-export const metadata = pageInfo({ title: 'Custom cakes', path: '/custom-cake', description: 'Send a picture, the date and your wishes. You get a price before you decide.' });
+export const generateMetadata = async () => { const place = placeWords((await getShop()).settings); return pageInfo({ title: `Custom Cakes in ${place}`, path: '/custom-cake', description: `Your own cake design in ${place}: send a picture, the date and your wishes. You get a price before you decide.` }); };
 
 const CustomCake = async () => {
   const { products, categories, occasions, settings, works } = await getShop();

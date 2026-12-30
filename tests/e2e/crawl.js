@@ -5,6 +5,7 @@
 //   npm run crawl            everything
 //   npm run crawl admin      one part (admin, mobile or website)
 //   npm run crawl website    needs Java 25; see tests/e2e/website.js
+//   npm run crawl website sizes    only screen sizes, addresses and speed (or: orders)
 //   npm run crawl mobile 1/3    the first third of the clicks
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -194,7 +195,7 @@ const which = process.argv[2];
 if (which && !['admin', 'mobile', 'website'].includes(which)) throw new Error('Use: npm run crawl [admin|mobile|website]');
 // The website runs with the real server functions, in the emulators
 const crawlWebsite = () => spawnSync(process.execPath, ['tools/firebase/run.js', 'emulators:exec', '--only', 'auth,firestore,functions', '--inspect-functions', '9229',
-  '--project', 'demo-alizay-baking', 'node tests/e2e/website.js'], { cwd: root, stdio: 'inherit' }).status ?? 1;
+  '--project', 'demo-alizay-baking', `node tests/e2e/website.js ${['sizes', 'orders'].includes(process.argv[3]) ? process.argv[3] : ''}`.trim()], { cwd: root, stdio: 'inherit' }).status ?? 1;
 if (which === 'website') process.exit(crawlWebsite());
 const started = Date.now();
 const summary = { pages: 0, links: 0, clicks: 0, inside: 0 };

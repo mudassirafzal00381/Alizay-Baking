@@ -4,11 +4,12 @@ import { lastOrder } from '../lib/client/lastOrder';
 import { longDate, orderQuestion, rupees } from '../lib/format';
 import Advance from './Advance';
 import OrderItems from './OrderItems';
+import Waiting from './Waiting';
 
 const Confirmation = ({ whatsapp }) => {
   const order = lastOrder.use();
-  if (order === undefined) return <p className="waiting">Opening your order...</p>;
-  if (!order?.orderNumber) return <div className="empty"><h1>No order here</h1><p>There is no new order in this browser. <Link href="/track">Track an order</Link></p></div>;
+  if (order === undefined) return <Waiting>Opening your order...</Waiting>;
+  if (!order?.orderNumber) return <div className="empty tall"><h1>No order here</h1><p>There is no new order in this browser. <Link href="/track">Track an order</Link></p></div>;
   const waiting = order.status === 'awaiting_confirmation';
   const write = whatsapp && `${whatsapp}?text=${encodeURIComponent(orderQuestion(order.orderNumber, order.items, order))}`;
   const byWhatsapp = waiting && order.confirmBy === 'whatsapp' && write;

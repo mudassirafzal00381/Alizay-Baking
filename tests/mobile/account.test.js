@@ -306,6 +306,21 @@ describe('links', () => {
     expect(idInPath('%E0%A4%A')).toBe('');
   });
 
+  it('find a product from the short address of the website, also after a new name', async () => {
+    expect(deepest('/product/red-velvet')).toEqual(['ProductDetail', { productId: 'name:red-velvet' }]);
+    for (const name of ['choco-cookie', 'old-cookie']) {
+      route.params = { productId: `name:${name}` };
+      seed({ 'products/p1': { ...COOKIE, earlierNames: ['Old Cookie'] } });
+      const view = renderApp(<ProductDetailScreen />);
+      await screen.findAllByText('Choco Cookie');
+      view.unmount();
+    }
+    route.params = { productId: 'name:nothing-like-it' };
+    renderApp(<ProductDetailScreen />);
+    await settle();
+    expect(pageText()).toMatch(/no longer|not found|not available/i);
+  });
+
   it('load the product that was shared, and say so when it is gone', async () => {
     route.params = { productId: 'p1' };
     seed({ 'products/p1': COOKIE });

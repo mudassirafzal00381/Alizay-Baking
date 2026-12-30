@@ -72,6 +72,8 @@ App ke links ke liye do aur naam `MOBILE_APP.md` mein hain. In mein se koi secre
 7. **Aik asli test order** apne phone se dein, admin panel mein 🌐 Website badge dekhein, phir cancel karein.
 8. **Policies parhein:** Refund, Terms, Privacy app ke text se banaye gaye hain. Yeh aap ke waade hain, is liye khud parh kar theek karein.
 
+**Apna domain, DNS, HTTPS, aur kharabi par purana version wapas lana:** `DOMAIN.md`.
+
 ## Google mein lana
 
 1. `SHOW_IN_GOOGLE` = `yes` kar ke dobara deploy karein. Is se pehle website Google se chhupi rehti hai.

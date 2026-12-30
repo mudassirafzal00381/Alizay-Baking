@@ -18,6 +18,7 @@ export default (phase) => {
       APP_CHECK_KEY: process.env.APP_CHECK_KEY || '',
       // Netlify tells the address of the website only while building
       ...(process.env.NETLIFY && !process.env.SITE_URL && process.env.URL ? { SITE_URL: process.env.URL } : {}),
+      FREE_HOST: process.env.NETLIFY && process.env.SITE_NAME ? `${process.env.SITE_NAME}.netlify.app` : '',
     },
     headers: async () => [{
       source: '/:path*',

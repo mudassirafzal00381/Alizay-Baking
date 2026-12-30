@@ -14,6 +14,7 @@ import { MAX_LEAD } from '../../customer-app/src/utils/delivery.js';
 import { useSaveMutation } from '../utils/useSaveMutation';
 import { isBoxCount, MAX_IN_BOX, perUnit, PRICE_UNITS } from '../../customer-app/src/utils/units.js';
 import { isInStock, parsePrice, toNumber } from '../utils/format';
+import { slugify } from '../../customer-app/src/utils/links.js';
 import { photoSource } from '../../customer-app/src/utils/productPhoto.js';
 import PriceUnitFields from '../components/PriceUnitFields';
 import { compressImage, isImageFile } from '../utils/image';
@@ -238,7 +239,11 @@ const Products = () => {
         imageUrl = await compressImage(imageFile);
       }
 
-      const finalData = { ...data, image: imageUrl, hasPhoto: Boolean(photoSource(imageUrl)) };
+      // The name is the address of the page on the website: links with the old one still arrive
+      const before = products.find((item) => item.id === id);
+      const renamed = before?.name && slugify(before.name) !== slugify(data.name);
+      const earlierNames = renamed ? [...new Set([...(before.earlierNames || []), before.name])].slice(-20) : null;
+      const finalData = { ...data, image: imageUrl, hasPhoto: Boolean(photoSource(imageUrl)), ...(earlierNames ? { earlierNames } : {}) };
       const docRef = doc(db, 'products', id);
       await updateDoc(docRef, finalData);
       return { id, ...finalData };

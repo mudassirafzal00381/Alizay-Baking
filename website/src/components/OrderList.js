@@ -6,8 +6,9 @@ import { orderLabel } from '../../../customer-app/src/utils/orderNumber.js';
 import { watchOrders } from '../lib/client/account';
 import { useSession } from '../lib/client/session';
 import { longDate, rupees } from '../lib/format';
+import Waiting from './Waiting';
 
-export const NeedsLogin = ({ next }) => <div className="empty"><p>Please log in to see your orders.</p><p><Link className="main" href={`/account?next=${next}`}>Log in</Link></p><p>Or <Link href="/track">track one order</Link> with its number.</p></div>;
+export const NeedsLogin = ({ next }) => <div className="empty tall"><p>Please log in to see your orders.</p><p><Link className="main" href={`/account?next=${next}`}>Log in</Link></p><p>Or <Link href="/track">track one order</Link> with its number.</p></div>;
 
 const statusText = (order) => { const text = formatStatus(order.status || (order.isCustomRequest ? 'pending_review' : 'placed')).toLowerCase(); return text[0].toUpperCase() + text.slice(1); };
 
@@ -20,8 +21,8 @@ const OrderList = () => {
 
   if (session.status === 'out') return <NeedsLogin next="/account/orders" />;
   if (problem) return <p className="problem" role="alert">{problem}</p>;
-  if (!orders) return <p className="waiting" role="status">Opening your orders...</p>;
-  if (orders.length === 0) return <div className="empty"><p>You have not ordered yet.</p><p><Link className="main" href="/menu">See the menu</Link></p></div>;
+  if (!orders) return <Waiting>Opening your orders...</Waiting>;
+  if (orders.length === 0) return <div className="empty tall"><p>You have not ordered yet.</p><p><Link className="main" href="/menu">See the menu</Link></p></div>;
   return (
     <ul className="orders">
       {orders.map((order) => {

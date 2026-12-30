@@ -27,6 +27,7 @@ Live website: https://alizay-baking.netlify.app
 - [x] **Phase 5:** enough information to decide: product page and cart (30 December 2026). The code is ready on the branch `website-phase-5`; **not online yet**, and the food facts **wait for the owner** (see "Phase 5" below)
 - [x] **Phase 6:** the cake builder as an ordering tool (30 December 2026). The code is ready on the branch `website-phase-6`; **not online yet**. The estimate is **switched off until the owner confirms the prices** (see "Phase 6" below)
 - [x] **Phase 7:** trust and design (30 December 2026). The code is ready on the branch `website-phase-7`; **not online yet**, and the real photos, texts and reviews **wait for the owner** (see "Phase 7" below)
+- [x] **Phase 8:** final check and launch preparation (30 December 2026). The code is ready on the branch `website-phase-8`; **not online yet, waits for the owner's approval** (see "Phase 8" below)
 
 The owner has not described the later phases yet. This list is **only a proposal**.
 
@@ -330,3 +331,71 @@ No migration: only new collections and fields, all of them optional. **The new `
 - Crawler: website 84 pages and 3 test orders, admin 100 pages, app 70 screens on the small phone: no problem.
 - One app test ran into its time limit once, while other tests were running. It passed on its own and in the complete run afterwards.
 - Not tested: real phones, real photos, the load test, the live website and servers.
+
+## Phase 8: final check and launch preparation
+
+### How it works now
+
+- **Header:** up to 1000 px Cart stays in sight beside one menu button with all pages (`website/src/components/MobileMenu.js`, a `<details>` that also opens before the page can react). The bar at the bottom of the phone is gone. WhatsApp is a link in the menu, on the product page and in the footer; it never floats over anything.
+- **Order bar on phones:** amount and button stay in sight on the product page (fixed), custom cake and checkout (sticky): `.end-of-form` in `globals.css`.
+- **Day in the checkout:** up to 31 days a list, longer a calendar that says why a day is not possible.
+- **Waiting:** the outline of a form (`Waiting.js`) and a small cake behind pictures instead of empty pink blocks. Next.js already sent pictures as WebP in fitting sizes, lazily and with their place kept; now a test watches it.
+- **Product addresses:** `/product/red-velvet-cake`. The old `/product/red-velvet-cake--id` answers 301 (`website/src/app/moved-product`), also when the name has changed. The admin panel remembers earlier names (`earlierNames`, 20 at most). Two products with the same name: the older one keeps it, the other one gets its id behind it. Cart and orders still use the id. The app opens both kinds.
+- **Search engines:** titles and descriptions with the place, bakery and product facts with breadcrumbs, picture for shared links. Stars only when the page itself shows real reviews.
+- **Own domain:** `docs/DOMAIN.md`, with the way back. After it is set, the netlify.app address leads there with 301 (`ownAddress` in `website/src/proxy.js`).
+
+No migration: `earlierNames` is a new, optional field, written when a product is renamed.
+
+### Lighthouse (phone, slow 4G, old and new version in turn on the same computer, 30 December 2026)
+
+Performance / Accessibility / Best Practices / SEO:
+
+| Page | Before | After | Movement before, after |
+| --- | --- | --- | --- |
+| Home | 75 / 97 / 100 / 100 | 79 / 100 / 100 / 100 | 0, 0 |
+| Menu | 84 / 100 / 100 / 100 | 87 / 100 / 100 / 100 | 0, 0 |
+| Product | 84 / 100 / 100 / 100 | 74 / 100 / 100 / 100 | 0, 0 |
+| Birthday cakes | 84 / 100 / 100 / 100 | 80 / 100 / 100 / 100 | 0, 0 |
+| Custom cake | 75 / 100 / 100 / 100 | 81 / 100 / 100 / 100 | 0, 0 |
+| Cart | 86 / 100 / 100 / 100 | 92 / 100 / 100 / 100 | 0, 0 |
+| Checkout | 71 / 100 / 100 / 100 | 83 / 100 / 100 / 100 | 0.194, 0 |
+| Track | 80 / 100 / 100 / 100 | 84 / 100 / 100 / 100 | 0, 0 |
+| Contact | 81 / 100 / 100 / 100 | 86 / 100 / 100 / 100 | 0, 0 |
+
+- **SEO** is counted without one line: the copy is closed for Google on purpose, and with that line Lighthouse says 69. It is the same online until `SHOW_IN_GOOGLE=yes`.
+- **Performance** was measured once per page and changes by about 10 points from run to run.
+- **Product page:** Lighthouse estimates a later main picture (1.1 s before, 2.8 s now). Measured three times each on a slowed-down line, old and new were the same (1.3 to 1.8 s). In the new version the drawing behind the photo counts as the largest part, before it was the heading.
+- What costs time is the JavaScript of React and Next.js on a slow phone.
+
+### PASS, FAIL, NEEDS OWNER
+
+Read from the online menu copy (41 products) on 30 December 2026.
+
+| Point | Result | Why |
+| --- | --- | --- |
+| Own photos | NEEDS OWNER | nobody has said which photos are the bakery's own |
+| Price units | NEEDS OWNER | 0 of 41 saved. Correction ready and rehearsed: `npm run catalog -- plan staging` |
+| Spelling | NEEDS OWNER | "Choclate", "Creame", "brownies" still in the saved menu; the same correction |
+| Booking window | PASS | 7 days, custom and event cakes 90 |
+| Lead times | PASS | 24 hours, wedding 72 |
+| Payment accounts | PASS | not shown anywhere, sent on WhatsApp only |
+| Delivery zones | PASS | all Muzaffargarh PKR 300, outside: ask first |
+| Occasions | NEEDS OWNER | 0 of 41 saved. Proposal ready: `docs/Occasions_Plan.pdf` |
+| 41 product details | NEEDS OWNER | 0 of 41 have ingredients or allergens: `docs/Food_Facts_To_Complete.csv` |
+| Offers | PASS | none saved, so none is shown |
+| Reviews, portfolio | NEEDS OWNER | none yet, so nothing is shown. The new database rules are not published |
+| 360 px phone | PASS | browser at 360x740; no real phone |
+| Domain | NEEDS OWNER | to be bought |
+| Addresses | PASS | clean, old ones 301 |
+| WhatsApp number | **FAIL online** | the saved number is an older one, not 0306 1919029. Correction ready: `npm run catalog -- plan staging contact` |
+| Orders online | **FAIL online** | the server functions are not online (Blaze plan), so no order can be finished |
+
+### Tests (30 December 2026)
+
+- Unit tests: 1002 passed. Rules and server in the emulators: 1135 passed. Lint, secret check, admin and website build: fine.
+- Crawler: website 84 pages, 69 buttons, 3 test orders; admin 100 pages; app 70 screens on the small phone: no problem.
+- New in `tests/e2e/website.js`: ten pages at 360, 390, 768 and 1440 px, the menu with the keyboard only, order button in sight, nothing over the page, pictures as WebP with their place kept, 301, titles, canonical, sitemap, and nothing jumps while a page opens. `npm run crawl website sizes` or `orders` runs one part.
+- The complete journey (browse, cart, guest checkout, custom request, confirmation, tracking, cancellation, account deletion) ran with test data in the emulator, which forgets everything when it stops.
+- Seven rules were broken on purpose; each time a test failed, as it should.
+- Found and corrected on the way: Cart lay over the name at 360 px, the checkout jumped while opening, stars for Google could have stood without a review on the page.
+- Not tested: real phones, a screen reader, sending on WhatsApp, the load test, a real domain, the live website and servers.

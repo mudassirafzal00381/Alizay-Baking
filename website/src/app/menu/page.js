@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { placeWords } from '../../../../customer-app/src/utils/shopFacts.js';
 import MenuFinder from '../../components/MenuFinder';
 import Products from '../../components/Products';
 import { activeChips, filterList, findProducts, formList, menuPath, readFilters, sortChoices } from '../../lib/filters';
@@ -16,8 +17,8 @@ const find = async (searchParams) => {
 };
 
 export const generateMetadata = async ({ searchParams }) => {
-  const { filters, title } = await find(searchParams);
-  return pageInfo({ title, path: '/menu', description: 'All cakes, cupcakes, cookies and more, with prices in rupees.', index: Object.keys(filters).length === 0 });
+  const { filters, title, settings } = await find(searchParams);
+  return pageInfo({ title: title === 'Menu' ? `Cake Menu and Prices in ${placeWords(settings)}` : title, path: '/menu', description: `All cakes, cupcakes, cookies and more, with prices in rupees. Home delivery in ${placeWords(settings)} or pickup.`, index: Object.keys(filters).length === 0 });
 };
 
 const Menu = async ({ searchParams }) => {

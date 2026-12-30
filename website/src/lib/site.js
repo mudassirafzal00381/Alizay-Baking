@@ -10,5 +10,6 @@ export const pageInfo = ({ title, description, path, image, index = true }) => (
   description,
   alternates: { canonical: path },
   ...(index ? {} : { robots: { index: false, follow: false } }),
-  openGraph: { title: `${title} | Alizay Baking`, description, url: path, siteName: 'Alizay Baking', locale: 'en_PK', type: 'website', ...(image ? { images: [image] } : {}) },
+  openGraph: { title: `${title} | Alizay Baking`, description, url: path, siteName: 'Alizay Baking', locale: 'en_PK', type: 'website', images: [image || '/share.jpg'] },
+  twitter: { card: 'summary_large_image', title: `${title} | Alizay Baking`, description, images: [image || '/share.jpg'] },
 });

@@ -11,7 +11,7 @@ import { flavoursOf, occasionsOf, sameName, shownOccasions } from '../../../cust
 import { activeOffers } from '../../../customer-app/src/utils/offers.js';
 import { ratingOf } from '../../../customer-app/src/utils/stars.js';
 import { ABOUT_FIELDS, isRealReview, toAbout, toWork } from '../../../customer-app/src/utils/ourWork.js';
-import { slugify } from '../../../customer-app/src/utils/links.js';
+import { slugify, withSlugs } from '../../../customer-app/src/utils/links.js';
 import { foodFacts } from '../../../customer-app/src/utils/shopWords.js';
 import { cleanFields, FALLBACK_CONFIG, getFallbackKey } from '../../../customer-app/src/utils/builder.js';
 
@@ -19,7 +19,7 @@ import { cleanFields, FALLBACK_CONFIG, getFallbackKey } from '../../../customer-
 export const FRESH_FOR = 45;
 
 const PRODUCT_FIELDS = ['name', 'category', 'price', 'discount', 'stock', 'isAvailable', 'featured', 'isFeatured', 'description', 'occasion', 'occasions', 'flavours',
-  'leadHours', 'ingredients', 'allergens', 'eggless', 'halal', 'priceUnit', 'unitCount', 'hasPhoto', 'photoAlt', 'allergensChecked', 'sugarFree', 'storage', 'flavourChoices', 'ownWork', 'bestseller'];
+  'leadHours', 'ingredients', 'allergens', 'eggless', 'halal', 'priceUnit', 'unitCount', 'hasPhoto', 'photoAlt', 'allergensChecked', 'sugarFree', 'storage', 'flavourChoices', 'ownWork', 'bestseller', 'earlierNames'];
 const SETTINGS_FIELDS = ['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook', 'openTime', 'closeTime', 'customPricingTiers',
   'address', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink', 'mapsLink', 'replyFrom', 'replyTo', 'deliveryFee', 'deliveryFreeAbove', 'advancePercent', 'advanceFrom', 'advanceForCustom', 'deliveryZones', 'deliverySlots', 'customLeadHours',
   'defaultLeadHours', 'weddingLeadHours', 'orderDays', 'eventDays', 'closedDates', 'maxOrdersPerDay', 'offers',
@@ -37,6 +37,8 @@ export const toProduct = (doc, settings, reviews = []) => {
   return {
     id: doc.id,
     name: String(doc.name || 'Cake'),
+    createTime: doc.createTime || '',
+    earlierNames: Array.isArray(doc.earlierNames) ? doc.earlierNames.map(String) : [], // old links still arrive
     category: String(doc.category || ''),
     description: String(doc.description || ''),
     occasions: occasionsOf(doc),
@@ -80,7 +82,7 @@ export const loadShop = async () => {
   // Stars come only from customers with an account: the samples from the beginning have none, and
   // the reviews that the bakery picked and typed in must not make the average better
   const real = reviews.filter((review) => review.userId);
-  const shown = products.map((doc) => toProduct(doc, settings, real)).filter((product) => product.fullPrice > 0);
+  const shown = withSlugs(products.map((doc) => toProduct(doc, settings, real)).filter((product) => product.fullPrice > 0));
   return {
     occasions: shownOccasions(shown, saved),
     loadedAt: Date.now(),
@@ -99,7 +101,7 @@ export const loadShop = async () => {
 };
 
 // A new name whenever toProduct gets new fields: a copy saved by the previous version does not have them
-const savedShop = unstable_cache(loadShop, ['shop-with-proof'], { revalidate: FRESH_FOR });
+const savedShop = unstable_cache(loadShop, ['shop-with-short-addresses'], { revalidate: FRESH_FOR });
 
 // The saved menu is given out once more after it has expired, also hours later when nobody
 // visited in between. Such an old one is loaded again; it is only used when that fails.
@@ -202,7 +204,7 @@ export const loadQuestions = async (categories) => {
 export const getQuestions = unstable_cache(loadQuestions, ['questions'], { revalidate: FRESH_FOR });
 
 // Only what the cart and checkout need, to keep those pages small
-export const toMenu = (products) => Object.fromEntries(products.map(({ id, name, basePrice, discount, priceUnit, unitCount, inStock, photo, photoAlt, category, occasions, flavourChoices, leadHours: hours }) => [id, { id, name, category, occasions, flavourChoices, basePrice, discount, priceUnit, unitCount, inStock, photo, photoAlt, leadHours: hours }]));
+export const toMenu = (products) => Object.fromEntries(products.map(({ id, name, slug, basePrice, discount, priceUnit, unitCount, inStock, photo, photoAlt, category, occasions, flavourChoices, leadHours: hours }) => [id, { id, name, slug, category, occasions, flavourChoices, basePrice, discount, priceUnit, unitCount, inStock, photo, photoAlt, leadHours: hours }]));
 
 // Fees, times and preparation time, as the cart and the checkout need them
 // (not how many orders a day has, only that there is a limit)

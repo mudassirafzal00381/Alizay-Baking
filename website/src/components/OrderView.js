@@ -15,6 +15,7 @@ import Advance from './Advance';
 import Money from './Money';
 import { NeedsLogin } from './OrderList';
 import Progress from './Progress';
+import Waiting from './Waiting';
 
 const OrderView = ({ kind, id, whatsapp }) => {
   const router = useRouter();
@@ -28,8 +29,8 @@ const OrderView = ({ kind, id, whatsapp }) => {
   useEffect(() => (uid ? watchOrder(kind, id, setOrder, () => setOrder(null)) : undefined), [uid, kind, id]);
 
   if (session.status === 'out') return <><h1>My order</h1><NeedsLogin next="/account/orders" /></>;
-  if (order === undefined) return <p className="waiting" role="status">Opening the order...</p>;
-  if (order === null) return <div className="empty"><h1>Order not found</h1><p><Link href="/account/orders">My orders</Link></p></div>;
+  if (order === undefined) return <Waiting>Opening the order...</Waiting>;
+  if (order === null) return <div className="empty tall"><h1>Order not found</h1><p><Link href="/account/orders">My orders</Link></p></div>;
 
   const cancel = async () => {
     setBusy(true);

@@ -28,7 +28,7 @@ import { perUnit, soldByWeight } from '../../utils/units';
 import { isInStock } from '../../utils/stock';
 import { prepareImage } from '../../utils/image';
 import { showAlert } from '../../utils/dialog';
-import { SITE_URL, productPath } from '../../utils/links';
+import { SITE_URL, findBySlug, productPath, withSlugs } from '../../utils/links';
 import { ALLERGY_HINT, foodFacts } from '../../utils/shopWords';
 import { useShopSettings } from '../../hooks/useShopSettings';
 import { countStep } from '../../utils/steps';
@@ -79,7 +79,13 @@ function ProductDetail() {
         setLoadingProduct(false);
       } else if (!product) {
         try {
-          const docRef = doc(db, 'products', idToLoad);
+          let id = idToLoad;
+          if (id.startsWith('name:')) { // a link from the website, without the id
+            const all = (await getDocs(collection(db, 'products'))).docs.map((item) => ({ ...item.data(), id: item.id }));
+            id = findBySlug(withSlugs(all), id.slice(5)).product?.id;
+            if (!id) return;
+          }
+          const docRef = doc(db, 'products', id);
           const docSnap = await getDoc(docRef);
           // Custom cakes are asked for in the cake builder, like everywhere in the app
           if (productId && docSnap.data()?.category?.toLowerCase() === 'custom cakes') {

@@ -22,6 +22,7 @@ import sitemap from '../../website/src/app/sitemap.js';
 
 vi.mock('../../website/node_modules/next/link.js', () => ({ default: ({ prefetch: _, ...rest }) => <a {...rest} /> }));
 vi.mock('../../website/node_modules/next/image.js', () => ({ default: ({ preload: _, ...rest }) => <img {...rest} /> }));
+vi.mock('../../website/node_modules/next/navigation.js', async (load) => ({ ...await load(), usePathname: () => '/' }));
 vi.mock('../../website/src/components/CartLink.js', () => ({ default: () => null }));
 vi.mock('../../website/src/components/CakeMaker.js', () => ({ default: () => null }));
 const shop = vi.hoisted(() => ({ now: {} }));
@@ -217,7 +218,7 @@ describe('offers', () => {
   it('come back by themselves, with items, price, dates and terms', async () => {
     vi.useFakeTimers({ now: at('2027-01-11T12:00'), toFake: ['Date'] });
     shop.now.settings.offers = [OFFER];
-    expect(menus()).toBe(2);
+    expect(menus()).toBe(3); // the top, the menu of a phone, the end of the page
     expect((await sitemap()).some(({ url }) => url.endsWith('/offers'))).toBe(true);
     render(await Offers());
     vi.useRealTimers();

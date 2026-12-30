@@ -3,7 +3,7 @@ import { slugify } from '../../../customer-app/src/utils/links.js';
 export const rupees = (amount) => `PKR ${Math.round(amount).toLocaleString('en-US')}`;
 
 // The app opens the same addresses
-export { idInPath, productPath, slugify } from '../../../customer-app/src/utils/links.js';
+export { findBySlug, idInPath, productPath, slugify, withSlugs } from '../../../customer-app/src/utils/links.js';
 export const categoryPath = ({ name }) => `/category/${slugify(name)}`;
 
 // The message for WhatsApp, with what was ordered and what each price is for. `order` adds when,

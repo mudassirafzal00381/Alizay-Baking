@@ -17,6 +17,7 @@ import Estimate, { ESTIMATE_NOTE, estimateText, tiersText } from './Estimate';
 import Field from './Field';
 import LayersTiers from './LayersTiers';
 import WayChoice from './WayChoice';
+import Waiting from './Waiting';
 
 const NO_PHOTOS = [];
 const LEAVE = <option value="">Not sure, please advise</option>;
@@ -33,7 +34,7 @@ const CustomCakeForm = ({ questions, occasions, whatsapp, rules, deposit, reply 
   const formRef = useRef(null);
   const headRef = useRef(null);
 
-  if (saved === undefined) return <p className="waiting" role="status">Opening the form...</p>;
+  if (saved === undefined) return <Waiting>Opening the form...</Waiting>;
   const form = { ...EMPTY, ...saved };
 
   if (form.sent) {
@@ -244,11 +245,14 @@ const CustomCakeForm = ({ questions, occasions, whatsapp, rules, deposit, reply 
 
       {cake && step > 0 && (Number(form.guests) > 0 || form.pounds) && plan.pounds > 0 && <Estimate rules={rules} plan={plan} finish={form.finish} way={form.way} area={form.area} />}
       {last && <p>Nothing is baked before you agree to the price. {deposit}</p>}
+      <div className="end-of-form stay">
+      {cake && step > 0 && plan.pounds > 0 && <p className="phone-only"><b>{plan.pounds} lb in {tiersText(plan.tiers)}</b></p>}
       <p className="problem" role="alert">{problem}{problem && whatsapp && <> <a href={`${whatsapp}?text=${encodeURIComponent('Assalam o Alaikum, I would like a custom cake.')}`} target="_blank" rel="noopener">Ask on WhatsApp</a></>}</p>
       {busy && <p className="help" role="status">Sending your request. Please keep this page open.</p>}
       <div className="actions">
         <button className="main" type="submit" disabled={busy || (last && session.status === 'loading')}>{!last ? 'Next' : busy ? 'Sending...' : problem ? 'Try again' : 'Ask for a price'}</button>
         {step > 0 && <button className="second" type="button" disabled={busy} onClick={() => goTo(step - 1)}>Back</button>}
+      </div>
       </div>
     </form>
   );

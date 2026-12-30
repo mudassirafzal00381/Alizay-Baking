@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
+import { placeWords } from '../../../../../customer-app/src/utils/shopFacts.js';
 import Products from '../../../components/Products';
 import { categoryPath } from '../../../lib/format';
 import { findCategory, getShop, inCategory } from '../../../lib/shop';
@@ -15,8 +16,8 @@ const find = async (params) => {
 };
 
 export const generateMetadata = async ({ params }) => {
-  const { category, found } = await find(params);
-  return pageInfo({ title: category.name, path: categoryPath(category), description: `${category.name} from Alizay Baking: ${found.length} to choose from. Home delivery or pickup, pay in cash.`, image: category.photo, index: found.length > 0 });
+  const { category, found, settings } = await find(params);
+  return pageInfo({ title: `${category.name} in ${placeWords(settings)}`, path: categoryPath(category), description: `${category.name} from Alizay Baking: ${found.length} to choose from. Home delivery in ${placeWords(settings)} or pickup, pay in cash.`, image: category.photo, index: found.length > 0 });
 };
 
 const Category = async ({ params }) => {
@@ -29,6 +30,7 @@ const Category = async ({ params }) => {
       <ul className="chips">{categories.map((item) => <li key={item.id}><Link href={categoryPath(item)} prefetch={false} aria-current={item.id === category.id ? 'page' : undefined}>{item.name}</Link></li>)}</ul>
       </div>
       <div className="band">
+      <h2 className="unseen">Products</h2>
       {found.length > 0 ? <Products products={found} eager={4} /> : <div className="empty"><p>There is nothing in this category right now.</p><p><Link href="/custom-cake">Describe what you would like</Link></p></div>}
       </div>
     </>

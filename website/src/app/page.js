@@ -17,9 +17,16 @@ import { categoryPath, rupees } from '../lib/format';
 import { menuPath } from '../lib/filters';
 import { whatsappLink } from '../lib/contact';
 import { landingPath, leadFor, startingPrice } from '../lib/occasions';
+import { pageInfo } from '../lib/site';
 import { getShop, getVoices, inCategory, shopWindow, toRules, withPhotos } from '../lib/shop';
 
-export const metadata = { alternates: { canonical: '/' } };
+export const generateMetadata = async () => {
+  const { products, settings } = await getShop();
+  const price = startingPrice(products);
+  const info = pageInfo({ title: `Birthday & Wedding Cakes in ${placeWords(settings)}`, path: '/',
+    description: `Birthday, wedding and custom cakes with home delivery in ${placeWords(settings)}, or collect them from us. ${price ? `${price.text}. ` : ''}Pay in cash when you receive it.` });
+  return info;
+};
 
 const STEPS = [
   ['Choose', 'Pick a cake from the menu, or describe your own.'],

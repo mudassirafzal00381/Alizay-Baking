@@ -7,6 +7,7 @@ import { useSession } from '../lib/client/session';
 import { usePhoneCheck } from '../lib/client/usePhoneCheck';
 import CodeField from './CodeField';
 import Field from './Field';
+import Waiting from './Waiting';
 
 // Asks for the password, or for a code by SMS from a guest, and deletes the account
 const DeleteAccountForm = () => {
@@ -26,7 +27,7 @@ const DeleteAccountForm = () => {
       </div>
     );
   }
-  if (session.status === 'loading') return <p className="waiting" role="status">Opening your account...</p>;
+  if (session.status === 'loading') return <Waiting>Opening your account...</Waiting>;
 
   const withPassword = session.status === 'in' && Boolean(session.user.email);
   const phone = normalizePhone(session.guestPhone || values.phone);

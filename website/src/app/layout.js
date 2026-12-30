@@ -1,6 +1,5 @@
 import { Lilita_One, Mulish, Pacifico } from 'next/font/google';
 import './globals.css';
-import BottomBar from '../components/BottomBar';
 import Campaign from '../components/Campaign';
 import CountStep from '../components/CountStep';
 import Footer from '../components/Footer';
@@ -37,10 +36,9 @@ const RootLayout = async ({ children }) => {
       <body>
         <a className="skip" href="#main">Skip to the page</a>
         <TestBanner />
-        <Header offers={offers} />
+        <Header offers={offers} works={shop.works.length > 0} whatsapp={whatsappLink(settings, 'Assalam o Alaikum, I have a question.')} />
         <main id="main">{children}</main>
         <Footer settings={settings} offers={offers} works={shop.works.length > 0} />
-        <BottomBar whatsapp={whatsappLink(settings, 'Assalam o Alaikum, I have a question about an order.')} />
         <Campaign />
         <CountStep step="visit" />
       </body>

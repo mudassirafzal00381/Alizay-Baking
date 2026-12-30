@@ -8,6 +8,7 @@ import { addAddress, isValidEmail, logIn, logOut, removeAddress, resetPassword, 
 import { useSession } from '../lib/client/session';
 import Field from './Field';
 import PlaceFields, { MAP_PROBLEM } from './PlaceFields';
+import Waiting from './Waiting';
 
 // A small form: checks the fields, shows what is wrong and what has worked
 const useForm = (start) => {
@@ -158,7 +159,7 @@ const AccountView = ({ next }) => {
     if (next) router.push(next);
   }, [known, next, router]);
 
-  if (session.status === 'loading') return <p className="waiting" role="status">Opening your account...</p>;
+  if (session.status === 'loading') return <Waiting>Opening your account...</Waiting>;
   if (session.status === 'out') {
     return (
       <>
