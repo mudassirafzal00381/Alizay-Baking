@@ -68,6 +68,7 @@ const getInitialSettings = (saved) => ({
 const WEBSITE_FIELDS = [
   { key: 'address', label: 'Bakery Address', example: 'House, street, area, city', rows: 2 },
   { key: 'mapsLink', label: 'Google Maps Link of the Bakery', example: 'https://maps.app.goo.gl/... (empty: a search for the address)' },
+  { key: 'googleLink', label: 'Google Page of the Bakery (Reviews)', example: 'https:// (your Google Business Profile, empty: not shown)' },
   { key: 'foodLicence', label: 'Food Licence Number', example: 'From your food authority licence' },
   { key: 'deliveryAreas', label: 'Delivery Areas Without Charges (one per line)', example: 'One area per line', rows: 4 },
   { key: 'playStoreLink', label: 'Google Play Link', example: 'https:// (when the app is published)' },
@@ -90,7 +91,7 @@ const prepareSettings = (form) => {
   for (const [key, label] of [['phone', 'phone'], ['whatsapp', 'WhatsApp']]) {
     if (text(key) && !/^\+?\d{10,15}$/.test(text(key).replace(/[\s()-]/g, ''))) return { problem: `Please enter a valid ${label} number.` };
   }
-  for (const [key, label] of [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['playStoreLink', 'Google Play'], ['appStoreLink', 'App Store']]) {
+  for (const [key, label] of [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['googleLink', 'Google'], ['playStoreLink', 'Google Play'], ['appStoreLink', 'App Store']]) {
     if (text(key) && !isWebLink(text(key))) return { problem: `The ${label} link must start with https://` };
   }
   if (text('mapsLink') && readMapLink(text('mapsLink')) !== text('mapsLink')) return { problem: 'The Google Maps link must start with https://maps.app.goo.gl/ or https://www.google.com/maps' };
@@ -114,7 +115,7 @@ const prepareSettings = (form) => {
     if (price === null) return { problem: `Please enter a price above 0 for "${name}".` };
     tiers.push({ ...tier, name, price });
   }
-  const cleaned = Object.fromEntries(['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook', 'address', 'mapsLink', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink', 'paymentAccounts'].map(key => [key, text(key)]));
+  const cleaned = Object.fromEntries(['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook', 'address', 'mapsLink', 'googleLink', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink', 'paymentAccounts'].map(key => [key, text(key)]));
   return { data: { ...form, ...cleaned, ...delivery, ...offers, ...cakePlan, advancePercent: percent, advanceFrom: from, advanceForCustom: form.advanceForCustom === true, customPricingTiers: tiers } };
 };
 

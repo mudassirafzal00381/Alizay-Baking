@@ -25,7 +25,7 @@ vi.mock('../../website/node_modules/next/image.js', () => ({ default: ({ preload
 vi.mock('../../website/src/components/CartLink.js', () => ({ default: () => null }));
 vi.mock('../../website/src/components/CakeMaker.js', () => ({ default: () => null }));
 const shop = vi.hoisted(() => ({ now: {} }));
-vi.mock('../../website/src/lib/shop.js', async (load) => ({ ...await load(), getShop: async () => shop.now }));
+vi.mock('../../website/src/lib/shop.js', async (load) => ({ ...await load(), getShop: async () => shop.now, getVoices: async () => [] }));
 
 let products;
 const ids = (list) => list.map((item) => item.id).sort();
@@ -42,7 +42,7 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   const types = [...new Set(products.map((item) => item.category))].map((name) => ({ id: name, name, photo: '/x.jpg' }));
-  shop.now = { products, categories: types, occasions: shownOccasions(products), settings: { storeName: 'Alizay Baking', tiers: [], whatsapp: '03001234567' }, sliders: [] };
+  shop.now = { products, categories: types, occasions: shownOccasions(products), settings: { storeName: 'Alizay Baking', tiers: [], whatsapp: '03001234567' }, sliders: [], works: [], about: { name: '', hasPhoto: false, shopPhoto: null } };
 });
 afterEach(cleanup);
 const list = () => filterList(shop.now);
@@ -184,7 +184,7 @@ describe('home', () => {
   it('shows occasions first and types in their own section', async () => {
     render(await Home());
     const party = screen.getByText('What are you celebrating?').closest('section');
-    expect(within(party).getByText('Birthday').closest('a')).toHaveAttribute('href', '/menu?occasion=Birthday');
+    expect(within(party).getByText('Birthday').closest('a')).toHaveAttribute('href', '/occasion/birthday');
     expect(within(party).queryByText('Cookies')).toBeNull();
     expect(within(party).queryByText('Wedding Cakes')).toBeNull();
     const types = screen.getByText('Or choose by type').closest('section');

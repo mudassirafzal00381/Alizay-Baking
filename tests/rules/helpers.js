@@ -33,6 +33,8 @@ const DOCS = {
   'users/owner': { name: 'Olivia', role: 'owner' },
   'users/admin': { name: 'Older owner', role: 'admin' },
   'inventory/flour': { item: 'Flour', quantity: 5 },
+  'portfolio/shown': { title: 'Cake', occasion: 'Eid', image: 'data:image/png;base64,AAAA', shown: true, ownWork: true },
+  'portfolio/hidden': { title: 'Draft', occasion: '', image: '', shown: false },
   'orders/mine': orderFor('customer', { createdAt: new Date() }),
   'orders/baking': orderFor('customer', { status: 'baking', createdAt: new Date() }),
   'orders/blockedOrder': orderFor('blocked', { createdAt: new Date() }),

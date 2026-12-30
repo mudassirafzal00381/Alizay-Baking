@@ -20,6 +20,11 @@ Login: `customer@...` wala test account jo pehla terminal likhta hai. Guest orde
 | Settings > Website: address, food licence, delivery areas (charges aur slots: `PAKISTAN.md`) | Har page ke neeche, "Delivery areas" page |
 | Settings > Website: Play Store / App Store link | "Get the app" (link khali ho to nazar nahi aata) |
 | Custom cake ke sawal | "Custom cakes" page |
+| Our Work: apne banaye hue cakes | "Our cakes" page, pehla page, mauqon ke pages (`/occasion/birthday`...) |
+| Our Work: About the Bakery (naam, photo, kahani, safai) | "About us" page aur pehla page |
+| Reviews > Add a Review (Google, WhatsApp...) | Approve karne ke baad "What customers say" |
+| Products > "we really sell most" (kam az kam 3) | "Our bestsellers" |
+| Settings > Google Page | Google ka link |
 
 **Shakal:** pehle page par customer apna cake bana kar us par naam likh sakta hai (`CakeMaker.js`). "Ask for this cake" se har pasand (mehman, tareekh, tiers, rang, naam) custom cake ke form mein khud bhari aati hai. Wazan aur andaza "Settings > Custom Cake Calculator" se banta hai. Rang aur icing `globals.css` mein hain.
 

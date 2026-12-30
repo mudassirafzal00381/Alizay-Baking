@@ -87,6 +87,7 @@ const prepareProduct = ({ flavourText, choiceText, ...form }, defaultCategory) =
       eggless: form.eggless === true,
       halal: form.halal === true,
       ownWork: form.ownWork === true,
+      bestseller: form.bestseller === true,
       featured: !!form.featured,
       isFeatured: !!form.featured
     }

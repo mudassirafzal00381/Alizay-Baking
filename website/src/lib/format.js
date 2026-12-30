@@ -23,5 +23,7 @@ export const longDate = (day) => {
   const date = new Date(`${day}T12:00:00Z`);
   return Number.isNaN(date.getTime()) ? String(day || '') : date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 };
+// "2026-12-28" -> "28 December 2026", '' when there is no day
+export const longDay = (day) => { const date = new Date(`${day}T12:00:00Z`); return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); };
 // "2026-12" -> "December 2026"
 export const monthName = (month) => new Date(`${month}-15T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });

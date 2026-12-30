@@ -25,7 +25,7 @@ const get = async (path, params, missing) => {
   const query = new URLSearchParams([...params, ['key', apiKey]]);
   const response = await fetch(`${base}/${path}?${query}`, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
   if (response.status === 404 && missing !== undefined) return missing;
-  if (!response.ok) throw new Error(`The database answered ${response.status} for ${path}`);
+  if (!response.ok) throw Object.assign(new Error(`The database answered ${response.status} for ${path}`), { status: response.status });
   return response.json();
 };
 

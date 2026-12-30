@@ -119,6 +119,33 @@ describe('reviews', () => {
   refused('a blocked customer writes a review', () => review('blocked'));
 });
 
+describe('reviews entered by the bakery', () => {
+  const REVIEW = { userName: 'Hina', comment: 'Good', source: 'Google', customerAgreed: true, isApproved: false, status: 'Pending', image: '', hasPhoto: false };
+  const enter = (person, extra) => addDoc(collection(as[person], 'reviews'), { ...REVIEW, addedBy: person, createdAt: new Date(), ...extra });
+  onlyFor('enter one', OWNERS, (db, person) => enter(person));
+  allowed('with stars, occasion, link and photo', () => enter('owner', { rating: 5, occasion: 'Eid', sourceLink: 'https://g.page/x', image: 'data:image/jpeg;base64,AAAA', hasPhoto: true }));
+  refused('approved at once', () => enter('owner', { isApproved: true, status: 'Approved' }));
+  refused('without the yes of the customer', () => enter('owner', { customerAgreed: false }));
+  refused('from an unknown source', () => enter('owner', { source: 'A friend' }));
+  refused('as if a customer with an account wrote it', () => enter('owner', { userId: 'customer', productId: 'cake' }));
+  refused('in the name of somebody else of the team', () => enter('owner', { addedBy: 'admin' }));
+  refused('a link that is a program', () => enter('owner', { sourceLink: 'javascript:alert(1)' }));
+  refused('six stars', () => enter('owner', { rating: 6 }));
+  refused('a picture from another website', () => enter('owner', { image: 'https://example.com/a.png' }));
+});
+
+describe('portfolio', () => {
+  const WORK = { title: 'Rose cake', occasion: 'Birthday', pounds: 2.5, price: 3500, image: 'data:image/jpeg;base64,AAAA', shown: true, ownWork: true };
+  onlyFor('see a published cake', PEOPLE, (db) => getDoc(doc(db, 'portfolio/shown')));
+  onlyFor('see a hidden cake', OWNERS, (db) => getDoc(doc(db, 'portfolio/hidden')));
+  onlyFor('list the published ones', PEOPLE, (db) => getDocs(query(collection(db, 'portfolio'), where('shown', '==', true))));
+  onlyFor('list all', OWNERS, (db) => all(db, 'portfolio'));
+  onlyFor('add', OWNERS, (db) => addDoc(collection(db, 'portfolio'), WORK));
+  onlyFor('change', OWNERS, (db) => updateDoc(doc(db, 'portfolio/hidden'), { title: 'New' }));
+  onlyFor('delete', OWNERS, (db) => deleteDoc(doc(db, 'portfolio/shown')));
+  for (const [name, extra] of [['somebody else\'s cake', { ownWork: false }], ['a cake without a photo', { image: '' }], ['a photo from another website', { image: 'https://example.com/a.png' }], ['a price as text', { price: 'cheap' }]]) refused(`publish ${name}`, () => addDoc(collection(as.owner, 'portfolio'), { ...WORK, ...extra }));
+});
+
 describe('favourites', () => {
   onlyFor('read', ['customer'], (db) => getDoc(doc(db, 'favorites/fav')));
   onlyFor('delete', ['customer'], (db) => deleteDoc(doc(db, 'favorites/fav')));

@@ -1,4 +1,4 @@
-const longDay = (day) => { const date = new Date(`${day}T12:00:00Z`); return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); };
+import { longDay } from '../lib/format';
 
 // Only real ones (getReviews). Without any there is no section, and nothing is claimed.
 const Reviews = ({ reviews, rating }) => (reviews.length === 0 ? null : (

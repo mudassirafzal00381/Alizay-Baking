@@ -26,6 +26,7 @@ Live website: https://alizay-baking.netlify.app
 
 - [x] **Phase 5:** enough information to decide: product page and cart (30 December 2026). The code is ready on the branch `website-phase-5`; **not online yet**, and the food facts **wait for the owner** (see "Phase 5" below)
 - [x] **Phase 6:** the cake builder as an ordering tool (30 December 2026). The code is ready on the branch `website-phase-6`; **not online yet**. The estimate is **switched off until the owner confirms the prices** (see "Phase 6" below)
+- [x] **Phase 7:** trust and design (30 December 2026). The code is ready on the branch `website-phase-7`; **not online yet**, and the real photos, texts and reviews **wait for the owner** (see "Phase 7" below)
 
 The owner has not described the later phases yet. This list is **only a proposal**.
 
@@ -305,3 +306,27 @@ No migration: every new setting and field can be missing.
 - Eleven rules were broken on purpose. Ten were noticed at once; for the eleventh (allergies reach the order) a test was added, which then failed as it should.
 - Crawler: website 70 pages and 3 test orders, app 70 screens on the small phone, admin 95 pages: no problem.
 - Not tested: real phones, sending on WhatsApp, the load test, the live website and servers.
+
+## Phase 7: trust and design
+
+### How it works now
+
+- **The main rule:** what the owner has not entered is not on the website. No section, link or page appears empty. Nothing was written for the owner.
+- **First page:** delivery area, starting price and lead time in the hero, beside the same two buttons. The price is that of the cheapest cake per lb in stock (`startingPrice` in `website/src/lib/occasions.js`), never that of a cookie. Below it: delivery strip, photos of our cakes, reviews, baker. "Our bestsellers" stands there only when the owner has ticked three products or more; until then it says "From our menu".
+- **Pages of occasions:** `/occasion/birthday`, `wedding`, `anniversary`, `baby-shower`, `eid`. Texts and drawings stand in `LANDINGS`; price, times, servings and answers come from the menu and the settings. They are in the sitemap only when they have a product or a cake.
+- **Portfolio:** database collection `portfolio`, entered on the new admin page **Our Work** (owner only). A cake can be shown only with a photo and the tick that cake and photo are the bakery's own; the database rules check this too. Website: `/our-cakes`. "Order something similar" fills in occasion, guests, weight, tiers, flavour and a note, and keeps what the visitor has typed (`website/src/lib/similar.js`).
+- **Reviews:** the owner can enter a review from Google, Facebook, Instagram, WhatsApp or from the shop (admin, Reviews). It needs its source and the customer's permission, and always waits for approval. It names its source on the website and does not count for the stars. The four old samples are never shown.
+- **About:** baker, photos, story, experience, hygiene, ingredients and events, also on the page Our Work (`settings/about`, `settings/shopfront`).
+- **Track Order:** what each status means and when the bakery confirms (`website/src/lib/tracking.js`). A number of hours is promised only when it stands in Settings.
+- **Design:** larger logo picture with the name as real text, lower pink bands, one search box, one kind of button.
+
+No migration: only new collections and fields, all of them optional. **The new `firestore.rules` must be published before the admin page can save.** Until then the website works and simply shows no portfolio.
+
+### Tests (30 December 2026)
+
+- Unit tests: functions and website 616, admin 211, app 168 passed. Rules and server in the emulators: 1135 passed. Lint, secret check, admin and website build: fine.
+- New: `tests/website/proof.test.jsx`, `tests/admin/ourWork.test.jsx`, and `similarCake` in `tests/e2e/website.js`.
+- Eighteen rules were broken on purpose. Seventeen were noticed at once; for the other one (two bestsellers must not hide the rest of the menu) the test was made stricter, and then it failed as it should.
+- Crawler: website 84 pages and 3 test orders, admin 100 pages, app 70 screens on the small phone: no problem.
+- One app test ran into its time limit once, while other tests were running. It passed on its own and in the complete run afterwards.
+- Not tested: real phones, real photos, the load test, the live website and servers.

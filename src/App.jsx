@@ -22,6 +22,7 @@ import Categories from './pages/Categories';
 import Inventory from './pages/Inventory';
 import Notifications from './pages/Notifications';
 import QuickActions from './pages/QuickActions';
+import OurWork from './pages/OurWork';
 import Search from './pages/Search';
 import BuilderOptions from './pages/BuilderOptions';
 import Login from './pages/Login';
@@ -108,6 +109,7 @@ function App() {
             <Route path="notifications" element={ownerPage(<Notifications />)} />
             <Route path="builder-options" element={ownerPage(<BuilderOptions />)} />
             <Route path="payments" element={ownerPage(<Payments />)} />
+            <Route path="our-work" element={ownerPage(<OurWork />)} />
             <Route path="settings" element={ownerPage(<Settings />)} />
             <Route path="*" element={<NotFound />} />
           </Route>

@@ -63,6 +63,9 @@ export const DOCS = {
   'notifications/n2': { userId: 'all', title: 'Sale', body: 'Everything 10% off', type: 'promo', createdAt: ago(1) },
   'reviews/r1': { userId: 'customer', userName: 'Sara Khan', productId: 'cake', productName: 'Truffle Cake', rating: 5, comment: 'Great', isApproved: true, status: 'Approved', createdAt: ago(5) },
   'reviews/r2': { userId: 'customer', userName: 'Sara Khan', rating: 4, comment: 'Good', isApproved: false },
+  'reviews/r3': { userName: 'Hina', comment: 'Lovely', occasion: 'Eid', source: 'Google', sourceLink: 'https://g.page/example', image: PIXEL, hasPhoto: true, customerAgreed: true, addedBy: 'owner', isApproved: false, status: 'Pending', createdAt: ago(1) },
+  'portfolio/w1': { title: 'Rose cake', occasion: 'Birthday', pounds: 3, serves: 15, price: 4500, tiers: 1, flavour: 'Vanilla', atEvent: true, ownWork: true, shown: true, image: PIXEL, createdAt: ago(3) },
+  'portfolio/w2': { title: 'Draft', occasion: '', shown: false, ownWork: false, image: '', createdAt: ago(2) },
   'users/customer/addresses/a1': { fullName: 'Sara Khan', phone: '03001234567', address: 'House 1', city: 'Lahore', createdAt: ago(2) },
   'favorites/f1': { userId: 'customer', productId: 'cake', createdAt: ago(2) },
 };

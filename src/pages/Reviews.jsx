@@ -1,7 +1,11 @@
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { collection, getDocs, doc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { useSaveMutation } from '../utils/useSaveMutation';
+import AddReview from '../components/AddReview';
+import { useAccess } from '../context/access';
+import { isRealReview } from '../../customer-app/src/utils/ourWork.js';
 import { Star, CheckCircle, XCircle, Loader2 } from 'lucide-react';
 
 const fetchReviews = async () => {
@@ -24,6 +28,8 @@ const updateReviewStatus = async ({ reviewId, status, reports }) => {
 
 const Reviews = () => {
   const queryClient = useQueryClient();
+  const { isOwner } = useAccess();
+  const [adding, setAdding] = useState(false);
 
   const { data: reviews = [], isLoading, isError } = useQuery({
     queryKey: ['reviews'],
@@ -45,10 +51,12 @@ const Reviews = () => {
 
   return (
     <div className="animate-fade-in">
-      <div className="page-header" style={{ marginBottom: '2rem' }}>
+      <div className="page-header" style={{ flexWrap: 'wrap', gap: '1rem', marginBottom: '2rem' }}>
         <h1 style={{ fontSize: '1.75rem' }}>Reviews & Ratings</h1>
         <p style={{ color: 'var(--color-text-muted)' }}>Moderate customer reviews for your products.</p>
+        {isOwner && <button className="btn btn-primary" onClick={() => setAdding(true)}>Add a Review from Google or WhatsApp</button>}
       </div>
+      {adding && <AddReview onClose={() => setAdding(false)} onSaved={() => { setAdding(false); queryClient.invalidateQueries({ queryKey: ['reviews'] }); }} />}
       <div className="glass" style={{ padding: '1rem', overflowX: 'auto' }}>
         {isLoading ? (
           <div style={{ display: 'flex', justifyContent: 'center', padding: '3rem' }}>
@@ -74,15 +82,15 @@ const Reviews = () => {
               {reviews.map((rev, i) => (
                 <tr key={rev.id || i}>
                   <td style={{ fontWeight: '600' }}>{rev.userName || 'Guest'}</td>
-                  <td>{rev.productName || 'Unknown Product'}</td>
+                  <td>{rev.productName || (rev.addedBy ? [`From ${rev.source}`, rev.occasion].filter(Boolean).join(', ') : 'Unknown Product')}</td>
                   <td>
-                    <div style={{ display: 'flex', color: '#f59e0b' }}>
+                    {rev.addedBy && !rev.rating ? 'No stars given' : <div style={{ display: 'flex', color: '#f59e0b' }}>
                       {[...Array(5)].map((_, index) => (
                         <Star key={index} size={16} fill={index < (rev.rating || 0) ? 'currentColor' : 'none'} />
                       ))}
-                    </div>
+                    </div>}
                   </td>
-                  <td style={{ maxWidth: '300px', fontStyle: 'italic', color: 'var(--color-text-muted)' }}>{rev.comment ? `"${rev.comment}"` : 'No comment'}</td>
+                  <td style={{ maxWidth: '300px', fontStyle: 'italic', color: 'var(--color-text-muted)' }}>{rev.comment ? `"${rev.comment}"` : 'No comment'}{rev.addedBy && rev.image && <img src={rev.image} alt={`Photo from ${rev.userName}`} style={{ display: 'block', width: '80px', height: '80px', objectFit: 'cover', borderRadius: '8px', marginTop: '6px' }} />}</td>
                   <td>
                     <span style={{ 
                       padding: '4px 8px', borderRadius: '4px', fontSize: '0.85rem',
@@ -91,6 +99,7 @@ const Reviews = () => {
                     }}>
                       {getStatus(rev)}
                     </span>
+                    {!isRealReview(rev) && <div style={{ marginTop: '6px', fontSize: '0.85rem' }}>Sample, never on the website</div>}
                     {rev.reports > 0 && <div style={{ marginTop: '6px', color: '#b91c1c', fontSize: '0.85rem', fontWeight: 600 }}>🚩 Reported by {rev.reports}</div>}
                   </td>
                   <td>

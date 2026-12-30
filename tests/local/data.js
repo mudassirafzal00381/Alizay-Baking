@@ -1,9 +1,11 @@
 // Fills the emulator on this computer with example accounts and data.
+import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, setDoc } from 'firebase/firestore';
 import { PORTS, PROJECTS } from '../../src/firebase/environments.js';
 import { DOCS } from '../e2e/seed.js';
 
+const TILE = `data:image/png;base64,${readFileSync(new URL('../../customer-app/assets/categories/chocolate_cake.png', import.meta.url)).toString('base64')}`;
 const day = (offset) => new Date(Date.now() + 5 * 3600000 + offset * 86400000).toISOString().slice(0, 10); // in Pakistan
 const projectId = PROJECTS.local.projectId;
 // Shop details and products with photos, so that the website looks like a real one
@@ -24,6 +26,12 @@ const EXAMPLE_SHOP = {
   ...Object.fromEntries(['Wedding', 'Engagement', 'Anniversary', 'Eid', 'Corporate'].map((label) => [`quick_actions/${label.toLowerCase()}`, { label, emoji: '🎂', category: 'Birthday Cakes', status: 'Active' }])), // Corporate has no product
   'reviews/real': { userId: 'customer', userName: 'Sara Khan', productId: 'chocolate', productName: 'Chocolate Truffle Cake', rating: 4, comment: 'Soft and fresh.', isApproved: true, status: 'Approved' },
   'reviews/sample': { userName: 'Nobody', productId: 'royal', rating: 5, comment: 'A sample without a customer.', isApproved: true, status: 'Approved' },
+  'reviews/google': { userName: 'Example Guest', comment: 'The cake looked like the picture and everybody liked it.', occasion: 'Birthday', source: 'Google', sourceLink: 'https://maps.app.goo.gl/Example1', rating: 5, image: TILE, hasPhoto: true, addedBy: 'owner', customerAgreed: true, isApproved: true, status: 'Approved', createdAt: new Date('2026-12-01') },
+  'reviews/waiting': { userName: 'Waiting Guest', comment: 'Not approved yet.', source: 'WhatsApp', addedBy: 'owner', customerAgreed: true, isApproved: false, status: 'Pending' },
+  'settings/about': { name: 'Example Baker', image: TILE, hasPhoto: true, story: 'An example story, only in the emulator.', experience: 'Example experience.', hygiene: 'Example of hygiene.' },
+  'settings/shopfront': { image: TILE, hasPhoto: true, alt: 'Example shop' },
+  ...Object.fromEntries([['Birthday', 'Pink cake with roses', 3], ['Birthday', 'Chocolate drip cake', 2], ['Wedding', 'White cake in three tiers', 25], ['Anniversary', 'Heart cake', 2], ['Eid', 'Eid cake with stars', 4], ['Baby Shower', 'Blue baby cake', 3]].map(([occasion, title, pounds], i) => [`portfolio/w${i}`, { title, occasion, pounds, serves: pounds * 5, price: pounds * 1500, tiers: pounds > 12 ? 3 : 1, flavour: i === 1 ? 'Chocolate' : '', atEvent: i < 5, ownWork: true, shown: true, image: TILE, createdAt: new Date(2026, 10, 20 - i) }])),
+  'portfolio/hidden': { title: 'Hidden cake', occasion: 'Birthday', pounds: 1, shown: false, ownWork: false, image: TILE },
   'products/donut': { name: 'Pink Glazed Donut', category: 'Donuts', price: 180, stock: 0, image: 'pink_donut' },
 };
 // Test accounts of the emulator only

@@ -20,7 +20,7 @@ export const bakeryData = (settings) => ({
     '@type': 'OpeningHoursSpecification', opens: settings.openTime, closes: settings.closeTime,
     dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
   } } : {}),
-  ...([settings.instagram, settings.facebook].some(Boolean) ? { sameAs: [settings.instagram, settings.facebook].filter(Boolean) } : {}),
+  ...([settings.instagram, settings.facebook, settings.googleLink].some(Boolean) ? { sameAs: [settings.instagram, settings.facebook, settings.googleLink].filter(Boolean) } : {}),
 });
 
 export const productData = (product) => ({

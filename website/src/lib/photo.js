@@ -5,6 +5,8 @@ import path from 'node:path';
 import { getDocument } from './firestore.js';
 
 const COLLECTIONS = ['products', 'categories', 'homeSliders'];
+// Shown only with a real photo, never with a tile. Of the settings only these two are pictures.
+const PROOF = { portfolio: /./, reviews: /./, settings: /^(about|shopfront)$/ };
 const PICTURE = /^data:(image\/(?:png|jpeg|webp|gif|avif));base64,([A-Za-z0-9+/=\s]+)$/; // no SVG: it can contain code
 const TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'];
 const MAX_BYTES = 8000000;
@@ -34,13 +36,16 @@ const download = async (address) => {
 
 // null when there is no such product; a tile when it has no photo yet
 export const loadPhoto = async (collection, id) => {
-  if (!COLLECTIONS.includes(collection) || !/^[\w-]{1,128}$/.test(id)) return null;
-  const found = await getDocument(`${collection}/${id}`, ['image']);
+  const proof = Object.hasOwn(PROOF, collection) && PROOF[collection].test(id);
+  if (!(COLLECTIONS.includes(collection) || proof) || !/^[\w-]{1,128}$/.test(id)) return null;
+  // Hidden cakes and reviews that wait: the rules refuse them, and for a visitor they do not exist
+  const found = await getDocument(`${collection}/${id}`, ['image']).catch((error) => { if (proof && error.status === 403) return null; throw error; });
   if (!found) return null;
   const image = typeof found.image === 'string' ? found.image : '';
   const saved = PICTURE.exec(image.replace('image/jpg;', 'image/jpeg;'));
   if (saved) return { type: saved[1], body: Buffer.from(saved[2], 'base64') };
   if (STORAGE.test(image)) return download(image);
+  if (proof) return null;
   const name = image.length < 300 && BUILT_IN[collection]?.find((item) => image.includes(item));
   return asset(name ? `${collection}/${name}.png` : collection === 'products' ? SOON : NO_PHOTO);
 };

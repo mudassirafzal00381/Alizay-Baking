@@ -35,13 +35,14 @@ beforeEach(() => {
     asked.push(url);
     // Reviews are asked for with a query, because the rules only give out approved ones
     if (url.pathname.endsWith(':runQuery')) {
-      const { select, where } = JSON.parse(options.body).structuredQuery;
-      const rows = Object.entries(docs).filter(([key, data]) => key.startsWith('reviews/') && data[where.fieldFilter.field.fieldPath] === where.fieldFilter.value.booleanValue);
+      const { select, where, from } = JSON.parse(options.body).structuredQuery;
+      const rows = Object.entries(docs).filter(([key, data]) => key.startsWith(`${from[0].collectionId}/`) && data[where.fieldFilter.field.fieldPath] === where.fieldFilter.value.booleanValue);
       return Response.json([{ readTime: UPDATED }, ...rows.map(([key, data]) => ({ document: { name: `x/${key}`, updateTime: UPDATED, fields: fieldsOf(Object.fromEntries(select.fields.map(({ fieldPath }) => [fieldPath, data[fieldPath] ?? null]))) } }))]);
     }
     const path = url.pathname.split('/documents/')[1];
     const wanted = url.searchParams.getAll('mask.fieldPaths');
     const toDoc = ([key, data]) => ({ name: `x/${key}`, updateTime: UPDATED, fields: fieldsOf(Object.fromEntries(Object.entries(data).filter(([field]) => wanted.includes(field)))) });
+    if (path.includes('/') && docs[path] && (docs[path].shown === false || docs[path].isApproved === false)) return new Response('', { status: 403 }); // the rules
     if (path.includes('/')) return docs[path] ? Response.json(toDoc([path, docs[path]])) : new Response('', { status: 404 });
     const all = Object.entries(docs).filter(([key]) => key.startsWith(`${path}/`));
     const start = Number(url.searchParams.get('pageToken') || 0);

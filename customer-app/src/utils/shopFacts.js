@@ -28,6 +28,8 @@ export const shopMapLink = ({ mapsLink, address } = {}) => (/^https:\/\//.test(m
 const plainAreas = (settings) => String(settings?.deliveryAreas || '').split(/[\n,]/).map((area) => area.trim()).filter(Boolean);
 export const areaNames = (settings) => (areasOf(settings).length > 0 ? areasOf(settings).map(({ name }) => name) : plainAreas(settings));
 export const whereWords = (settings) => (areaNames(settings).length > 0 ? `We deliver to: ${areaNames(settings).join(', ')}.` : `We deliver everywhere in ${FACTS.area}.`);
+// Short, for the first page: "Muzaffargarh", or the one or two areas the bakery has entered
+export const placeWords = (settings) => { const names = areaNames(settings); return names.length === 1 || names.length === 2 ? names.join(' and ') : FACTS.area; };
 export const OUTSIDE = 'Somewhere else? Please ask us on WhatsApp before you order. Without our yes we cannot deliver there, but you can always collect your order.';
 export const VENUE = 'Yes, we bring your cake to the hall or venue, at the normal delivery charge of the place. We do not set it up or decorate there: please have somebody ready who receives it, and a flat, cool table.';
 

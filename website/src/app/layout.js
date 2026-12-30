@@ -39,7 +39,7 @@ const RootLayout = async ({ children }) => {
         <TestBanner />
         <Header offers={offers} />
         <main id="main">{children}</main>
-        <Footer settings={settings} offers={offers} />
+        <Footer settings={settings} offers={offers} works={shop.works.length > 0} />
         <BottomBar whatsapp={whatsappLink(settings, 'Assalam o Alaikum, I have a question about an order.')} />
         <Campaign />
         <CountStep step="visit" />

@@ -1,14 +1,16 @@
 import Link from 'next/link';
+import { LANDINGS, landingPath } from '../lib/occasions';
 import { openingTimes, socialLinks, telLink, whatsappLink } from '../lib/contact';
 
 const webLink = (link) => (/^https?:\/\//.test(link || '') ? link : '');
 const PAGES = [
-  ['Order', [['/menu', 'Menu'], ['/offers', 'Offers'], ['/custom-cake', 'Custom cakes'], ['/track', 'Track order'], ['/delivery', 'Delivery areas and charges']]],
+  ['Order', [['/menu', 'Menu'], ['/offers', 'Offers'], ['/custom-cake', 'Custom cakes'], ['/our-cakes', 'Our cakes'], ['/track', 'Track order'], ['/delivery', 'Delivery areas and charges']]],
+  ['Occasions', LANDINGS.map(({ name, title }) => [landingPath(name), title])],
   ['Help', [['/faq', 'Questions'], ['/contact', 'Contact'], ['/about', 'About us'], ['/refunds', 'Refund and cancellation']]],
   ['Rules', [['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/delete-account', 'Delete account']]],
 ];
 
-const Footer = ({ settings, offers }) => {
+const Footer = ({ settings, offers, works }) => {
   const times = openingTimes(settings);
   const whatsapp = whatsappLink(settings);
   const social = socialLinks(settings);
@@ -30,7 +32,7 @@ const Footer = ({ settings, offers }) => {
         {whatsapp && <a className="whatsapp" href={whatsapp} target="_blank" rel="noopener">Ask on WhatsApp</a>}
       </div>
       {PAGES.map(([name, links]) => (
-        <nav key={name} aria-label={name}><h3>{name}</h3><ul>{links.filter(([href]) => offers || href !== '/offers').map(([href, label]) => <li key={href}><Link href={href} prefetch={false}>{label}</Link></li>)}</ul></nav>
+        <nav key={name} aria-label={name}><h3>{name}</h3><ul>{links.filter(([href]) => (offers || href !== '/offers') && (works || href !== '/our-cakes')).map(([href, label]) => <li key={href}><Link href={href} prefetch={false}>{label}</Link></li>)}</ul></nav>
       ))}
       {social.length > 0 && (
         <p className="elsewhere">

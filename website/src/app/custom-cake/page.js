@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import Link from 'next/link';
 import CustomCakeForm from '../../components/CustomCakeForm';
 import { depositWords, replyTimes } from '../../../../customer-app/src/utils/shopFacts.js';
 import { customWords } from '../../../../customer-app/src/utils/shopWords.js';
@@ -11,10 +12,10 @@ import { pageInfo } from '../../lib/site';
 export const metadata = pageInfo({ title: 'Custom cakes', path: '/custom-cake', description: 'Send a picture, the date and your wishes. You get a price before you decide.' });
 
 const CustomCake = async () => {
-  const { products, categories, occasions, settings } = await getShop();
+  const { products, categories, occasions, settings, works } = await getShop();
   const questions = await getQuestions(categories.length > 0 ? categories.map(({ name }) => ({ name })) : [{ name: 'Custom Cake' }]);
   // Only what the owner has marked as really made here, and only a promise the owner has entered
-  const examples = products.filter((item) => item.ownWork).slice(0, 6);
+  const examples = [...works.map(({ id, title, photo }) => ({ id: `work-${id}`, name: title, photo, photoAlt: `${title}, made by us` })), ...products.filter((item) => item.ownWork)].slice(0, 6);
   const within = Number(settings.replyWithin);
   const reply = within > 0 ? `We reply within ${within} ${within === 1 ? 'hour' : 'hours'}, from ${replyTimes(settings)}.` : '';
   const contact = String(settings.eventContact || '').trim();
@@ -32,6 +33,7 @@ const CustomCake = async () => {
         <aside className="examples">
           <h2>Cakes we have made</h2>
           <ul>{examples.map((item) => <li key={item.id}><Image src={item.photo} alt={item.photoAlt} width={320} height={320} sizes="(max-width: 1000px) 45vw, 170px" /><span>{item.name}</span></li>)}</ul>
+          {works.length > 0 && <Link className="more" href="/our-cakes">See all our cakes</Link>}
         </aside>
       )}
     </div>

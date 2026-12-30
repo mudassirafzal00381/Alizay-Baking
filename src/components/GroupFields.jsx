@@ -19,6 +19,10 @@ const GroupFields = ({ product, names, onChange }) => {
         <span style={hint}>Then it is shown as an example beside the custom cake form on the website.</span>
       </div>
       <div className="form-group">
+        <label style={checkRow}><input type="checkbox" style={{ width: 'auto' }} checked={product.bestseller === true} onChange={(e) => onChange({ ...product, bestseller: e.target.checked })} />This is one of the products we really sell most</label>
+        <span style={hint}>From three products on, the first page of the website shows them as "Our bestsellers".</span>
+      </div>
+      <div className="form-group">
         <label>Occasions (Optional)</label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px' }}>
           {all.map((name) => <label key={name} style={checkRow}><input type="checkbox" style={{ width: 'auto' }} checked={has(name)} onChange={(e) => save(e.target.checked ? all.filter((one) => has(one) || one === name) : chosen.filter((one) => !sameName(one, name)))} />{name}</label>)}

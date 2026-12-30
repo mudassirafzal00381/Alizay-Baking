@@ -10,7 +10,7 @@ import Field from './Field';
 import Money from './Money';
 import Progress from './Progress';
 
-const TrackForm = ({ number, whatsapp }) => {
+const TrackForm = ({ number, whatsapp, answer }) => {
   const ready = useReady();
   const [form, setForm] = useState({ number, phone: '' });
   const [problems, setProblems] = useState({});
@@ -45,7 +45,7 @@ const TrackForm = ({ number, whatsapp }) => {
         {order && (
           <section className="found">
             <h2>Order {order.orderNumber}</h2>
-            <Progress order={order} />
+            <Progress order={order} answer={answer} />
             <ul className="short">{order.items.map((item, index) => <li key={index}><span>{item.quantity} x {item.name} <small>{item.size}</small></span></li>)}</ul>
             <dl className="bill">
               {order.deliveryDate && <div><dt>{order.fulfillmentType === 'pickup' ? 'You collect it' : 'Date'}</dt><dd>{longDate(order.deliveryDate)}{order.deliveryTime && `, ${order.deliveryTime}`}</dd></div>}

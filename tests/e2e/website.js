@@ -106,7 +106,7 @@ await runJobs(desktop, pages.map((url) => ({ place: `desktop ${url}`, url })), (
 
 // The smallest phone: nothing wider than the screen, and no word of the top menu broken in two
 const tiny = await newTab({ width: 320, height: 640 });
-for (const url of ['/', '/menu', '/product/chocolate-truffle-cake--chocolate', '/custom-cake', '/cart', '/checkout']) {
+for (const url of ['/', '/menu', '/occasion/wedding', '/our-cakes', '/about', '/track', '/product/chocolate-truffle-cake--chocolate', '/custom-cake', '/cart', '/checkout']) {
   tiny.place = `small phone ${url}`;
   await open(tiny, url);
   await checkPage(tiny);
@@ -143,7 +143,7 @@ const BUTTONS = '#main button:not([disabled]), #main summary';
 const kinds = new Set();
 const clicks = [];
 for (const url of pages) {
-  const kind = url.replace(/\?.*/, '').replace(/^\/(product|category)\/.*/, '/$1'); // one product stands for all
+  const kind = url.replace(/\?.*/, '').replace(/^\/(product|category|occasion)\/.*/, '/$1'); // one product stands for all
   if (kinds.has(kind)) continue;
   kinds.add(kind);
   phoneTab.place = `phone ${url}`;
@@ -201,6 +201,9 @@ const findInMenu = async (tab) => {
   };
   await open(tab, '/');
   await page.locator('.kinds').getByRole('link', { name: 'Birthday' }).click();
+  await page.getByRole('heading', { level: 1, name: /Birthday cakes/ }).waitFor();
+  if (await page.getByText('Hidden cake').count()) report(tab.place, 'A hidden cake can be seen');
+  await open(tab, '/menu?occasion=Birthday');
   await wanted('occasion', 3);
   const filters = page.locator('.filters');
   if (await filters.locator('summary').isVisible()) await filters.locator('summary').click();
@@ -366,6 +369,24 @@ const customerOrder = async (tab) => {
   await page.getByText('Use the same email and password').waitFor();
 };
 
+// From a picture of an earlier cake to the filled-in form
+const similarCake = async (tab) => {
+  const { page } = tab;
+  await open(tab, '/our-cakes?occasion=wedding');
+  if (await page.locator('.works > li').count() !== 1) report(tab.place, 'The choice of an occasion shows other cakes');
+  await page.getByRole('link', { name: /Order something similar/ }).click();
+  await page.getByLabel('Occasion', { exact: true }).waitFor();
+  if (await page.getByLabel('Occasion', { exact: true }).inputValue() !== 'Wedding') report(tab.place, 'The occasion is not filled in');
+  await page.locator('#main form:not([role=search]) input[type=date]').first().fill(new Date(Date.now() + 9 * 86400000).toISOString().slice(0, 10));
+  await page.getByLabel('Time').selectOption({ index: 1 });
+  await page.getByRole('button', { name: 'Next' }).click();
+  const value = await page.getByLabel('Weight in lb', { exact: true }).inputValue();
+  if (value !== '25') report(tab.place, `The weight is "${value}" and not 25`);
+  for (const [path, status] of [['/occasion/halloween', 404], ['/photo/portfolio/w0', 200], ['/photo/portfolio/hidden', 404], ['/photo/reviews/waiting', 404], ['/photo/settings/global', 404]]) {
+    const got = (await fetch(base + path)).status;
+    if (got !== status) report(path, `answers ${got}, not ${status}`);
+  }
+};
 const customRequest = async (tab) => {
   const { page } = tab;
   await open(tab, '/');
@@ -379,12 +400,12 @@ const customRequest = async (tab) => {
   await page.getByRole('link', { name: 'Ask for this cake' }).click();
   const next = async (heading) => { await page.getByRole('button', { name: 'Next' }).click(); await page.getByRole('heading', { level: 2, name: heading }).waitFor(); await checkPage(tab); await shots(page, `cake${heading.source.replace(/\W+/g, '-')}`); };
   const expectValue = async (label, value) => { const found = await page.getByLabel(label, { exact: true }).inputValue(); if (found !== value) report(tab.place, `${label} is "${found}" and not "${value}"`); };
-  await page.getByLabel('Occasion').waitFor();
+  await page.getByLabel('Occasion', { exact: true }).waitFor();
   await expectValue('Date', inFourDays);
   await page.getByRole('button', { name: 'Next' }).click();
   await page.getByText('Please choose an occasion.').waitFor();
   await checkPage(tab);
-  await page.getByLabel('Occasion').selectOption('Eid');
+  await page.getByLabel('Occasion', { exact: true }).selectOption('Eid');
   await page.getByLabel('Time').selectOption({ index: 1 });
   await next(/Guests and size/);
   for (const [guests, pounds] of [['9', '2'], ['17', '3.5'], ['200', '40'], ['35', '7']]) {
@@ -485,7 +506,7 @@ const contactForm = async (tab) => {
   await checkPage(tab);
 };
 
-await Promise.all([['guest order', guestOrder, PHONE], ['menu filters', findInMenu, PHONE], ['menu filters on a computer', findInMenu, DESKTOP], ['contact form', contactForm, PHONE], ['delete account', deleting, PHONE], ['customer order', customerOrder, DESKTOP], ['custom cake', customRequest, PHONE]].map(async ([name, job, viewport]) => {
+await Promise.all([['guest order', guestOrder, PHONE], ['menu filters', findInMenu, PHONE], ['menu filters on a computer', findInMenu, DESKTOP], ['contact form', contactForm, PHONE], ['delete account', deleting, PHONE], ['customer order', customerOrder, DESKTOP], ['custom cake', customRequest, PHONE], ['similar cake', similarCake, PHONE]].map(async ([name, job, viewport]) => {
   const tab = await newTab(viewport, wrongTries);
   tab.place = name;
   try { await job(tab); } catch (error) {

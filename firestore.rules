@@ -110,6 +110,19 @@ service cloud.firestore {
     match /banners/{id}       { allow read: if true; allow write: if isOwner(); }
     match /settings/{id}      { allow read: if true; allow write: if isOwner(); }
     match /builderConfig/{id} { allow read: if true; allow write: if isOwner(); }
+    // Cakes the bakery has made. A hidden one is not finished yet and is nobody else's business.
+    match /portfolio/{id} {
+      function workIsFine() {
+        let data = request.resource.data;
+        return data.title is string && data.title.size() > 0 && data.title.size() <= 100
+          && data.occasion is string && data.occasion.size() <= 50 && short(data, 'flavour', 100)
+          && data.get('pounds', 0) is number && data.get('serves', 0) is number && data.get('price', 0) is number && data.get('tiers', 0) is number
+          && data.shown is bool && isPhoto(data.image) && (data.shown == false || (data.image != '' && data.ownWork == true));
+      }
+      allow read: if resource.data.shown == true || isOwner();
+      allow create, update: if isOwner() && workIsFine();
+      allow delete: if isOwner();
+    }
 
     match /inventory/{id} {
       allow read, create, update: if isStaff();
@@ -266,6 +279,23 @@ service cloud.firestore {
     }
 
     match /reviews/{id} {
+      // A review from Google, WhatsApp and so on, typed in by the owner. It says who entered it and
+      // where it was written, never has a customer's account, and still has to be approved.
+      function bakeryEntersReview() {
+        let data = request.resource.data;
+        return isOwner()
+          && data.keys().hasOnly(['userName', 'comment', 'occasion', 'rating', 'source', 'sourceLink', 'image', 'hasPhoto', 'customerAgreed', 'addedBy', 'isApproved', 'status', 'createdAt'])
+          && data.addedBy == request.auth.uid
+          && data.source in ['Google', 'Facebook', 'Instagram', 'WhatsApp', 'In person']
+          && data.customerAgreed == true
+          && data.userName is string && data.userName.size() > 0 && data.userName.size() <= 100
+          && data.comment is string && data.comment.size() > 0 && data.comment.size() <= 3000
+          && short(data, 'occasion', 50) && short(data, 'sourceLink', 500)
+          && (data.get('sourceLink', '') == '' || data.sourceLink.matches('^https://.*'))
+          && isPhoto(data.get('image', ''))
+          && (!('rating' in data) || (data.rating is int && data.rating >= 1 && data.rating <= 5))
+          && data.isApproved == false && data.status == 'Pending';
+      }
       allow read: if resource.data.isApproved == true || isStaff();
       allow create: if active() && calm()
         && request.resource.data.userId == request.auth.uid
@@ -277,7 +307,8 @@ service cloud.firestore {
         && request.resource.data.get('status', 'Pending') == 'Pending'
         && request.resource.data.rating is number
         && request.resource.data.rating >= 1
-        && request.resource.data.rating <= 5;
+        && request.resource.data.rating <= 5
+        || bakeryEntersReview();
       // Shown or hidden, but never rewritten: that would be a false review
       // `reports` is counted by the server (reviews.js); staff can only set it back after looking
       allow update: if isStaff() && changed().hasOnly(['status', 'isApproved', 'reports'])

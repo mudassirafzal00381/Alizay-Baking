@@ -15,7 +15,7 @@ export const telLink = (phone) => { const number = international(phone); return 
 
 export { clock, openingTimes };
 const webLink = (link) => (/^https?:\/\//.test(link || '') ? link : '');
-export const socialLinks = (settings) => [['Instagram', webLink(settings.instagram)], ['Facebook', webLink(settings.facebook)]].filter(([, link]) => link);
+export const socialLinks = (settings) => [['Instagram', webLink(settings.instagram)], ['Facebook', webLink(settings.facebook)], ['Google', webLink(settings.googleLink)]].filter(([, link]) => link);
 export const isTime = (time) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(time || ''));
 
 // Areas with their own charges come first; the plain list is from before Stage 7

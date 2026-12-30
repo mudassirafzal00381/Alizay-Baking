@@ -37,7 +37,7 @@ const Menu = async ({ searchParams }) => {
         {!filtered && types.length > 0 && <ul className="chips">{types.map((item) => <li key={item.id}><Link href={categoryPath(item)} prefetch={false}>{item.name}</Link></li>)}</ul>}
       </div>
       <div className="band">
-        <div className="found">
+        <div className="chosen">
           <p role="status">{found.length} {found.length === 1 ? 'product' : 'products'}</p>
           {chips.length > 0 && (
             <ul className="chips" aria-label="Your filters">
