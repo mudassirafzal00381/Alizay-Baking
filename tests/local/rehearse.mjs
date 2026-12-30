@@ -16,23 +16,20 @@ await addDocs(sample);
 const run = (...args) => execFileSync('node', ['tools/catalog/fix.js', ...args], { encoding: 'utf8' });
 const text = (menu) => JSON.stringify(Object.entries(menu).sort().map(([path, data]) => [path, Object.entries(data).sort()]));
 
-const before = await read(local);
-const file = /Backup: (\S+)/.exec(run('apply', 'local'))[1];
-const after = await read(local);
-assert.notEqual(text(after), text(before));
-for (const path of Object.keys(before)) for (const key of ['price', 'discount']) assert.deepEqual(after[path][key], before[path][key], path);
-run('undo', 'local', file);
-assert.equal(text(await read(local)), text(before));
-console.log('undo gives exactly the old menu back');
-run('apply', 'local');
-// Phase 4: type, occasions and flavours
-const phase1 = await read(local);
-const second = /Backup: (\S+)/.exec(run('apply', 'local', 'occasions'))[1];
-for (const [path, data] of Object.entries(await read(local))) if (phase1[path]) assert.deepEqual([data.price, data.discount], [phase1[path].price, phase1[path].discount], path);
-run('undo', 'local', second);
-assert.equal(text(await read(local)), text(phase1));
-console.log('undo of the occasions gives exactly the menu before back');
-run('apply', 'local', 'occasions');
-console.log(run('plan', 'local', 'occasions').trim().split('\n').pop());
-console.log(run('plan', 'local').trim().split('\n').pop());
+// The menu, then type and occasions, then our own cakes. A step that is done online already changes nothing here.
+for (const step of ['', 'occasions', 'photos']) {
+  const words = step ? [step] : [];
+  const before = await read(local);
+  const file = /Backup: (\S+)/.exec(run('apply', 'local', ...words))?.[1];
+  const after = await read(local);
+  if (file) {
+    assert.notEqual(text(after), text(before));
+    for (const path of Object.keys(before)) for (const key of ['price', 'discount']) assert.deepEqual(after[path][key], before[path][key], path);
+    const back = run('undo', 'local', file);
+    if (step === 'photos') assert.equal(back.match(/removed again/g).length, 11);
+    assert.equal(text(await read(local)), text(before));
+    run('apply', 'local', ...words);
+  }
+  console.log(`${step || 'menu'}: ${file ? 'undo gives exactly the menu before back' : 'nothing to change'}; now ${run('plan', 'local', ...words).trim().split('\n').pop()}`);
+}
 await Promise.all(getApps().map((app) => deleteApp(app)));

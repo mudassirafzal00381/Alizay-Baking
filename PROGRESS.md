@@ -413,3 +413,14 @@ Asked for by the owner: be found in Google in Muzaffargarh, links to Facebook, I
 - **Stays:** Netlify's free server is in Ohio, so the first answer in Pakistan took 0.7 to 1.2 s. Another region needs a paid plan.
 - Position in Google cannot be promised or tested here. Google Business Profile and Search Console need the owner.
 - **Tests:** 1007 unit tests, admin 100 pages, website 84 pages with 3 test orders, app 70 screens: no problem. Six rules broken on purpose were all noticed. The database rules did not change and were not run again. Not tested: the live website, real phones.
+
+## Real photos of our own cakes (31 December 2026, branch `website-real-photos`)
+
+Asked for by the owner: take the real pictures from Instagram, new background, sharper, the best ones everywhere.
+
+- **Photos:** 11 cakes from the bakery's Instagram page, cut out and edited on this computer, nothing sent to a service. Only background, light and sharpness changed; the cakes are as baked. Where the name of a customer stood on the board, the board was left out. Files: `tools/catalog/photos/`, list: `tools/catalog/works.js`.
+- **Into the database:** `npm run catalog -- plan|apply|undo staging photos` adds 11 cakes to Our Work and a photo to three products whose words fit (Teddy Bear, Vintage Heart, Romantic Heart). Backup and undo as before. Weight and price are not known, so they are not shown.
+- **Website:** with three or more own cakes the drawings at the top of the first page become photos; pictures of the occasions and the top of their pages take our own cake first; "Our cakes" speaks of a price paid only when there is one; `share.jpg` shows a real cake.
+- **Stays:** the other products keep their older pictures; seven still have none.
+- **Tests:** rules and server 1135 passed. Unit tests passed; 40 in the app and admin first ran out of time on a computer short of memory and passed when repeated alone. Apply, undo and apply again rehearsed in the emulator. Five rules broken on purpose were all noticed.
+- **Found:** the online copy still had the security rules of 27 December, without the portfolio. They must be published before the photos.

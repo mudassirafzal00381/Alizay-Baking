@@ -19,7 +19,7 @@ const OurCakes = async ({ searchParams }) => {
     <>
       <div className="head">
         <h1>Cakes we have made</h1>
-        <p className="lead">Every photo is our own work. The price is what that cake cost: yours depends on its weight and design, and you get it before anything is baked.</p>
+        <p className="lead">Every photo is our own work. {works.some(({ price }) => price > 0) ? 'The price is what that cake cost: yours depends' : 'The price depends'} on its weight and design, and you get it before anything is baked.</p>
         {names.length > 1 && <ul className="chips">{[['All', '/our-cakes', !chosen], ...names.map((name) => [name, `/our-cakes?occasion=${encodeURIComponent(name)}`, name === chosen])].map(([name, path, now]) => <li key={name}><Link href={path} prefetch={false} aria-current={now ? 'page' : undefined}>{name}</Link></li>)}</ul>}
       </div>
       <div className="band"><h2 className="unseen">Photos</h2><Works works={chosen ? worksFor(chosen, works) : works} /></div>

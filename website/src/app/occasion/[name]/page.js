@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { placeWords, VENUE } from '../../../../../customer-app/src/utils/shopFacts.js';
@@ -52,7 +53,7 @@ const Occasion = async ({ params }) => {
             {whatsapp && <a className="second" href={whatsapp} target="_blank" rel="noopener">Ask on WhatsApp</a>}
           </div>
         </div>
-        <CakeDrawing {...landing.drawing} />
+        {works.length > 0 ? <Image className="own" src={works[0].photo} alt={`${works[0].title}, made by us`} width={800} height={800} sizes="(max-width: 800px) 240px, 340px" preload /> : <CakeDrawing {...landing.drawing} />}
       </div>
 
       {works.length > 0 && <section className="band"><h2>{landing.title} we have made</h2><Works works={works.slice(0, 6)} /><Link className="more" href="/our-cakes">See all our cakes</Link></section>}

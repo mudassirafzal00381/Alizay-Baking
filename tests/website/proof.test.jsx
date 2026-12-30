@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadPhoto } from '../../website/src/lib/photo.js';
 import { LANDINGS, leadWordsFor, productsFor, questionsAbout, servingsGuide, startingPrice } from '../../website/src/lib/occasions.js';
 import { answerWords, statusGuide, statusWords } from '../../website/src/lib/tracking.js';
-import { shopWindow, toProduct, toReviews, toVoices } from '../../website/src/lib/shop.js';
+import { shopWindow, toProduct, toReviews, toVoices, withPhotos } from '../../website/src/lib/shop.js';
 import { similarTo } from '../../website/src/lib/similar.js';
 import { SOCIAL, socialPages } from '../../customer-app/src/utils/shopFacts.js';
 import { CONTACT } from '../../tools/catalog/contact.js';
@@ -67,6 +67,23 @@ describe('first page', () => {
     expect(container.querySelector('.baker')).toHaveTextContent('Test Baker bakes your cake');
   });
 
+  it('shows real cakes instead of drawings at the top, and other ones further down', async () => {
+    now.shop.works = [work('a'), work('b')];
+    expect(render(await Home()).container.querySelectorAll('.treats svg')).toHaveLength(3); // too few: the drawings stay
+    cleanup();
+    now.shop.works = [...'abcdefgh'].map((id) => work(id));
+    const { container } = render(await Home());
+    expect([...container.querySelectorAll('.treats img')].map((img) => img.alt)).toEqual(['Cake a, made by us', 'Cake b, made by us', 'Cake c, made by us']);
+    expect(container.querySelector('.treats svg')).toBeNull();
+    expect([...container.querySelectorAll('.wall h3')].map((name) => name.textContent)).toEqual(['Cake d', 'Cake e', 'Cake f', 'Cake g', 'Cake h']);
+  });
+
+  it('takes the picture of an occasion from our own cakes first', () => {
+    const products = [product('truffle'), product('ring', { occasions: ['Wedding'] })];
+    const photos = withPhotos(['Birthday', 'Wedding'], products, [work('mine')]).map(({ photo }) => photo);
+    expect(photos).toEqual(['/photo/portfolio/mine', products[1].photo]);
+  });
+
   it('claims bestsellers only when the owner has marked at least three', () => {
     const list = ['a', 'b', 'c', 'd'].map((id, i) => product(id, { bestseller: i < 3 }));
     expect(shopWindow(list)).toMatchObject({ title: 'Our bestsellers', products: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] });
@@ -93,6 +110,8 @@ describe('pages of occasions', () => {
     expect(container.querySelectorAll('.guide li')).toHaveLength(4);
     expect(container.querySelectorAll('details').length).toBeGreaterThanOrEqual(5);
     expect(screen.getByText('Cake mine')).toBeInTheDocument();
+    expect(container.querySelector('.head img')).toHaveAttribute('alt', 'Cake mine, made by us');
+    expect(container.querySelector('.head svg')).toBeNull();
     expect(screen.queryByText('Cake other')).toBeNull();
     expect(decodeURIComponent(screen.getByRole('link', { name: 'Ask on WhatsApp' }).href)).toContain('wa.me/923001234567?text=Assalam');
     fireEvent.click(container.querySelector('.head .main'));
@@ -127,10 +146,16 @@ describe('pages of occasions', () => {
 describe('portfolio', () => {
   const open = async (query = {}) => render(await OurCakes({ searchParams: Promise.resolve(query) }));
 
+  it('speaks of no price paid when none is known', async () => {
+    now.shop.works = [work('a', { price: 0 })];
+    expect((await open()).container.querySelector('.lead')).toHaveTextContent('Every photo is our own work. The price depends on its weight and design');
+  });
+
   it('shows occasion, weight, people and the real price, and leaves out what is not known', async () => {
     now.shop.works = [work('a'), work('b', { occasion: 'Wedding', pounds: 0, serves: 0, price: 0 })];
     const { container } = await open();
     const [first, second] = container.querySelectorAll('.works li');
+    expect(container.querySelector('.lead')).toHaveTextContent('The price is what that cake cost');
     expect(first).toHaveTextContent('Birthday: 3 lb, for 15 people');
     expect(first).toHaveTextContent('PKR 4,500 paid for this cake');
     expect(second.textContent).toBe('Cake bWeddingOrder something similar');

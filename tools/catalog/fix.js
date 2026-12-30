@@ -5,6 +5,7 @@
 //   npm run catalog -- undo staging <backup file>   puts the old values back
 //   npm run catalog -- plan staging contact         the same for phone, WhatsApp, email, address and links
 //   npm run catalog -- plan staging occasions       the same for type, occasions and flavours
+//   npm run catalog -- plan staging photos          our own cakes: the portfolio and three products
 // "production" is the real bakery: it asks for the owner's email and password in this window and
 // for the project name. Nothing you type is saved or shown.
 import fs from 'node:fs';
@@ -16,6 +17,7 @@ import { collection, connectFirestoreEmulator, deleteField, doc, getDoc, deleteD
 import { chooseProject, PORTS } from '../../src/firebase/environments.js';
 import { CONTACT_RULES } from './contact.js';
 import { GROUP_RULES, newOccasions } from './occasions.js';
+import { newWorks, PHOTO_RULES } from './works.js';
 import { NOT_OURS, fingerprint, RULES } from './changes.js';
 
 const NOT_SAVED = { notSaved: true }; // JSON has no "undefined"
@@ -27,7 +29,7 @@ export const makePlan = (menu, rules = RULES, added = () => []) => [...Object.en
   if ('price' in after || 'discount' in after) throw new Error('This tool must never change a price.');
   if (Object.keys(after).length === 0) return [];
   return [{ path: `${name}/${id}`, name: item.name || item.label || id, before: Object.fromEntries(Object.keys(after).map((key) => [key, item[key] === undefined ? NOT_SAVED : item[key]])), after }];
-})), ...added(menu).map(({ path, data }) => ({ path, name: data.label || data.name, before: Object.fromEntries(Object.keys(data).map((key) => [key, NOT_SAVED])), after: data, isNew: true }))];
+})), ...added(menu).map(({ path, data }) => ({ path, name: data.label || data.name || data.title, before: Object.fromEntries(Object.keys(data).map((key) => [key, NOT_SAVED])), after: data, isNew: true }))];
 
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 // The old values of the fields that nobody has changed since; `skipped` are the others
@@ -49,8 +51,8 @@ const ask = (question, hidden = false) => new Promise((resolve) => {
 });
 
 const run = async ([action, target, file]) => {
-  const [rules, added] = action === 'undo' || !file ? [RULES] : { contact: [CONTACT_RULES], occasions: [GROUP_RULES, newOccasions] }[file] || [];
-  if (!rules) throw new Error(`"${file}" is not known. Use contact, occasions or nothing.`);
+  const [rules, added] = action === 'undo' || !file ? [RULES] : { contact: [CONTACT_RULES], occasions: [GROUP_RULES, newOccasions], photos: [PHOTO_RULES, newWorks] }[file] || [];
+  if (!rules) throw new Error(`"${file}" is not known. Use contact, occasions, photos or nothing.`);
   if (!['plan', 'apply', 'undo'].includes(action) || !['staging', 'production', 'local'].includes(target)) throw new Error('Use: npm run catalog -- plan|apply|undo staging|production [backup file]');
   const project = chooseProject(target);
   const app = initializeApp(project, 'catalog');
@@ -87,17 +89,18 @@ const run = async ([action, target, file]) => {
     return;
   }
 
+  if (rules.portfolio) await signIn(); // hidden cakes can be read by the owner only
   const menu = Object.fromEntries(await Promise.all(Object.keys(rules).map(async (name) => [name, (await getDocs(collection(db, name))).docs.map((item) => ({ ...item.data(), id: item.id }))])));
   if (Object.values(menu)[0].length === 0) throw new Error('No documents were found. Nothing was changed.');
   const changes = makePlan(menu, rules, added);
   for (const { path, name, before, after, isNew } of changes) {
     console.log(`\n${name} (${path})${isNew ? ' NEW' : ''}`);
-    for (const key of Object.keys(after)) console.log(`  ${key}: ${short(before[key])} -> ${short(after[key])}${key === 'image' ? `   ${NOT_OURS[fingerprint(before.image)]}` : ''}`);
+    for (const key of Object.keys(after)) console.log(`  ${key}: ${short(before[key])} -> ${short(after[key])}${key === 'image' && NOT_OURS[fingerprint(before.image)] ? `   ${NOT_OURS[fingerprint(before.image)]}` : ''}`);
   }
   console.log(`\n${project.projectId}: ${Object.values(menu)[0].length} ${Object.keys(menu)[0]} read, ${changes.length} documents to change.`);
   if (action === 'plan' || changes.length === 0) return;
 
-  await signIn();
+  if (!rules.portfolio) await signIn();
   fs.mkdirSync('backups', { recursive: true });
   const saved = `backups/${project.projectId}-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.json`;
   fs.writeFileSync(saved, JSON.stringify({ project: project.projectId, madeAt: new Date().toISOString(), changes, menu }));

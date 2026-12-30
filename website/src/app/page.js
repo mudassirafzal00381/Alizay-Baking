@@ -47,7 +47,9 @@ const Home = async () => {
   const map = shopMapLink(settings);
   const whatsapp = whatsappLink(settings, 'Assalam o Alaikum, do you deliver to: ');
   const events = works.filter((item) => item.atEvent);
-  const wall = events.length > 0 ? events : works;
+  // The top of the page shows three real cakes; the wall below shows others if there are enough
+  const top = works.length >= 3 ? works.slice(0, 3) : [];
+  const wall = events.length > 0 ? events : works.length >= 8 ? works.slice(3) : works;
   return (
     <>
       <Facts data={bakeryData(settings, price)} />
@@ -60,9 +62,10 @@ const Home = async () => {
           <div className="actions"><Link className="main" href="/menu" prefetch={false}>See the menu</Link><a className="second" href="#cake">Design your own</a></div>
         </div>
         <div className="treats">
-          <span><CakeDrawing sponge="Chocolate" top="Roses" words="Happy Birthday" label="Drawing of a birthday cake with three tiers, pink icing and roses" /></span>
+          {top.map((item, i) => <span key={item.id}><Image src={item.photo} alt={`${item.title}, made by us`} width={800} height={800} sizes={i === 0 ? '(max-width: 800px) 80vw, 480px' : '(max-width: 800px) 42vw, 250px'} preload={i === 0} loading={i === 0 ? undefined : 'eager'} /></span>)}
+          {top.length === 0 && <><span><CakeDrawing sponge="Chocolate" top="Roses" words="Happy Birthday" label="Drawing of a birthday cake with three tiers, pink icing and roses" /></span>
           <span><CakeDrawing tiers={1} colour="Chocolate" top="Cherries" /></span>
-          <span><CakeDrawing tiers={2} colour="Blue" /></span>
+          <span><CakeDrawing tiers={2} colour="Blue" /></span></>}
         </div>
       </section>
 
@@ -75,7 +78,7 @@ const Home = async () => {
 
       <section className="band party">
         <h2>What are you celebrating?</h2>
-        {occasions.length > 0 && <Tiles items={withPhotos(occasions, products).map((item) => ({ ...item, path: landingPath(item.name) || menuPath({ occasion: item.name }) }))} />}
+        {occasions.length > 0 && <Tiles items={withPhotos(occasions, products, works).map((item) => ({ ...item, path: landingPath(item.name) || menuPath({ occasion: item.name }) }))} />}
         <Search />
       </section>
 

@@ -189,10 +189,12 @@ export const findCategory = (categories, slug) => {
 export { searchProducts } from './search.js';
 
 // Occasions with a picture: the photo of a product that is mainly for it, a cake if there is one,
-// and if possible not the same one twice
-export const withPhotos = (occasions, products) => {
+// and if possible not the same one twice. A cake that we have made ourselves comes first.
+export const withPhotos = (occasions, products, works = []) => {
   const used = new Set();
   return occasions.map((name) => {
+    const own = works.find((item) => sameName(item.occasion, name));
+    if (own) return { id: name, name, photo: own.photo };
     const far = (item) => (sameName(item.occasions[0], name) ? 0 : 1) + (/cake/i.test(item.category) && !/cup/i.test(item.category) ? 0 : 1);
     const fits = products.filter((item) => item.hasPhoto && item.occasions.some((one) => sameName(one, name))).sort((a, b) => far(a) - far(b));
     const best = fits.find(({ id }) => !used.has(id)) || fits[0];

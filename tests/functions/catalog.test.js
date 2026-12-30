@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import { fingerprint, NOT_OURS, productChanges, spell } from '../../tools/catalog/changes.js';
 import { GROUP_RULES, newOccasions } from '../../tools/catalog/occasions.js';
 import { canDelete, isMissing, makePlan, undoFields } from '../../tools/catalog/fix.js';
+import { newWorks, PHOTO_RULES, PRODUCT_PHOTOS, WORKS } from '../../tools/catalog/works.js';
 import { CONTACT, CONTACT_RULES } from '../../tools/catalog/contact.js';
 
 const MENU = {
@@ -96,4 +97,24 @@ it('corrects only the contact details in Settings, and can take it back', () => 
   const { back } = undoFields(plan[0], { ...saved, ...plan[0].after });
   expect(back.whatsapp).toBe('03000000000');
   expect(isMissing(back.address)).toBe(true);
+});
+
+it('adds our own cakes with real photos that fit into the database, and can take them back', () => {
+  const other = { id: 'keep', name: 'Vanilla Cake', image: 'old', price: 1400 };
+  const teddy = { id: 'RR6dRH1eSRmcmWRDOY9l', name: 'Teddy Bear Cake', image: '', hasPhoto: false, price: 1400 };
+  const plan = makePlan({ products: [teddy, other], portfolio: [{ id: 'instagram-roses', title: 'Changed by the owner' }] }, PHOTO_RULES, newWorks);
+  expect(plan.map(({ path }) => path)).not.toContain('products/keep');
+  expect(plan.map(({ path }) => path)).not.toContain('portfolio/instagram-roses'); // is there already
+  const cakes = plan.filter(({ isNew }) => isNew);
+  expect(cakes).toHaveLength(WORKS.length - 1);
+  for (const { after } of cakes) {
+    expect(after.image).toMatch(/^data:image\/jpeg;base64,/);
+    expect(after.image.length).toBeLessThan(400000); // the limit of the admin panel
+    expect([after.price, after.pounds, after.serves, after.atEvent]).toEqual([0, 0, 0, false]); // nothing invented
+  }
+  expect(canDelete(cakes[0], { ...cakes[0].after })).toBe(true);
+  const { back } = undoFields(plan[0], { ...teddy, ...plan[0].after });
+  expect(back).toMatchObject({ image: '', hasPhoto: false });
+  expect(makePlan({ products: [{ ...teddy, ...plan[0].after }, { ...teddy, name: 'Another cake' }] }, PHOTO_RULES)).toEqual([]);
+  for (const [, file] of Object.values(PRODUCT_PHOTOS)) expect(WORKS.map(([name]) => name)).toContain(file);
 });
