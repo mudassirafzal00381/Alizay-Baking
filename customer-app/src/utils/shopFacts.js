@@ -3,7 +3,7 @@
 // The other facts are the owner's answers of 30 December 2026. Change them here, nowhere else.
 import { areasOf, clock, customLead, daysAhead, productLead, slotsOf } from './delivery.js';
 import { toNumber } from './pricing.js';
-import { ALLERGY_HINT, deliveryWords, hoursText, rupees } from './shopWords.js';
+import { ALLERGY_HINT, CAKE_STORAGE, deliveryWords, hoursText, rupees } from './shopWords.js';
 
 export const FACTS = {
   area: 'Muzaffargarh', // where the bakery delivers while there is no list of areas
@@ -74,6 +74,6 @@ export const sharedQuestions = (settings) => [
   { icon: 'shield-checkmark-outline', q: 'How do I know that a message is really from you?', a: FRAUD_WORDS },
   { icon: 'close-circle-outline', q: 'Can I cancel?', a: CANCEL_WORDS },
   { icon: 'create-outline', q: 'Can I change something after you have confirmed it?', a: CHANGE_WORDS },
-  { icon: 'snow-outline', q: 'How do I keep and carry the cake?', a: 'Carry it flat, on the floor of the car and not on a seat, and keep the car cool. Keep a cream cake in the fridge until you serve it, and do not leave it out for more than 2 hours, less on a hot day. Keep fondant dry and out of the sun. With a special design, ask us when you get it.' },
+  { icon: 'snow-outline', q: 'How do I keep and carry the cake?', a: `Carry it flat, on the floor of the car and not on a seat, and keep the car cool. ${CAKE_STORAGE} With a special design, ask us when you get it.` },
 ];
 export const slotTimes = (settings) => (slotsOf(settings).length > 0 ? slotsOf(settings).map(({ label }) => label).join(', ') : openingTimes(settings).replace(', every day', '') || 'You choose the time at checkout');

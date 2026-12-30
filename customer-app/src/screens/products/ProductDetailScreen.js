@@ -341,6 +341,7 @@ function ProductDetail() {
           {facts.lead ? <Text style={styles.fact}>⏰ {facts.lead}</Text> : null}
           {facts.ingredients ? <Text style={styles.fact}><Text style={styles.factName}>Ingredients: </Text>{facts.ingredients}</Text> : null}
           {facts.contains ? <Text style={styles.fact}><Text style={styles.factName}>Contains: </Text>{facts.contains}</Text> : null}
+          {facts.unknown ? <Text style={styles.fact}><Text style={styles.factName}>Please ask us before ordering: </Text>{facts.unknown}</Text> : null}
           <Text style={styles.fact}>{ALLERGY_HINT}</Text>
           <WhatsAppButton message={`Assalam o Alaikum, I have a question about ${product.name}: `} style={{ marginTop: 8 }} />
         </GlassCard>

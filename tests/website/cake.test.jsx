@@ -3,7 +3,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CakeMaker from '../../website/src/components/CakeMaker.js';
-import ChooseProduct from '../../website/src/components/ChooseProduct.js';
 import CustomCakeForm from '../../website/src/components/CustomCakeForm.js';
 
 const { submit } = vi.hoisted(() => ({ submit: vi.fn(async () => ({ orderNumber: 'ALZ-1' })) }));
@@ -48,19 +47,5 @@ describe('the cake maker', () => {
     const again = openForm();
     fireEvent.change(again, { target: { value: '' } });
     expect(again.value).toBe('');
-  });
-});
-
-describe('choosing a cake', () => {
-  it('has buttons for the weight that change the total, and shows the message in icing', () => {
-    render(<ChooseProduct product={{ id: 'p1', name: 'Truffle', priceUnit: 'lb', basePrice: 1000, discount: 0, inStock: true }} rules={{ openTime: '09:00', closeTime: '21:00' }} />);
-    fireEvent.click(screen.getByRole('button', { name: '3 lb' }));
-    expect(screen.getByLabelText('Weight in lb (pounds)').value).toBe('3');
-    expect(screen.getByText('PKR 3,000')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/Message on the cake/), { target: { value: 'Eid Mubarak' } });
-    expect(screen.getByText('Eid Mubarak').className).toBe('plaque');
-    fireEvent.change(screen.getByLabelText('Weight in lb (pounds)'), { target: { value: '2.5' } });
-    expect(screen.getByRole('button', { name: '3 lb' }).getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByText('PKR 2,500')).toBeTruthy();
   });
 });

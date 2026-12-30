@@ -176,7 +176,7 @@ describe('preparation time', () => {
     await place({ ...typed, deliveryTime: '9:30 am' });
   });
   it('gives a cake with the customer\'s own picture 24 hours, or what the owner has set', async () => {
-    const photo = { items: [{ productId: 'cookie', quantity: 5, customization: { designImageUrl: 'data:image/png;base64,AAAA' } }], deliveryDate: '2026-06-16', slot: '16:00-19:00' };
+    const photo = { items: [{ productId: 'cookie', quantity: 5, customization: { designImageUrl: 'data:image/png;base64,iVBORw0KGgo=' } }], deliveryDate: '2026-06-16', slot: '16:00-19:00' };
     await expect(place(photo)).rejects.toMatchObject(reason('too-soon'));
     start({ ...SETTINGS, customLeadHours: 48 });
     await expect(place({ ...photo, deliveryDate: '2026-06-17' })).rejects.toMatchObject({ details: { hours: 48 } });

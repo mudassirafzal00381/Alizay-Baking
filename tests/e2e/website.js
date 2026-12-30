@@ -66,7 +66,7 @@ const checkPage = async (tab) => {
       ...all('img:not([alt])').map((img) => `PICTURE WITHOUT alt ${img.src.slice(0, 80)}`),
       ...all('a, button').filter((element) => !name(element) && !element.querySelector('img[alt]:not([alt=""])')).map((element) => `NO NAME ${element.outerHTML.slice(0, 80)}`),
       ...all('input, select, textarea').filter((element) => !element.labels?.length && !element.getAttribute('aria-label')).map((element) => `NO LABEL ${element.outerHTML.slice(0, 80)}`),
-      ...all('button, input:not([type=radio]):not([type=checkbox]), .check, select, .main, .second').filter((element) => element.getBoundingClientRect().height < 43).map((element) => `SMALL TARGET ${name(element) || element.outerHTML.slice(0, 60)}`),
+      ...all('button, input:not([type=radio]):not([type=checkbox]):not([type=file]), .check, select, .main, .second').filter((element) => element.getBoundingClientRect().height < 43).map((element) => `SMALL TARGET ${name(element) || element.outerHTML.slice(0, 60)}`),
       ...[...document.querySelectorAll('[id]')].filter((element, i, list) => list.findIndex((other) => other.id === element.id) !== i).map((element) => `ID TWICE ${element.id}`),
     ];
   });
@@ -231,18 +231,44 @@ const findInMenu = async (tab) => {
   await page.waitForURL(`${base}/menu`);
 };
 
+// SHOTS=folder: pictures for people, on a computer and on a phone
+const shots = async (page, name) => {
+  if (!process.env.SHOTS) return;
+  const size = page.viewportSize();
+  for (const [kind, width, height] of [['computer', 1280, 800], ['phone', 375, 812]]) {
+    await page.setViewportSize({ width, height });
+    await page.screenshot({ path: path.join(process.env.SHOTS, `${name}-${kind}.png`), fullPage: true });
+  }
+  await page.setViewportSize(size);
+};
+
 const guestOrder = async (tab) => {
   const { page } = tab;
   await open(tab, '/?utm_source=instagram&utm_campaign=eid');
   await page.getByLabel('Search the menu').fill('chocolate buttercream');
   await page.getByRole('button', { name: 'Search' }).click();
   await page.getByRole('link', { name: /Chocolate Truffle Cake/ }).click();
-  await page.getByLabel('Weight in lb (pounds)').fill('2');
-  await page.getByLabel(/Message on the cake/).fill('Happy Birthday Sara');
+  await page.getByRole('radio', { name: /^3 lb/ }).check();
+  await page.getByLabel(/Message on the cake/).fill('Happy Birthday Sana');
+  await page.locator('input[type=file]').setInputFiles({ name: 'cake.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('MZ not a picture') });
+  await page.getByText('This file cannot be used.').waitFor();
   await page.locator('input[type=file]').setInputFiles(path.join(root, 'customer-app/assets/logo.png'));
   await page.locator('.photo-field img').waitFor();
+  await page.getByText('Soft and fresh.').waitFor();
+  await checkPage(tab);
+  await shots(page, 'product');
   await page.getByRole('button', { name: 'Add to cart' }).click();
   await page.getByRole('link', { name: 'Open the cart' }).click();
+  // the choice is changed in the cart, without taking the cake out
+  await page.getByRole('button', { name: 'Edit Chocolate Truffle Cake' }).click();
+  await page.getByRole('radio', { name: /^2 lb/ }).check();
+  await page.getByLabel(/Message on the cake/).fill('Happy Birthday Sara');
+  await checkPage(tab);
+  await shots(page, 'cart-edit');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.getByText('Not chosen yet').waitFor();
+  await shots(page, 'cart');
+  await page.getByLabel('Home delivery').check();
   await page.getByRole('link', { name: 'Go to checkout' }).click();
   await page.getByRole('button', { name: /Place order/ }).click();
   await page.getByText('Please enter your name.').waitFor();

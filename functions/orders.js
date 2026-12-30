@@ -12,6 +12,7 @@ const PAYMENT_METHODS = ['cod'];
 const FAR_DAYS = 365; // for the bakery itself; customers have the days from Settings
 const MAX_LINES = 50;
 const MAX_QUANTITY = 100;
+const MIN_POUNDS = 0.5;
 const MAX_POUNDS = 100;
 const MAX_CHARS = 900000; // Firestore refuses documents over 1 MB
 const MAX_WRONG_TRIES = 10; // for one order number, or one mobile number, in an hour
@@ -27,8 +28,24 @@ const TOO_MANY = 'That is a lot of orders for one day. Please contact us on What
 const TOO_BUSY = 'We cannot take more orders without a login at the moment. Please log in, or order on WhatsApp.';
 // Real photos only. An SVG or a web page can contain a program, a link can spy on who opens it.
 const PHOTO = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
+// The first bytes of a picture. A program that only calls itself a picture has others.
+const PHOTO_BYTES = { png: /^89504e47/, jpeg: /^ffd8ff/, gif: /^47494638/, webp: /^52494646.{8}57454250/ };
+const MAX_PHOTO_CHARS = 600000; // about 450 KB; the app and the website make it at most 250 KB
+const isPicture = (value) => {
+  const kind = PHOTO.exec(value)?.[1].replace('jpg', 'jpeg');
+  return Boolean(kind) && PHOTO_BYTES[kind].test(Buffer.from(value.slice(value.indexOf(',') + 1, value.indexOf(',') + 25), 'base64').toString('hex'));
+};
 const PHONE_ERROR = 'Enter a valid mobile number, e.g. 0300-1234567';
 const PHOTOS_TOO_LARGE = 'The design photos in this order are too large. Please remove one or use smaller photos.';
+
+// Flavours or fillings of which the customer picks one.
+// Keep in step with customer-app/src/utils/cakeChoices.js (a test compares them).
+const NOT_CHOSEN = 'Not chosen, please ask';
+const flavourChoicesOf = (product) => {
+  const names = (Array.isArray(product?.flavourChoices) ? product.flavourChoices : []).map((name) => String(name ?? '').trim()).filter(Boolean);
+  const each = names.filter((name, i) => names.findIndex((other) => other.toLowerCase() === name.toLowerCase()) === i);
+  return each.length > 1 ? each : [];
+};
 
 // The bakery's calendar day. Pakistan is always 5 hours ahead of UTC.
 const bakeryDay = (now, offset = 0) => new Date(now.getTime() + (5 + offset * 24) * 3600000).toISOString().slice(0, 10);
@@ -69,7 +86,8 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
   };
   const photo = (value) => {
     if (value === undefined || value === null || value === '') return null;
-    if (typeof value !== 'string' || !PHOTO.test(value)) refuse('The design photo could not be read. Please attach it again.');
+    if (typeof value === 'string' && value.length > MAX_PHOTO_CHARS) refuse('This photo is too large. Please choose a smaller one.');
+    if (typeof value !== 'string' || !isPicture(value)) refuse('The design photo could not be read. Please attach a JPG, PNG or WebP picture.');
     return value;
   };
   const TOO_FAR = 'This date is too far away. Please choose an earlier date.';
@@ -207,12 +225,21 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
     const image = product.image || product.images?.[0] || null;
     return String(image).startsWith('data:') ? null : image;
   };
+  // An app or a saved cart from before the choice sends none: then the bakery has to ask
+  const flavourOf = (item, product) => {
+    const wanted = ['Standard', NOT_CHOSEN].includes(item.customization.flavor) ? '' : item.customization.flavor;
+    const choices = flavourChoicesOf(product);
+    if (choices.length === 0) return wanted || 'Standard';
+    if (!wanted) return NOT_CHOSEN;
+    return choices.find((name) => name.toLowerCase() === wanted.toLowerCase())
+      || refuse(`${product.name} is not available in ${wanted} any more. Please choose the flavour again.`, 'failed-precondition', { reason: 'choose-flavour' });
+  };
   // Turns the customer's choice into an order line with the price of the menu
   const priceLine = (item, product) => {
     const cake = soldByWeight(product);
     const unit = unitOf(product);
     const pounds = cake ? parseFloat(item.customization.size || '1') : 1;
-    if (!(pounds > 0 && pounds <= MAX_POUNDS)) refuse(`The weight of ${product.name} is not valid.`);
+    if (!(pounds >= MIN_POUNDS && pounds <= MAX_POUNDS)) refuse(`The weight of ${product.name} is not valid. Please choose it again.`);
     const price = toNumber(product.price);
     const size = cake ? `${pounds}lb` : (item.customization.size || '1pc');
     return {
@@ -232,7 +259,7 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
         ...(unit === 'box' ? { unitCount: toNumber(product.unitCount) } : {}),
         weight: cake ? size : null,
         sizeMultiplier: pounds,
-        customization: { ...item.customization, size, flavor: item.customization.flavor || 'Standard' },
+        customization: { ...item.customization, size, flavor: flavourOf(item, product) },
         ...(product.eggless === true ? { eggless: true } : {}),
       },
     };
@@ -584,4 +611,4 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
   return { placeOrder, requestCustomOrder, fullSlots, trackOrder, numberOrder };
 };
 
-module.exports = { createOrderApi, bakeryDay, normalizePhone, isInStock };
+module.exports = { createOrderApi, flavourChoicesOf, NOT_CHOSEN, bakeryDay, normalizePhone, isInStock };

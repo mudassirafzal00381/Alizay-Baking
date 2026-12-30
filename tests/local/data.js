@@ -18,8 +18,8 @@ const EXAMPLE_SHOP = {
   'categories/wedding': { name: 'Wedding Cakes', status: 'Active', image: 'pink_wedding_cake' },
   'categories/donuts': { name: 'Donuts', status: 'Active' },
   'products/chocolate': { name: 'Chocolate Truffle Cake', category: 'Birthday Cakes', price: 1800, discount: 10, stock: 50, featured: true, image: 'chocolate_truffle', description: 'Dark chocolate cake with buttercream roses.', occasions: ['Birthday', 'Anniversary'], flavours: ['Chocolate'],
-    leadHours: 6, ingredients: 'Flour, sugar, cocoa, eggs, butter, cream', allergens: ['Milk', 'Egg', 'Wheat (gluten)'], halal: true },
-  'products/royal': { name: 'Royal Wedding Cake', category: 'Wedding Cakes', price: 2500, stock: 50, featured: true, image: 'royal_wedding_cake', description: 'Tiered cake, made for your guest list.', occasions: ['Wedding', 'Engagement'], flavours: ['Vanilla'] },
+    leadHours: 6, ingredients: 'Flour, sugar, cocoa, eggs, butter, cream', allergens: ['Milk', 'Egg', 'Wheat (gluten)'], allergensChecked: true, sugarFree: 'order', halal: true },
+  'products/royal': { name: 'Royal Wedding Cake', category: 'Wedding Cakes', price: 2500, stock: 50, featured: true, image: 'royal_wedding_cake', description: 'Tiered cake, made for your guest list.', occasions: ['Wedding', 'Engagement'], flavours: ['Vanilla'], flavourChoices: ['Vanilla', 'Red Velvet', 'Lemon'] },
   'products/cupcakes': { name: 'Vanilla Cupcakes', category: 'Donuts', price: 900, priceUnit: 'box', unitCount: 6, stock: 50, eggless: true, occasions: ['Birthday', 'Eid'], flavours: ['Vanilla'], description: 'Six cupcakes with vanilla cream.' },
   ...Object.fromEntries(['Wedding', 'Engagement', 'Anniversary', 'Eid', 'Corporate'].map((label) => [`quick_actions/${label.toLowerCase()}`, { label, emoji: '🎂', category: 'Birthday Cakes', status: 'Active' }])), // Corporate has no product
   'reviews/real': { userId: 'customer', userName: 'Sara Khan', productId: 'chocolate', productName: 'Chocolate Truffle Cake', rating: 4, comment: 'Soft and fresh.', isApproved: true, status: 'Approved' },

@@ -4,6 +4,8 @@ import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
 import { db } from '../firebase/config';
+import { flavourChoicesOf } from '../../customer-app/src/utils/cakeChoices.js';
+import { missingFacts, SUGAR_CHOICES } from '../../customer-app/src/utils/shopWords.js';
 import FoodFields from '../components/FoodFields';
 import GroupFields from '../components/GroupFields';
 import { flavoursOf, occasionsOf, uniqueNames } from '../../customer-app/src/utils/occasions.js';
@@ -49,7 +51,7 @@ const fetchQuickActions = async () => {
 const EMPTY_PRODUCT = { name: '', category: '', price: '', priceUnit: '', unitCount: '', stock: 99, featured: false };
 
 // Check the form and prepare the values to save
-const prepareProduct = ({ flavourText, ...form }, defaultCategory) => {
+const prepareProduct = ({ flavourText, choiceText, ...form }, defaultCategory) => {
   const name = String(form.name || '').trim();
   const price = parsePrice(form.price);
   if (!name) return { problem: 'Please enter a product name.' };
@@ -59,6 +61,9 @@ const prepareProduct = ({ flavourText, ...form }, defaultCategory) => {
   if (!isLeadTime(form.leadHours)) return { problem: `The preparation time must be a whole number from 0 to ${MAX_LEAD} hours.` };
   const allergens = Array.isArray(form.allergens) ? form.allergens : [];
   if (form.eggless && allergens.includes('Egg')) return { problem: 'A product cannot be eggless and contain egg. Please untick one of them.' };
+  const flavourChoices = choiceText === undefined ? flavourChoicesOf(form) : uniqueNames(choiceText.split(','));
+  if (flavourChoices.length === 1) return { problem: 'Please enter at least two flavours to choose from, or leave this field empty.' };
+  if (flavourChoices.some((name) => name.length > 100)) return { problem: 'Please separate the flavours to choose from with commas.' };
   const inStock = isInStock(form);
   return {
     data: {
@@ -70,11 +75,15 @@ const prepareProduct = ({ flavourText, ...form }, defaultCategory) => {
       occasions: occasionsOf(form),
       occasion: occasionsOf(form)[0] || '',
       flavours: flavourText === undefined ? flavoursOf(form) : uniqueNames(flavourText.split(',')),
+      flavourChoices,
       stock: inStock ? Math.max(parseInt(form.stock, 10) || 99, 1) : 0,
       isAvailable: inStock,
       leadHours: Number(form.leadHours) || 0,
       ingredients: String(form.ingredients || '').trim(),
       allergens,
+      allergensChecked: form.allergensChecked === true,
+      sugarFree: SUGAR_CHOICES.includes(form.sugarFree) ? form.sugarFree : '',
+      storage: String(form.storage || '').trim(),
       eggless: form.eggless === true,
       halal: form.halal === true,
       featured: !!form.featured,
@@ -293,6 +302,12 @@ const Products = () => {
     const matchesCategory = categoryFilter === 'All Categories' || product.category === categoryFilter;
     return matchesSearch && matchesCategory;
   });
+  const incomplete = products.filter((product) => missingFacts(product).length > 0);
+  const openEdit = (product) => {
+    setEditingProduct(product);
+    setIsEditModalOpen(true);
+    setShouldRemoveCurrentImage(false);
+  };
   //actual screen ui
   // text*
   return (
@@ -347,6 +362,19 @@ const Products = () => {
         </div>
       </div>
 
+      {/* What customers cannot read yet, because nobody has filled it in */}
+      {incomplete.length > 0 && (
+        <details className="glass-panel" style={{ padding: '14px 20px', marginBottom: '20px' }}>
+          <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{incomplete.length} {incomplete.length === 1 ? 'product needs' : 'products need'} food facts</summary>
+          <p style={{ margin: '8px 0', color: 'var(--color-text-muted)' }}>Until then customers read "Please ask us before ordering". Click a product to complete it.</p>
+          <ul style={{ margin: 0, paddingLeft: '18px', maxHeight: '260px', overflowY: 'auto' }}>
+            {incomplete.map((product) => (
+              <li key={product.id}><button type="button" style={{ background: 'none', border: 'none', padding: '6px 0', font: 'inherit', cursor: 'pointer', color: 'var(--color-primary)', textDecoration: 'underline' }} onClick={() => openEdit(product)}>{product.name}</button>: {missingFacts(product).join(', ')}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+
       {/* Show loading, error, or products */}
       {isLoading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '3rem' }}>
@@ -396,11 +424,7 @@ const Products = () => {
                   <button
                     className="btn-icon edit"
                     title={`Edit ${product.name}`}
-                    onClick={() => {
-                      setEditingProduct(product);
-                      setIsEditModalOpen(true);
-                      setShouldRemoveCurrentImage(false);
-                    }}
+                    onClick={() => openEdit(product)}
                   >
                     <Edit size={16} />
                   </button>

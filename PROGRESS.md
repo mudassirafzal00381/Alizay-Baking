@@ -24,10 +24,12 @@ Live website: https://alizay-baking.netlify.app
 
 - [x] **Phase 3:** the same facts everywhere: contact, delivery, questions, policies (30 December 2026). The code is ready on the branch `website-phase-3`; **not online yet**, the saved contact details are **not changed yet**, and Terms, Refunds and Privacy **wait for the owner's approval** (see "Phase 3" below)
 
+- [x] **Phase 5:** enough information to decide: product page and cart (30 December 2026). The code is ready on the branch `website-phase-5`; **not online yet**, and the food facts **wait for the owner** (see "Phase 5" below)
+
 The owner has not described the later phases yet. This list is **only a proposal**.
 
 - [ ] the bakery's own photos
-- [ ] product page: smallest weight, flavours, sizes, ingredients and allergens from the owner
+- [ ] ingredients, allergens and flavours of all products, from the owner
 - [ ] occasions: birthday, wedding, Umrah, graduation, and a way to find them
 - [ ] trust: real reviews, food licence
 - [ ] real orders: Blaze plan, server, backup, real database
@@ -254,4 +256,26 @@ They are in the code (`USUAL` in `functions/delivery.js` and its twin, `advanceF
 - The mapping was rehearsed in the emulator with a copy of the test menu: apply, undo (exactly the old menu again), apply. Prices did not change.
 - Only the browser showed that the menu page with filters answered with an error (functions given to a browser component); now there is a test for it.
 - 16 checkout tests failed every evening, because "tomorrow, 5 PM" is then less than 24 hours away. The app was right; the tests now have a fixed morning or order two days ahead.
+- Not tested: real phones, sending on WhatsApp, the load test, the live website and servers.
+
+## Phase 5: enough information to decide
+
+### How it works now
+
+- **Food facts:** the page says only what the bakery has entered. Everything else reads "Please ask us before ordering". An allergen is "not in the recipe" only after the owner has ticked "I checked the whole recipe". New fields of a product: `allergensChecked`, `sugarFree` (yes, order, no), `storage`, `flavourChoices`. No migration: without them everything works as before.
+- **What is missing** is listed on the admin page Products ("41 products need food facts"), and in `docs/Food_Facts_To_Complete.csv` for filling in by hand.
+- **Flavour or filling:** with two or more `flavourChoices` the customer has to pick one, at the same price. Orders from the app or an old cart without a choice are still taken and say "Not chosen, please ask".
+- **Weight:** 1, 1.5, 2, 3 and 5 lb on the website, 4 to 6 people per lb. The app keeps its free field. The server takes 0.5 to 100 lb.
+- **Message:** 50 letters, like in the app. A longer message in an old cart can still be ordered.
+- **Picture:** JPG, PNG or WebP up to 10 MB, made small in the browser. The browser and the server look at the first bytes, not only at the name; the server takes at most about 450 KB per picture.
+- **Cart:** Edit opens the same form as the product page. The fee is added only after delivery or pickup is chosen; the checkout has the same answer. "Add PKR X for free delivery" appears only when Settings has an amount for free delivery (now: never free). Extras are cupcakes, candles and cards, only when they are on the menu.
+- **Old carts** are repaired each time they are read: another weight stays possible, a damaged one has to be chosen again.
+- **Reviews:** approved, from a customer account, first name only.
+
+### Tests (30 December 2026)
+
+- Unit tests: functions and website 528, app 168, admin 192 passed. Rules and server in the emulators: 1050 passed. Lint, secret check, admin and website build: fine.
+- The owner's list (every weight, invalid weight, editing, long message, wrong file, pickup and delivery totals) is in `tests/website/choices.test.jsx`, `tests/functions/choices.test.js` and `booking.test.jsx`, and in a real browser (`guestOrder` in `tests/e2e/website.js`).
+- Nine rules were switched off on purpose. Eight were noticed at once; for the ninth (old cart lines without a number) a test was added, which then failed as it should.
+- Crawler: website 72 pages and 3 test orders, no problem. In the run before, deleting an account once ran into a time limit; it did not come back, cause not found. App 70 screens on the small phone and admin 95 pages: no problem.
 - Not tested: real phones, sending on WhatsApp, the load test, the live website and servers.

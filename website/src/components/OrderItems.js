@@ -1,10 +1,12 @@
 import Image from 'next/image';
 import { rupees } from '../lib/format';
-import { unitPrice } from './CartView';
+import { chosenFlavour } from '../../../customer-app/src/utils/cakeChoices.js';
+import { unitPrice, weightOf } from './CartView';
 
 // What the bakery has to know about one line, as pairs: Weight, Message, Note...
 const factsOf = ({ customization = {}, ...line }) => [
-  ['Weight', customization.size !== '1pc' && customization.size?.replace(/(\d)lb/, '$1 lb')],
+  ['Weight', weightOf({ customization, quantity: line.quantity })],
+  ['Flavour', chosenFlavour(customization.flavor)],
   ['Message on the cake', customization.message && `"${customization.message}"`],
   ['Note', customization.specialInstructions],
   ['Design', customization.designImageUrl && 'your picture'],

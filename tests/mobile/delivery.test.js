@@ -125,11 +125,12 @@ describe('checkout with areas and time slots', () => {
 });
 
 it('shows only food facts that the bakery entered', () => {
-  expect(foodFacts({})).toEqual({ badges: [], ingredients: '', contains: '', lead: 'Please order at least 24 hours ahead.' });
+  expect(foodFacts({})).toMatchObject({ badges: [], ingredients: '', contains: '', without: '', storage: '', lead: 'Please order at least 24 hours ahead.' });
+  expect(foodFacts({}).unknown).toContain('Nuts'); // unknown is said, never guessed
   expect(foodFacts({ category: 'Wedding Cakes' }).lead).toBe('Please order at least 3 days ahead.');
   expect(foodFacts({}, { defaultLeadHours: 0 }).lead).toBe('');
-  expect(foodFacts({ eggless: true, halal: true, allergens: ['Milk', 'x'], leadHours: 24 })).toEqual({
-    badges: ['Eggless', 'Halal ingredients'], ingredients: '', contains: 'Milk', lead: 'Please order at least 24 hours ahead.',
+  expect(foodFacts({ eggless: true, halal: true, allergens: ['Milk', 'x'], leadHours: 24 })).toMatchObject({
+    badges: ['Eggless', 'Halal ingredients'], ingredients: '', contains: 'Milk', without: 'Egg', unknown: 'Wheat (gluten), Nuts, Peanuts, Soy, Sesame', lead: 'Please order at least 24 hours ahead.',
   });
   expect(foodFacts({ eggless: true, allergens: ['Egg'] }).badges).toEqual([]);
 });

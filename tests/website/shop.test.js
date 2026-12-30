@@ -152,7 +152,7 @@ describe('cart', () => {
       { lineId: '3', productId: 'gone', quantity: 1 },
     ];
     const sum = calculateCartTotals([{ productPrice: 999, discount: 7, sizeMultiplier: 2, quantity: 2 }]);
-    expect(priceCart(cart, menu)).toMatchObject({ subtotal: sum.subtotal, deliveryFee: 300, total: sum.subtotal + 300 });
+    expect(priceCart(cart, menu, 'delivery')).toMatchObject({ subtotal: sum.subtotal, deliveryFee: 300, total: sum.subtotal + 300 });
     expect(priceCart(cart, menu, 'pickup').deliveryFee).toBe(0);
     // a whole cake with one price is not multiplied by a weight
     expect(priceCart([cart[0]], { ...menu, cake: { ...menu.cake, priceUnit: 'piece' } }).subtotal).toBe(sum.subtotal / 2);

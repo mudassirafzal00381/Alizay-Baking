@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { getRequestChoices } from '../../../customer-app/src/utils/customRequest.js';
 import { orderLabel } from '../../../customer-app/src/utils/orderNumber.js';
+import { chosenFlavour } from '../../../customer-app/src/utils/cakeChoices.js';
 import { getItemTotal } from '../../../customer-app/src/utils/pricing.js';
 import { canCancel, cancelOrder, watchOrder } from '../lib/client/account';
 import { addToCart } from '../lib/client/cart';
@@ -39,8 +40,8 @@ const OrderView = ({ kind, id, whatsapp }) => {
   const again = (order.products || []).filter((line) => line.productId && line.productId !== 'custom_item' && !order.customOrderId);
   const orderAgain = () => {
     again.forEach((line) => {
-      const { size = '', message = '', specialInstructions = '', designImageUrl } = line.customization || {};
-      addToCart({ productId: line.productId, name: line.productName || 'Item', quantity: line.quantity || 1, customization: line.isCake ? { size, message, specialInstructions, ...(designImageUrl ? { designImageUrl } : {}) } : {} });
+      const { size = '', flavor, message = '', specialInstructions = '', designImageUrl } = line.customization || {};
+      addToCart({ productId: line.productId, name: line.productName || 'Item', quantity: line.quantity || 1, customization: { ...(line.isCake ? { size, message, specialInstructions, ...(designImageUrl ? { designImageUrl } : {}) } : {}), ...(chosenFlavour(flavor) ? { flavor: chosenFlavour(flavor) } : {}) } });
     });
     router.push('/cart');
   };

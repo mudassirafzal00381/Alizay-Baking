@@ -10,7 +10,7 @@ const NOW = new Date('2026-06-16T04:00:00Z'); // 9 in the morning in Pakistan
 let now;
 let api;
 let counter = 0;
-const PICTURE = 'data:image/png;base64,AAAA';
+const PICTURE = 'data:image/png;base64,iVBORw0KGgo=';
 const CAKE = { productId: 'cake', quantity: 1, customization: { size: '2lb', message: 'Salgirah Mubarak' } };
 const CUSTOM = { ...CAKE, customization: { ...CAKE.customization, designImageUrl: PICTURE } };
 const WEDDING = { productId: 'wedding', quantity: 1, customization: { size: '10lb' } };

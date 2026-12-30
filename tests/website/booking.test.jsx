@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CheckoutForm from '../../website/src/components/CheckoutForm.js';
 import Confirmation from '../../website/src/components/Confirmation.js';
 import Advance from '../../website/src/components/Advance.js';
-import { clearCart, addToCart } from '../../website/src/lib/client/cart.js';
+import { clearCart, addToCart, setWay } from '../../website/src/lib/client/cart.js';
 import { lastOrder } from '../../website/src/lib/client/lastOrder.js';
 import { orderQuestion } from '../../website/src/lib/format.js';
 import { toMenu, toProduct, toRules } from '../../website/src/lib/shop.js';
@@ -78,6 +78,7 @@ describe('checkout', () => {
     cleanup(); clearCart(); lastOrder.write(null); submit.mockReset(); ask.mockClear();
     submit.mockResolvedValue({ orderNumber: 'AB-1001', status: 'awaiting_confirmation', totalAmount: 2300, advanceRequired: 0 });
     session.current = { status: 'out', user: null, profile: null };
+    setWay('delivery');
     addToCart({ productId: 'cake', name: 'Truffle', quantity: 1, customization: { size: '2lb', message: 'Happy Birthday' } });
   });
 
@@ -141,6 +142,23 @@ describe('checkout', () => {
     fireEvent.click(screen.getByRole('button', { name: /Place order/ }));
     await screen.findByText(/closed on this day/);
     expect(screen.getByLabelText('Day').value).toBe('');
+  });
+
+  it('adds no delivery fee and asks for no address until delivery or pickup is chosen', async () => {
+    setWay('');
+    const view = open();
+    const bill = () => view.container.querySelector('.bill').textContent;
+    expect(bill()).toMatch(/Not chosen yet/);
+    expect(bill()).not.toContain('300');
+    expect(screen.queryByLabelText('Address')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Place order' }));
+    expect(await screen.findByText('Please choose delivery or pickup.')).toBeTruthy();
+    expect(submit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText('Home delivery'));
+    expect(bill()).toMatch(/PKR 300.*PKR 2,300/);
+    fireEvent.click(screen.getByLabelText('I collect it'));
+    expect(bill()).toMatch(/Pickup from the bakery.*PKR 2,000$|Free.*PKR 2,000/);
+    expect(bill()).not.toContain('300');
   });
 
   it('shows the advance and the balance of a custom cake', () => {

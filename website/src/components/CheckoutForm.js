@@ -8,7 +8,7 @@ import { ACCOUNT_WORDS, FACTS, whereWords } from '../../../customer-app/src/util
 import { areaPrice, hoursText } from '../../../customer-app/src/utils/shopWords.js';
 import { normalizePhone, PHONE_ERROR } from '../../../customer-app/src/utils/validation.js';
 import { addAddress, updateAddress, watchAddresses } from '../lib/client/account';
-import { clearCart, priceCart, useCart } from '../lib/client/cart';
+import { clearCart, priceCart, useCart, useWay } from '../lib/client/cart';
 import { lastOrder } from '../lib/client/lastOrder';
 import { askServer, submitOnce } from '../lib/client/server';
 import { useSession } from '../lib/client/session';
@@ -21,12 +21,14 @@ import CountStep from './CountStep';
 import Field from './Field';
 import OrderItems, { summaryOf } from './OrderItems';
 import PlaceFields, { MAP_PROBLEM } from './PlaceFields';
+import WayChoice from './WayChoice';
 
 const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }) => {
   const router = useRouter();
   const cart = useCart();
+  const way = useWay();
   const session = useSession();
-  const [form, setForm] = useState({ type: 'delivery', name: '', phone: '', address: '', city: '', date: '', time: '', note: '', area: '', landmark: '', mapLink: '', updates: false, confirmBy: 'call', trap: '' });
+  const [form, setForm] = useState({ name: '', phone: '', address: '', city: '', date: '', time: '', note: '', area: '', landmark: '', mapLink: '', updates: false, confirmBy: 'call', trap: '' });
   const [touched, setTouched] = useState({});
   const [saved, setSaved] = useState([]);
   const [problems, setProblems] = useState({});
@@ -50,7 +52,7 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
     setForm((old) => ({ ...old, [field]: event.target.value, ...(field === 'date' ? { time: '' } : {}) }));
     setTouched((old) => ({ ...old, [field]: true }));
     setProblems((old) => ({ ...old, [field]: '' }));
-    if (['type', 'area'].includes(field)) setNewTotal(null);
+    if (field === 'area') setNewTotal(null);
   };
 
   const uid = session.profile ? session.user.uid : null;
@@ -78,12 +80,13 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
   // Until the customer types something, the fields show what the account knows
   const newest = saved[0] || {};
   const known = { name: newest.fullName || session.profile?.name || '', phone: newest.phone || session.profile?.phone || session.guestPhone || '', address: newest.address || '', city: newest.city || FACTS.area, area: findArea(rules, newest.area)?.name || '', landmark: newest.landmark || '', mapLink: newest.mapLink || '' };
-  const values = { ...form, ...Object.fromEntries(Object.entries(known).filter(([field]) => !touched[field])) };
+  const values = { ...form, type: way, ...Object.fromEntries(Object.entries(known).filter(([field]) => !touched[field])) };
 
   if (!cart || session.status === 'loading') return <p className="waiting" role="status">Opening the checkout...</p>;
   if (cart.length === 0 && !busy) return <div className="empty"><p>Your cart is empty.</p><p><Link className="main" href="/menu">See the menu</Link></p></div>;
 
-  const pickup = values.type === 'pickup';
+  const pickup = way === 'pickup';
+  const byRider = way === 'delivery';
   const bill = priceCart(cart, menu, values.type, rules, values.area);
   const total = newTotal ?? bill.total;
   // The server decides it again; a cake with a picture is a custom cake there too
@@ -103,12 +106,13 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
   const mustConfirm = !session.profile && session.guestPhone !== phone;
 
   const findProblems = () => ({
+    ...(way ? {} : { type: 'Please choose delivery or pickup.' }),
     ...(values.name.trim() ? {} : { name: 'Please enter your name.' }),
     ...(phone ? {} : { phone: PHONE_ERROR }),
-    ...(pickup || values.address.trim() ? {} : { address: 'Please enter the address.' }),
-    ...(pickup || values.city.trim() ? {} : { city: 'Please enter the city.' }),
-    ...(pickup || !bill.areaMissing ? {} : { area: 'Please choose your area.' }),
-    ...(pickup || !values.mapLink.trim() || readMapLink(values.mapLink) ? {} : { mapLink: MAP_PROBLEM }),
+    ...(!byRider || values.address.trim() ? {} : { address: 'Please enter the address.' }),
+    ...(!byRider || values.city.trim() ? {} : { city: 'Please enter the city.' }),
+    ...(!byRider || !bill.areaMissing ? {} : { area: 'Please choose your area.' }),
+    ...(!byRider || !values.mapLink.trim() || readMapLink(values.mapLink) ? {} : { mapLink: MAP_PROBLEM }),
     ...(chosenDay ? {} : { date: 'Please choose a day.' }),
     ...(chosenTime ? {} : { time: 'Please choose a time.' }),
   });
@@ -155,7 +159,7 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
     } catch (error) {
       setProblem(error.message);
       if (error.details?.reason === 'price-changed') setNewTotal(error.details.totalAmount);
-      if (['out-of-stock', 'choose-area', 'choose-slot', 'too-soon', 'closed', 'too-far'].includes(error.details?.reason)) router.refresh();
+      if (['out-of-stock', 'choose-flavour', 'choose-area', 'choose-slot', 'too-soon', 'closed', 'too-far'].includes(error.details?.reason)) router.refresh();
       if (['choose-slot', 'slot-full', 'too-soon'].includes(error.details?.reason)) {
         put('time')('');
         setAsked((count) => count + 1);
@@ -174,19 +178,16 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
       <CountStep step="checkout" />
       {!session.profile && <p className="message">Have an account from our app? <Link href="/account?next=/checkout">Log in</Link>. You can also order without one, as a guest.</p>}
 
-      <fieldset>
-        <legend>How would you like to get it?</legend>
-        <div className="choices">
-          {[['delivery', 'Home delivery'], ['pickup', 'I collect it']].map(([value, label]) => <label key={value}><input type="radio" name="type" value={value} checked={values.type === value} onChange={set('type')} />{label}</label>)}
-        </div>
+      <div>
+        <WayChoice value={way} problem={problems.type} onChange={() => { setProblems((old) => ({ ...old, type: '' })); setNewTotal(null); }} />
         {pickup && bakery && <p className="help">Collect it at: {bakery}</p>}
-      </fieldset>
+      </div>
 
       <fieldset>
         <legend>Your details</legend>
         <Field label="Name" autoComplete="name" maxLength={100} value={values.name} onChange={set('name')} problem={problems.name} />
         <Field label="Mobile number" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} placeholder="0300-1234567" value={values.phone} onChange={set('phone')} problem={problems.phone} />
-        {!pickup && (
+        {byRider && (
           <>
             {saved.length > 1 && (
               <Field label="Saved addresses" as="select" value={saved.find((item) => item.address === values.address && item.phone === values.phone)?.id || ''} onChange={(event) => {
@@ -235,6 +236,7 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
         <legend>Your order</legend>
         <OrderItems items={bill.lines.map(summaryOf)} />
         <Bill bill={{ ...bill, ...(newTotal === null ? {} : { total: newTotal, subtotal: newTotal - bill.deliveryFee }) }} pickup={pickup} advance={first} when={chosenDay ? `${longDate(values.date)}${chosenTime ? `, ${chosenTime.label}` : ''}` : 'Please choose above'} />
+        {bill.forFree > 0 && !pickup && <p className="message">Add {rupees(bill.forFree)} for free delivery.</p>}
         {first > 0 && <p className="help">For this order we ask for {rupees(first)} in advance. {ACCOUNT_WORDS} We start when the money has arrived.</p>}
         <p><Link href="/cart">Change the cart</Link></p>
       </fieldset>
@@ -249,7 +251,9 @@ const CheckoutForm = ({ menu, rules, areas, address: bakery, whatsapp, advance }
       <p className="problem" role="alert">{problem}{problem && whatsapp && <> <a href={whatsapp} target="_blank" rel="noopener">Ask on WhatsApp</a></>}</p>
       {bill.soldOut.length > 0
         ? <p className="problem">{bill.soldOut.map((line) => line.product?.name || line.name).join(', ')}: sold out. Please <Link href="/cart">remove it from the cart</Link>.</p>
-        : <button className="main wide" type="submit" disabled={busy}>{busy ? 'One moment...' : bill.areaMissing ? 'Place order' : first > 0 ? `Place order, ${rupees(first)} in advance` : `Place order, ${rupees(total)} in cash`}</button>}
+        : bill.unclear.length > 0
+        ? <p className="problem">{bill.unclear.map((line) => line.product.name).join(', ')}: something has to be chosen again. Please <Link href="/cart">edit it in the cart</Link>.</p>
+        : <button className="main wide" type="submit" disabled={busy}>{busy ? 'Sending your order...' : bill.areaMissing || bill.wayMissing ? 'Place order' : first > 0 ? `Place order, ${rupees(first)} in advance` : `Place order, ${rupees(total)} in cash`}</button>}
       <p className="help">By ordering you accept our <Link href="/terms">terms</Link> and the <Link href="/refunds">refund and cancellation rules</Link>.</p>
     </form>
   );

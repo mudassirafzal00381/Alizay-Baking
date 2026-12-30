@@ -1,3 +1,4 @@
+import { flavourChoicesOf } from '../../customer-app/src/utils/cakeChoices.js';
 import { flavoursOf, occasionsOf, OCCASIONS, sameName, uniqueNames } from '../../customer-app/src/utils/occasions.js';
 
 const checkRow = { display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '8px', margin: 0, cursor: 'pointer', fontWeight: 400 };
@@ -24,6 +25,11 @@ const GroupFields = ({ product, names, onChange }) => {
         <label>Flavours (Optional)</label>
         <input type="text" aria-label="Flavours" maxLength={200} value={product.flavourText ?? flavoursOf(product).join(', ')} placeholder="e.g. Chocolate, Nutella" onChange={(e) => onChange({ ...product, flavourText: e.target.value })} />
         <span style={hint}>Separate them with a comma. Only what the product really tastes of.</span>
+      </div>
+      <div className="form-group">
+        <label>Flavours or Fillings to Choose From (Optional)</label>
+        <input type="text" aria-label="Flavour choices" maxLength={300} value={product.choiceText ?? flavourChoicesOf(product).join(', ')} placeholder="e.g. Chocolate, Vanilla, Red Velvet" onChange={(e) => onChange({ ...product, choiceText: e.target.value })} />
+        <span style={hint}>The customer has to pick one of them on the website, at the same price. Empty: there is nothing to choose.</span>
       </div>
     </>
   );

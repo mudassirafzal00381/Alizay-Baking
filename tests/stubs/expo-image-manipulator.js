@@ -9,7 +9,7 @@ export const ImageManipulator = {
       renderAsync: async () => ({
         saveAsync: async ({ compress }) => {
           control.calls.push({ uri, width, compress });
-          return { base64: 'A'.repeat(control.size({ width, compress })) };
+          return { base64: `/9j/${'A'.repeat(Math.max(0, control.size({ width, compress }) - 4))}` }; // begins like a real JPEG
         },
       }),
     };

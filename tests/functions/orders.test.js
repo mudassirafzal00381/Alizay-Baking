@@ -138,7 +138,7 @@ describe('prices, stock and details', () => {
     expect(JSON.stringify(saved()[0]).length).toBeLessThan(3000);
   });
   it('keeps the photo of the customer, also next to a large menu photo', async () => {
-    const big = `data:image/jpeg;base64,${'A'.repeat(500000)}`;
+    const big = `data:image/jpeg;base64,/9j/${'A'.repeat(499996)}`;
     seed({ 'products/cake': { name: 'Truffle', category: 'Cakes', price: 1000, image: big } });
     await place({ items: [{ productId: 'cake', quantity: 1, customization: { size: '1lb', designImageUrl: big } }], expectedTotal: 1300 });
     expect(saved()[0].products[0]).toMatchObject({ image: null, customization: { designImageUrl: big } });

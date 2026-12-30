@@ -2,10 +2,11 @@
 import { cache } from 'react';
 import { unstable_cache } from 'next/cache';
 import { getDocument, listDocs, listWhere } from './firestore.js';
-import { getDiscount, getItemTotal, toNumber } from '../../../customer-app/src/utils/pricing.js';
+import { getDiscount, getItemTotal, isCake, toNumber } from '../../../customer-app/src/utils/pricing.js';
 import { unitOf } from '../../../customer-app/src/utils/units.js';
 import { isInStock } from '../../../customer-app/src/utils/stock.js';
 import { dayLimit, productLead } from '../../../customer-app/src/utils/delivery.js';
+import { flavourChoicesOf } from '../../../customer-app/src/utils/cakeChoices.js';
 import { flavoursOf, occasionsOf, sameName, shownOccasions } from '../../../customer-app/src/utils/occasions.js';
 import { activeOffers } from '../../../customer-app/src/utils/offers.js';
 import { ratingOf } from '../../../customer-app/src/utils/stars.js';
@@ -17,7 +18,7 @@ import { cleanFields, FALLBACK_CONFIG, getFallbackKey } from '../../../customer-
 export const FRESH_FOR = 45;
 
 const PRODUCT_FIELDS = ['name', 'category', 'price', 'discount', 'stock', 'isAvailable', 'featured', 'isFeatured', 'description', 'occasion', 'occasions', 'flavours',
-  'leadHours', 'ingredients', 'allergens', 'eggless', 'halal', 'priceUnit', 'unitCount', 'hasPhoto', 'photoAlt'];
+  'leadHours', 'ingredients', 'allergens', 'eggless', 'halal', 'priceUnit', 'unitCount', 'hasPhoto', 'photoAlt', 'allergensChecked', 'sugarFree', 'storage', 'flavourChoices'];
 const SETTINGS_FIELDS = ['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook', 'openTime', 'closeTime', 'customPricingTiers',
   'address', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink', 'mapsLink', 'replyFrom', 'replyTo', 'deliveryFee', 'deliveryFreeAbove', 'advancePercent', 'advanceFrom', 'advanceForCustom', 'deliveryZones', 'deliverySlots', 'customLeadHours',
   'defaultLeadHours', 'weddingLeadHours', 'orderDays', 'eventDays', 'closedDates', 'maxOrdersPerDay', 'offers'];
@@ -36,6 +37,7 @@ export const toProduct = (doc, settings, reviews = []) => {
     description: String(doc.description || ''),
     occasions: occasionsOf(doc),
     flavours: flavoursOf(doc),
+    flavourChoices: flavourChoicesOf(doc), // the customer picks one of them
     rating: ratingOf(reviews.filter((review) => review.productId === doc.id)), // { count, average }
     basePrice: toNumber(doc.price), // for sums with weight and quantity
     price: getItemTotal({ ...line, discount }),
@@ -81,7 +83,7 @@ export const loadShop = async () => {
 };
 
 // A new name whenever toProduct gets new fields: a copy saved by the previous version does not have them
-const savedShop = unstable_cache(loadShop, ['shop-with-occasions'], { revalidate: FRESH_FOR });
+const savedShop = unstable_cache(loadShop, ['shop-with-choices'], { revalidate: FRESH_FOR });
 
 // The saved menu is given out once more after it has expired, also hours later when nobody
 // visited in between. Such an old one is loaded again; it is only used when that fails.
@@ -91,6 +93,26 @@ export const getFreshShop = async () => {
   return loadShop().catch((error) => { console.error('The menu could not be refreshed:', error); return saved; });
 };
 export const getShop = cache(getFreshShop);
+
+// What customers wrote about one product: approved by the bakery and from an account, newest
+// first. Only the first name is shown.
+export const toReviews = (rows, productId) => rows
+  .filter((row) => row.userId && row.productId === productId && row.rating >= 1 && row.rating <= 5 && String(row.comment || '').trim())
+  .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+  .map((row) => ({ id: row.id, name: String(row.userName || '').trim().split(/\s+/)[0] || 'Customer', rating: row.rating, comment: String(row.comment).trim(), day: String(row.createdAt || '').slice(0, 10) }));
+const savedReviews = unstable_cache(() => listWhere('reviews', 'isApproved', true, ['productId', 'rating', 'userId', 'userName', 'comment', 'createdAt']), ['reviews-with-words'], { revalidate: FRESH_FOR });
+// Without them the page still opens
+export const getReviews = async (productId) => {
+  try { return toReviews(await savedReviews(), productId); } catch (error) { console.error('The reviews could not be read:', error.message); return []; }
+};
+
+// Products that go with this one: the same kind, occasion or flavour. With a cake only cakes.
+export const relatedTo = (product, products, most = 4) => {
+  const shared = (a, b) => a.filter((name) => b.some((other) => sameName(name, other))).length;
+  const near = (item) => (sameName(item.category, product.category) ? 3 : 0) + 2 * shared(item.occasions, product.occasions) + 2 * shared(item.flavours, product.flavours);
+  return products.filter((item) => item.id !== product.id && item.inStock && near(item) > 0 && (!isCake(product.category) || isCake(item.category)))
+    .sort((a, b) => near(b) - near(a)).slice(0, most);
+};
 
 // What counts today: offers of the bakery, and products with a lower price
 export const offersOf = ({ settings, products }, now) => ({ offers: activeOffers(settings, now), lower: products.filter((item) => item.discount > 0).sort((a, b) => b.discount - a.discount) });
@@ -134,7 +156,7 @@ export const loadQuestions = async (categories) => {
 export const getQuestions = unstable_cache(loadQuestions, ['questions'], { revalidate: FRESH_FOR });
 
 // Only what the cart and checkout need, to keep those pages small
-export const toMenu = (products) => Object.fromEntries(products.map(({ id, name, basePrice, discount, priceUnit, unitCount, inStock, photo, photoAlt, category, occasions, leadHours: hours }) => [id, { id, name, category, occasions, basePrice, discount, priceUnit, unitCount, inStock, photo, photoAlt, leadHours: hours }]));
+export const toMenu = (products) => Object.fromEntries(products.map(({ id, name, basePrice, discount, priceUnit, unitCount, inStock, photo, photoAlt, category, occasions, flavourChoices, leadHours: hours }) => [id, { id, name, category, occasions, flavourChoices, basePrice, discount, priceUnit, unitCount, inStock, photo, photoAlt, leadHours: hours }]));
 
 // Fees, times and preparation time, as the cart and the checkout need them
 // (not how many orders a day has, only that there is a limit)

@@ -79,6 +79,27 @@ describe('products', () => {
     await waitFor(() => expect(listData('products')[0]).toMatchObject({ priceUnit: 'box', unitCount: 6, hasPhoto: false }));
   });
 
+  it('lists what customers cannot read yet, and saves the food facts', async () => {
+    const user = userEvent.setup();
+    await openPage('/products', { docs: { ...CATEGORIES, 'products/p': { name: 'Truffle', category: 'Cakes', price: 1000, priceUnit: 'lb', stock: 5 } } });
+    expect(await screen.findByText('1 product needs food facts')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Truffle' }));
+    await type(user, screen.getByLabelText('Ingredients'), 'Flour, cocoa');
+    await type(user, screen.getByLabelText('Flavours'), 'Chocolate');
+    await type(user, screen.getByLabelText('Flavour choices'), 'Chocolate');
+    await user.click(screen.getByLabelText('Milk'));
+    await user.click(screen.getByLabelText(/I checked the whole recipe/));
+    await user.selectOptions(screen.getByLabelText('Sugar-free'), 'order');
+    await type(user, screen.getByLabelText('Storage'), 'In the fridge');
+    fireEvent.submit(screen.getByLabelText('Price').closest('form'));
+    expect(window.alert).toHaveBeenLastCalledWith(expect.stringContaining('at least two flavours'));
+    await type(user, screen.getByLabelText('Flavour choices'), 'Chocolate, Vanilla, vanilla');
+    fireEvent.submit(screen.getByLabelText('Price').closest('form'));
+    await waitFor(() => expect(getData('products/p')).toMatchObject({ allergensChecked: true, allergens: ['Milk'], sugarFree: 'order', storage: 'In the fridge', flavourChoices: ['Chocolate', 'Vanilla'] }));
+    expect(getData('products/p')).not.toHaveProperty('choiceText');
+    await waitFor(() => expect(screen.queryByText(/food facts/)).toBeNull());
+  });
+
   it('refuses a file that is not a picture', async () => {
     await openPage('/products', { docs: CATEGORIES });
     fireEvent.click(screen.getByText('Add Product'));

@@ -4,12 +4,14 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import ChooseProduct from '../../../components/ChooseProduct';
 import CountStep from '../../../components/CountStep';
 import Facts from '../../../components/Facts';
+import GoodToKnow from '../../../components/GoodToKnow';
 import Products, { Price } from '../../../components/Products';
+import Reviews from '../../../components/Reviews';
 import { productData } from '../../../lib/data';
-import { ALLERGY_HINT } from '../../../../../customer-app/src/utils/shopWords.js';
+import { isCake } from '../../../../../customer-app/src/utils/pricing.js';
 import { perUnit } from '../../../../../customer-app/src/utils/units.js';
 import { categoryPath, idInPath, productPath, rupees } from '../../../lib/format';
-import { getShop, inCategory, toRules } from '../../../lib/shop';
+import { getReviews, getShop, inCategory, relatedTo, toRules } from '../../../lib/shop';
 import { pageInfo } from '../../../lib/site';
 
 const find = async (params) => {
@@ -33,9 +35,10 @@ export const generateMetadata = async ({ params }) => {
 
 const Product = async ({ params }) => {
   const { product, products, categories, settings } = await find(params);
-  const { badges, contains, ingredients, lead } = product.facts;
+  const { badges, lead } = product.facts;
+  const reviews = product.rating.count > 0 ? await getReviews(product.id) : [];
   const category = categories.find((item) => inCategory([product], item).length);
-  const others = products.filter((item) => item.id !== product.id && item.inStock && item.category === product.category).slice(0, 4);
+  const others = relatedTo(product, products);
   return (
     <>
       <Facts data={productData(product)} />
@@ -50,15 +53,11 @@ const Product = async ({ params }) => {
           {product.description && <p className="about">{product.description}</p>}
           {lead && <p className="help">{lead}</p>}
           <ChooseProduct key={product.id} product={product} rules={toRules(settings)} />
-          <section className="good">
-            <h2>Good to know</h2>
-            {ingredients && <p><b>Ingredients:</b> {ingredients}</p>}
-            {contains && <p><b>Contains:</b> {contains}</p>}
-            <p className="help">{ALLERGY_HINT}</p>
-          </section>
+          <GoodToKnow product={product} settings={settings} />
         </div>
       </div>
-      {others.length > 0 && <section className="band"><h2>You might also like</h2><Products products={others} /></section>}
+      <Reviews reviews={reviews} rating={product.rating} />
+      {others.length > 0 && <section className="band"><h2>{isCake(product.category) ? 'Related cakes' : 'You might also like'}</h2><Products products={others} /></section>}
     </>
   );
 };
