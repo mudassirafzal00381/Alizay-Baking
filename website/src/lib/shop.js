@@ -2,9 +2,11 @@
 import { cache } from 'react';
 import { unstable_cache } from 'next/cache';
 import { getDocument, listDocs } from './firestore.js';
-import { getDiscount, getItemTotal, isCake, toNumber } from '../../../customer-app/src/utils/pricing.js';
+import { getDiscount, getItemTotal, toNumber } from '../../../customer-app/src/utils/pricing.js';
+import { unitOf } from '../../../customer-app/src/utils/units.js';
 import { isInStock } from '../../../customer-app/src/utils/stock.js';
 import { leadHours } from '../../../customer-app/src/utils/delivery.js';
+import { slugify } from '../../../customer-app/src/utils/links.js';
 import { foodFacts } from '../../../customer-app/src/utils/shopWords.js';
 import { cleanFields, FALLBACK_CONFIG, getFallbackKey } from '../../../customer-app/src/utils/builder.js';
 
@@ -12,14 +14,14 @@ import { cleanFields, FALLBACK_CONFIG, getFallbackKey } from '../../../customer-
 export const FRESH_FOR = 45;
 
 const PRODUCT_FIELDS = ['name', 'category', 'price', 'discount', 'stock', 'isAvailable', 'featured', 'isFeatured', 'description', 'occasion',
-  'leadHours', 'ingredients', 'allergens', 'eggless', 'halal'];
+  'leadHours', 'ingredients', 'allergens', 'eggless', 'halal', 'priceUnit', 'unitCount', 'hasPhoto', 'photoAlt'];
 const SETTINGS_FIELDS = ['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook', 'openTime', 'closeTime', 'customPricingTiers',
   'address', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink', 'paymentAccounts', 'advancePercent', 'advanceFrom', 'advanceForCustom', 'deliveryZones', 'deliverySlots', 'customLeadHours'];
 
 // The address changes with the document, so that a photo can be kept for a long time
 const photoOf = (collection, { id, updateTime }) => `/photo/${collection}/${encodeURIComponent(id)}?v=${Date.parse(updateTime) || 0}`;
 
-// What one pound, or one piece, costs. The app's own price rules are used.
+// What one lb, piece, box or dozen costs. The app's own price rules are used.
 export const toProduct = (doc) => {
   const line = { productPrice: doc.price, quantity: 1, sizeMultiplier: 1 };
   const discount = getDiscount(doc.discount);
@@ -33,12 +35,15 @@ export const toProduct = (doc) => {
     price: getItemTotal({ ...line, discount }),
     fullPrice: getItemTotal(line),
     discount,
-    unit: isCake(doc.category) ? 'lb' : 'piece',
+    priceUnit: unitOf(doc),
+    unitCount: toNumber(doc.unitCount),
     inStock: isInStock(doc),
     leadHours: leadHours(doc.leadHours),
     facts: foodFacts(doc),
     featured: doc.featured === true || doc.isFeatured === true,
     photo: photoOf('products', doc),
+    hasPhoto: doc.hasPhoto !== false,
+    photoAlt: doc.hasPhoto === false ? `${doc.name || 'Cake'}: photo coming soon` : String(doc.photoAlt || doc.name || 'Cake'),
   };
 };
 
@@ -63,7 +68,8 @@ export const loadShop = async () => {
   };
 };
 
-const savedShop = unstable_cache(loadShop, ['shop'], { revalidate: FRESH_FOR });
+// A new name whenever toProduct gets new fields: a copy saved by the previous version does not have them
+const savedShop = unstable_cache(loadShop, ['shop-with-units'], { revalidate: FRESH_FOR });
 
 // The saved menu is given out once more after it has expired, also hours later when nobody
 // visited in between. Such an old one is loaded again; it is only used when that fails.
@@ -76,6 +82,15 @@ export const getShop = cache(getFreshShop);
 
 const sameName = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
 export const inCategory = (products, category) => products.filter((item) => sameName(item.category, category.name));
+
+// Category names that were corrected, so that old links and search results still arrive
+const OLD_CATEGORIES = { 'cup-cake': 'cupcakes', 'cup-cakes': 'cupcakes', 'weednig-cakes': 'wedding-cakes' };
+// `moved`: the address is an old one and the visitor has to be sent on
+export const findCategory = (categories, slug) => {
+  const named = (name) => categories.find((item) => slugify(item.name) === name);
+  const category = named(slug);
+  return category ? { category, moved: false } : { category: named(OLD_CATEGORIES[slug]), moved: true };
+};
 
 // Every word has to appear somewhere: in the name, category, occasion or description
 export const searchProducts = (products, text) => {
@@ -98,7 +113,7 @@ export const loadQuestions = async (categories) => {
 export const getQuestions = unstable_cache(loadQuestions, ['questions'], { revalidate: FRESH_FOR });
 
 // Only what the cart and checkout need, to keep those pages small
-export const toMenu = (products) => Object.fromEntries(products.map(({ id, name, basePrice, discount, unit, inStock, photo, leadHours: hours }) => [id, { id, name, basePrice, discount, unit, inStock, photo, leadHours: hours }]));
+export const toMenu = (products) => Object.fromEntries(products.map(({ id, name, basePrice, discount, priceUnit, unitCount, inStock, photo, photoAlt, leadHours: hours }) => [id, { id, name, basePrice, discount, priceUnit, unitCount, inStock, photo, photoAlt, leadHours: hours }]));
 
 // Fees, times and preparation time, as the cart and the checkout need them
 export const toRules = ({ openTime, closeTime, deliveryZones, deliverySlots, customLeadHours }) => ({ openTime, closeTime, deliveryZones, deliverySlots, customLeadHours });

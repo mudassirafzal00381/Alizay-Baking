@@ -1,5 +1,6 @@
 // Facts for Google (schema.org). Only what is really in the settings; no ratings.
 import { international, isTime } from './contact.js';
+import { perUnit } from '../../../customer-app/src/utils/units.js';
 import { productPath } from './format.js';
 import { SITE_URL } from './site.js';
 
@@ -28,14 +29,14 @@ export const productData = (product) => ({
   name: product.name,
   description: product.description || product.name,
   category: product.category,
-  image: `${SITE_URL}${product.photo}`,
+  ...(product.hasPhoto ? { image: `${SITE_URL}${product.photo}` } : {}),
   brand: { '@type': 'Brand', name: 'Alizay Baking' },
   offers: {
     '@type': 'Offer',
     url: `${SITE_URL}${productPath(product)}`,
     priceCurrency: 'PKR',
     price: product.price,
-    priceSpecification: { '@type': 'UnitPriceSpecification', priceCurrency: 'PKR', price: product.price, unitText: product.unit === 'lb' ? 'pound' : 'piece' },
+    priceSpecification: { '@type': 'UnitPriceSpecification', priceCurrency: 'PKR', price: product.price, unitText: perUnit(product).slice(4) },
     availability: `https://schema.org/${product.inStock ? 'InStock' : 'OutOfStock'}`,
   },
 });

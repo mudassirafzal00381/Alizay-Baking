@@ -1,23 +1,31 @@
 'use client';
 import Image from 'next/image';
 import Link from 'next/link';
-import cupcakes from '../../../customer-app/assets/products/rose_velvet_cupcake.png';
 import { DELIVERY_CHARGES } from '../../../customer-app/src/constants/orderConstants.js';
+import { getItemTotal } from '../../../customer-app/src/utils/pricing.js';
+import { linePerUnit, perUnit } from '../../../customer-app/src/utils/units.js';
 import { deliveryWords } from '../../../customer-app/src/utils/shopWords.js';
 import { priceCart, removeLine, setQuantity, useCart } from '../lib/client/cart';
 import { productPath, rupees } from '../lib/format';
 import Bill from './Bill';
+import CakeDrawing from './CakeDrawing';
 import CountStep from './CountStep';
 import Quantity from './Quantity';
 
-export const describe = ({ customization = {} }) => [
-  customization.size, customization.message && `"${customization.message}"`, customization.specialInstructions, customization.designImageUrl && 'with your picture',
+// What one lb, piece or box of it costs, for a line of the cart or of a saved order
+const unitPrice = ({ product, ...line }) => {
+  const item = product ? { ...product, productPrice: product.basePrice } : line;
+  const unit = product ? perUnit(product) : linePerUnit(line);
+  return unit && `${rupees(getItemTotal({ productPrice: item.productPrice, discount: item.discount, quantity: 1, sizeMultiplier: 1 }))} ${unit}`;
+};
+export const describe = ({ customization = {}, ...line }) => [
+  unitPrice(line), customization.size !== '1pc' && customization.size?.replace(/(\d)lb/, '$1 lb'), customization.message && `"${customization.message}"`, customization.specialInstructions, customization.designImageUrl && 'with your picture',
 ].filter(Boolean).join(', ');
 
 const CartView = ({ menu, rules }) => {
   const cart = useCart();
   if (!cart) return <p className="waiting">Opening your cart...</p>;
-  if (cart.length === 0) return <div className="empty"><Image className="cookie" src={cupcakes} alt="" sizes="260px" /><p>Your cart is empty.</p><p><Link className="main" href="/menu">See the menu</Link></p></div>;
+  if (cart.length === 0) return <div className="empty"><div className="cookie"><CakeDrawing tiers={1} top="Cherries" /></div><p>Your cart is empty.</p><p><Link className="main" href="/menu">See the menu</Link></p></div>;
   const bill = priceCart(cart, menu, 'delivery', rules);
   const missing = DELIVERY_CHARGES.freeAbove - bill.subtotal;
   return (
@@ -26,7 +34,7 @@ const CartView = ({ menu, rules }) => {
       <ul className="lines">
         {bill.lines.map((line) => (
           <li key={line.lineId}>
-            {line.product && <Image src={line.product.photo} alt="" width={96} height={96} />}
+            {line.product && <Image src={line.product.photo} alt={line.product.photoAlt} width={96} height={96} />}
             <div>
               <h2>{line.product ? <Link href={productPath(line.product)}>{line.product.name}</Link> : line.name}</h2>
               <p className="help">{describe(line)}</p>

@@ -54,7 +54,7 @@ const QuickActions = () => {
   // no category found ,use default category list 
   const availableCategories = activeCategoryNames.length > 0
     ? activeCategoryNames
-    : ['Cake', 'cup cake', 'donuts', 'Custom cakes', 'Wedding cakes'];
+    : ['Cake', 'Cupcakes', 'Donuts', 'Custom Cakes', 'Wedding Cakes'];
 
   // Keep a target that is no longer in the list, so that editing does not change it
   const currentTarget = editingAction?.category;

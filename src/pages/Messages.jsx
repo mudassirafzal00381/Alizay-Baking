@@ -460,13 +460,13 @@ const Messages = () => {
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem 0.5rem', background: '#f8fafc', padding: '1rem', borderRadius: '8px', marginBottom: '1.5rem', fontSize: '0.85rem' }}>
                     <div><strong>Customer Name:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{activeCustomReq.userName || 'Customer'}</div></div>
                     <div><strong>Phone:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{activeCustomReq.userPhone || 'N/A'}</div></div>
-                    <div><strong>Flavor:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{customReqData.flavor}</div></div>
+                    <div><strong>Flavour:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{customReqData.flavor}</div></div>
                     <div><strong>Weight:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{customReqData.weight}</div></div>
                     <div><strong>Frosting:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{customReqData.frosting}</div></div>
                     <div><strong>Decoration:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{customReqData.decoration}</div></div>
                     <div><strong>Shape:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{customReqData.shape}</div></div>
                     <div><strong>Layers:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{customReqData.layers}</div></div>
-                    <div><strong>Theme Color:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{customReqData.theme}</div></div>
+                    <div><strong>Theme Colour:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{customReqData.theme}</div></div>
                     <div><strong>Font style:</strong><div style={{ marginTop: '2px', color: '#475569' }}>{customReqData.font}</div></div>
                     <div style={{ gridColumn: 'span 2' }}><strong>Message on Cake:</strong><div style={{ marginTop: '2px', color: '#475569', fontStyle: 'italic' }}>"{customReqData.message || 'None'}"</div></div>
                   </div>

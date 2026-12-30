@@ -353,7 +353,7 @@ const CustomOrders = () => {
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem 0.5rem', background: '#f8fafc', padding: '1rem', borderRadius: '8px', marginBottom: '1.5rem' }}>
                           <div><strong>Customer Name:</strong><div style={{ marginTop: '2px', color: '#334155' }}>{selectedReq.userName || 'Customer'}</div></div>
                           <div><strong>Phone:</strong><div style={{ marginTop: '2px', color: '#334155' }}>{selectedReq.userPhone || 'N/A'}</div></div>
-                          <div><strong>Cake Flavor:</strong><div style={{ marginTop: '2px', color: '#334155' }}>{displayData.flavor}</div></div>
+                          <div><strong>Cake Flavour:</strong><div style={{ marginTop: '2px', color: '#334155' }}>{displayData.flavor}</div></div>
                           <div><strong>Cake Weight:</strong><div style={{ marginTop: '2px', color: '#334155' }}>{displayData.weight}</div></div>
                           <div><strong>Frosting Type:</strong><div style={{ marginTop: '2px', color: '#334155' }}>{displayData.frosting}</div></div>
                           <div><strong>Decoration Style:</strong><div style={{ marginTop: '2px', color: '#334155' }}>{displayData.decoration}</div></div>
@@ -364,7 +364,7 @@ const CustomOrders = () => {
                             {formatRequestDate(selectedReq)}
                             {selectedReq.timeSlot ? `(${selectedReq.timeSlot})` : ''}
                           </div></div>
-                          <div><strong>Theme Color:</strong><div style={{ marginTop: '2px', color: '#334155' }}>{displayData.theme}</div></div>
+                          <div><strong>Theme Colour:</strong><div style={{ marginTop: '2px', color: '#334155' }}>{displayData.theme}</div></div>
                           <div><strong>Servings:</strong><div style={{ marginTop: '2px', color: '#334155' }}>{displayData.servings}</div></div>
                           <div><strong>Font style:</strong><div style={{ marginTop: '2px', color: '#334155' }}>{displayData.font}</div></div>
                           <div><strong>Message on Cake:</strong><div style={{ marginTop: '2px', color: '#334155', fontStyle: 'italic' }}>{displayData.message ? `"${displayData.message}"` : 'None'}</div></div>

@@ -12,12 +12,12 @@ const fetchCategories = async () => {
 
 const defaultFieldsFallback = {
   cake: [
-    { name: 'Flavor', type: 'select', options: 'Chocolate, Vanilla, Red Velvet, Marble, Strawberry' },
+    { name: 'Flavour', type: 'select', options: 'Chocolate, Vanilla, Red Velvet, Marble, Strawberry' },
     { name: 'Sponge Type', type: 'select', options: 'Standard, Premium' },
     { name: 'Cream/Frosting', type: 'select', options: 'Buttercream, Fondant, Whipped Cream, Ganache' },
     { name: 'Filling', type: 'text', options: '' },
     { name: 'Theme', type: 'text', options: '' },
-    { name: 'Colors', type: 'text', options: '' },
+    { name: 'Colours', type: 'text', options: '' },
     { name: 'Toppings', type: 'text', options: '' },
     { name: 'Message on Cake', type: 'text', options: '' },
     { name: 'Number of Layers', type: 'select', options: '1 Layer, 2 Layers, 3 Layers, 4+ Layers' },
@@ -27,9 +27,9 @@ const defaultFieldsFallback = {
   ],
   cupcake: [
     { name: 'Quantity', type: 'select', options: '6 pcs, 12 pcs, 18 pcs, 24 pcs, Custom' },
-    { name: 'Sponge Flavor', type: 'select', options: 'Vanilla, Chocolate, Red Velvet, Strawberry, Oreo' },
-    { name: 'Cream Flavor', type: 'select', options: 'Vanilla, Chocolate, Strawberry, Cream Cheese' },
-    { name: 'Cream Color', type: 'text', options: '' },
+    { name: 'Sponge Flavour', type: 'select', options: 'Vanilla, Chocolate, Red Velvet, Strawberry, Oreo' },
+    { name: 'Cream Flavour', type: 'select', options: 'Vanilla, Chocolate, Strawberry, Cream Cheese' },
+    { name: 'Cream Colour', type: 'text', options: '' },
     { name: 'Filling', type: 'text', options: '' },
     { name: 'Chocolate Drizzle', type: 'select', options: 'Yes, No' },
     { name: 'Chocolate Chunks', type: 'select', options: 'Yes, No' },
@@ -37,7 +37,7 @@ const defaultFieldsFallback = {
   ],
   cookie: [
     { name: 'Quantity', type: 'select', options: '6 pcs, 12 pcs, 18 pcs, 24 pcs, Custom' },
-    { name: 'Cookie Flavor', type: 'select', options: 'Chocolate Chip, Double Chocolate, Sugar, Oatmeal, Peanut Butter' },
+    { name: 'Cookie Flavour', type: 'select', options: 'Chocolate Chip, Double Chocolate, Sugar, Oatmeal, Peanut Butter' },
     { name: 'Cookie Type', type: 'select', options: 'Soft/Chewy, Crispy, Filled' },
     { name: 'Toppings', type: 'text', options: '' },
     { name: 'Chocolate Chips', type: 'select', options: 'Yes, No' },
@@ -46,8 +46,8 @@ const defaultFieldsFallback = {
   ],
   donut: [
     { name: 'Quantity', type: 'select', options: '6 pcs, 12 pcs, 18 pcs, 24 pcs, Custom' },
-    { name: 'Donut Flavor', type: 'select', options: 'Classic Yeast, Cake Donut' },
-    { name: 'Glaze Flavor', type: 'select', options: 'Vanilla, Chocolate, Strawberry, Caramel, Maple' },
+    { name: 'Donut Flavour', type: 'select', options: 'Classic Yeast, Cake Donut' },
+    { name: 'Glaze Flavour', type: 'select', options: 'Vanilla, Chocolate, Strawberry, Caramel, Maple' },
     { name: 'Chocolate Coating', type: 'select', options: 'None, White Chocolate, Dark Chocolate, Milk Chocolate' },
     { name: 'Sprinkles', type: 'select', options: 'Yes, No' },
     { name: 'Nuts', type: 'text', options: '' },
@@ -55,7 +55,7 @@ const defaultFieldsFallback = {
   ],
   brownie: [
     { name: 'Quantity', type: 'select', options: '6 pcs, 12 pcs, 18 pcs, 24 pcs, Custom' },
-    { name: 'Brownie Flavor', type: 'select', options: 'Fudge, Cakey, Blondie' },
+    { name: 'Brownie Flavour', type: 'select', options: 'Fudge, Cakey, Blondie' },
     { name: 'Chocolate Type', type: 'select', options: 'Milk, Dark, White' },
     { name: 'Nuts', type: 'text', options: 'Walnut, Almond, None' },
     { name: 'Toppings', type: 'text', options: 'Oreo, Caramel Drizzle, Chocolate Chips, Ganache' }
@@ -247,7 +247,7 @@ const BuilderOptions = () => {
                             aria-label="Field Name"
                             value={field.name}
                             onChange={(e) => updateField(idx, 'name', e.target.value)}
-                            placeholder="e.g. Flavor"
+                            placeholder="e.g. Flavour"
                             style={{ width: '100%', padding: '0.5rem', borderRadius: '6px', border: '1px solid var(--color-border)' }}
                           />
                         </div>

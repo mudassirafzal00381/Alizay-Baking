@@ -12,6 +12,12 @@ const isCake = (category) => {
   return name.includes('cake') && !name.includes('cup');
 };
 
+// What a price is for, as the bakery saved it. Without one: cakes by weight, the rest by the piece.
+// Keep in step with customer-app/src/utils/units.js (a test compares them).
+const UNITS = ['lb', 'piece', 'box', 'dozen'];
+const unitOf = (product) => (UNITS.includes(product?.priceUnit) ? product.priceUnit : isCake(product?.category) ? 'lb' : 'piece');
+const soldByWeight = (product) => unitOf(product) === 'lb';
+
 const getDiscount = (value) => {
   const discount = toNumber(value);
   return discount > 0 && discount <= 100 ? discount : 0;
@@ -19,7 +25,7 @@ const getDiscount = (value) => {
 
 // Whole rupees for one line. The weight on the order is what will be baked, so it decides the price.
 const lineTotal = (product, size, quantity) => {
-  const pounds = isCake(product.category) ? parseFloat(size) || 1 : 1;
+  const pounds = soldByWeight(product) ? parseFloat(size) || 1 : 1;
   return Math.round(toNumber(product.price) * pounds * (1 - getDiscount(product.discount) / 100) * quantity);
 };
 
@@ -48,4 +54,4 @@ const checkTotal = (order, products) => {
   return { matches: Math.abs(toNumber(order.totalAmount) - expectedTotal) <= 1, expectedTotal };
 };
 
-module.exports = { DELIVERY, toNumber, isCake, getDiscount, lineTotal, deliveryFeeFor, advanceFor, checkTotal };
+module.exports = { DELIVERY, toNumber, isCake, unitOf, soldByWeight, getDiscount, lineTotal, deliveryFeeFor, advanceFor, checkTotal };

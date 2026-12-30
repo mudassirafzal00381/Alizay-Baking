@@ -7,6 +7,7 @@ import Facts from '../../../components/Facts';
 import Products, { Price } from '../../../components/Products';
 import { productData } from '../../../lib/data';
 import { ALLERGY_HINT } from '../../../../../customer-app/src/utils/shopWords.js';
+import { perUnit } from '../../../../../customer-app/src/utils/units.js';
 import { categoryPath, idInPath, productPath, rupees } from '../../../lib/format';
 import { getShop, inCategory } from '../../../lib/shop';
 import { pageInfo } from '../../../lib/site';
@@ -25,8 +26,8 @@ const find = async (params) => {
 export const generateMetadata = async ({ params }) => {
   const { product } = await find(params);
   return pageInfo({
-    title: product.name, path: productPath(product), image: product.photo,
-    description: `${product.description ? `${product.description.slice(0, 110)}. ` : ''}${rupees(product.price)} per ${product.unit === 'lb' ? 'pound' : 'piece'}. Home delivery or pickup.`,
+    title: product.name, path: productPath(product), image: product.hasPhoto ? product.photo : undefined,
+    description: `${product.description ? `${product.description.slice(0, 110)}. ` : ''}${rupees(product.price)} ${perUnit(product)}. Home delivery or pickup.`,
   });
 };
 
@@ -40,7 +41,7 @@ const Product = async ({ params }) => {
       <Facts data={productData(product)} />
       <CountStep step="product" />
       <div className="band product">
-        <div className="frame"><Image src={product.photo} alt={product.name} width={900} height={1125} sizes="(max-width: 800px) 100vw, 45vw" preload /></div>
+        <div className="frame"><Image src={product.photo} alt={product.photoAlt} width={1000} height={1000} sizes="(max-width: 800px) 100vw, 45vw" preload /></div>
         <div className="details">
           <p className="path"><Link href="/menu">Menu</Link>{category && <> / <Link href={categoryPath(category)}>{category.name}</Link></>}</p>
           <h1>{product.name}</h1>

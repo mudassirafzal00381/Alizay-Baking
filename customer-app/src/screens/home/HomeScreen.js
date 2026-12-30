@@ -33,7 +33,8 @@ import { useNotifications } from '../../hooks/useNotifications';
 import { useRecentlyViewed } from '../../hooks/useRecentlyViewed';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../../firebase/config';
-import { isCake, toNumber } from '../../utils/pricing';
+import { toNumber } from '../../utils/pricing';
+import { soldByWeight } from '../../utils/units';
 import { isInStock } from '../../utils/stock';
 import { customWords } from '../../utils/shopWords';
 import { whatsappUrl } from '../../utils/whatsapp';
@@ -92,7 +93,7 @@ const HomeScreen = () => {
   // so the app can use or update them
   const [pricingTiers, setPricingTiers] = useState([
     { id: 'sponge', name: 'Sponge / Cream', price: 1200 },
-    { id: 'premium', name: 'Premium Flavors', price: 1500 },
+    { id: 'premium', name: 'Premium Flavours', price: 1500 },
     { id: 'fondant', name: 'Fondant Art', price: 2000 },
     { id: 'sculpted', name: '3D / Sculpted', price: 2500 },
   ]);
@@ -123,7 +124,7 @@ const HomeScreen = () => {
           // Use older price fields if the new pricing table is not set up yet
           setPricingTiers([
             { id: 'sponge', name: 'Sponge / Cream', price: Number(data.customSpongePrice) || 1200 },
-            { id: 'premium', name: 'Premium Flavors', price: Number(data.customPremiumPrice) || 1500 },
+            { id: 'premium', name: 'Premium Flavours', price: Number(data.customPremiumPrice) || 1500 },
             { id: 'fondant', name: 'Fondant Art', price: Number(data.customFondantPrice) || 2000 },
             { id: 'sculpted', name: '3D / Sculpted', price: Number(data.customSculptedPrice) || 2500 },
           ]);
@@ -242,7 +243,7 @@ const HomeScreen = () => {
   // Cakes need a weight and "price on request" items need a chat first, so those
   // open the product page. Everything else goes straight into the cart.
   const handleAddToCartAction = (product) => {
-    if (isCake(product.category) || !isInStock(product) || toNumber(product.price) <= 0) {
+    if (soldByWeight(product) || !isInStock(product) || toNumber(product.price) <= 0) {
       handleProductPress(product);
       return;
     }
@@ -565,7 +566,7 @@ const HomeScreen = () => {
                           let emoji = '🍰';
                           const lowerName = String(tier.name).toLowerCase();
                           if (lowerName.includes('sponge') || lowerName.includes('cream')) emoji = '🎂';
-                          else if (lowerName.includes('premium') || lowerName.includes('flavor') || lowerName.includes('chocolate')) emoji = '🍫';
+                          else if (lowerName.includes('premium') || lowerName.includes('flavo') || lowerName.includes('chocolate')) emoji = '🍫';
                           else if (lowerName.includes('fondant') || lowerName.includes('art')) emoji = '🎨';
                           else if (lowerName.includes('3d') || lowerName.includes('sculpt') || lowerName.includes('special')) emoji = '🌟';
 

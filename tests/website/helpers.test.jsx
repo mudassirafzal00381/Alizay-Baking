@@ -99,7 +99,7 @@ describe('facts for Google', () => {
   it('claims nothing that is not in the settings', () => {
     const facts = JSON.stringify(bakeryData({ storeName: 'Alizay Baking' }));
     expect(facts).not.toMatch(/telephone|address"|openingHours|rating|undefined/i);
-    expect(productData({ id: 'a', name: 'Cake', price: 900, unit: 'lb', inStock: false, photo: '/p' }).offers).toMatchObject({ price: 900, priceCurrency: 'PKR', availability: 'https://schema.org/OutOfStock' });
+    expect(productData({ id: 'a', name: 'Cake', price: 900, priceUnit: 'lb', inStock: false, photo: '/p' }).offers).toMatchObject({ price: 900, priceCurrency: 'PKR', availability: 'https://schema.org/OutOfStock' });
   });
 
   it('a product name cannot break out into the page', () => {

@@ -8,7 +8,8 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import Toast from 'react-native-toast-message';
 import { useAuth } from './AuthContext';
-import { isCake, getMultiplier, calculateCartTotals } from '../utils/pricing';
+import { getMultiplier, calculateCartTotals } from '../utils/pricing';
+import { soldByWeight, unitOf } from '../utils/units';
 import { STORAGE_KEYS, loadUserList, saveUserList } from '../utils/userStorage';
 import { getProductById } from '../firebase/productService';
 
@@ -109,7 +110,7 @@ export const CartProvider = ({ children }) => {
 
   // Add product to cart, or increase the quantity of an identical item
   const addToCart = (product, customization = {}, quantity = 1, { silent = false } = {}) => {
-    const isItemCake = isCake(product.category);
+    const isItemCake = soldByWeight(product);
     const selectedSize = isItemCake ? (customization.size || '1lb') : '1pc';
     const sizeMultiplier = isItemCake ? getMultiplier(selectedSize) : 1;
 
@@ -136,7 +137,9 @@ export const CartProvider = ({ children }) => {
       isCake: isItemCake,
       weight: isItemCake ? selectedSize : null,
       sizeMultiplier,
-      unitPrice: product.price || 0
+      unitPrice: product.price || 0,
+      priceUnit: unitOf(product),
+      ...(unitOf(product) === 'box' ? { unitCount: product.unitCount } : {})
     }));
     if (!silent) Toast.show({ type: 'success', text1: 'Added to Cart', text2: `${product.name || 'Item'} is in your cart 🛒` });
   };

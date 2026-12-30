@@ -1,4 +1,6 @@
 import { normalizePhone } from '../../customer-app/src/utils/validation.js';
+import { getItemTotal } from '../../customer-app/src/utils/pricing.js';
+import { linePerUnit } from '../../customer-app/src/utils/units.js';
 import { toNumber } from './format';
 import { getStatusMessage, orderCode } from './orderStatus';
 
@@ -6,6 +8,13 @@ const international = (phone) => { const mobile = normalizePhone(phone); return 
 export const waLink = (phone, text) => `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
 const rupees = (value) => `PKR ${Math.round(toNumber(value)).toLocaleString('en-US')}`;
 const toCollect = (order) => Math.max(0, toNumber(order.totalAmount) - toNumber(order.advancePaid));
+
+// What was ordered and what each price is for, so that a mistake is noticed before baking
+const itemList = (order) => (order.products || []).map((line) => {
+  const size = line.isCake ? line.weight : '';
+  const price = linePerUnit(line) && `${rupees(getItemTotal({ ...line, quantity: 1, sizeMultiplier: 1 }))} ${linePerUnit(line)}`;
+  return `\n${line.quantity || 1} x ${line.productName || 'Item'}${size || price ? ` (${[size, price].filter(Boolean).join(', ')})` : ''}`;
+}).join('');
 
 // Only with a yes: the customer ticked it at the checkout, or ordered on WhatsApp in the first place
 export const mayWrite = (order) => order.whatsappUpdates === true || order.channel === 'whatsapp';
@@ -15,7 +24,7 @@ export const customerLink = (order) => {
   const phone = international(order.userPhone || order.shippingAddress?.phone);
   if (!phone || !mayWrite(order)) return '';
   const status = order.status || 'placed';
-  const news = ['placed', 'waiting_for_approval'].includes(status) ? `We have received your order #${orderCode(order)}.` : getStatusMessage(order, status).body;
+  const news = ['placed', 'waiting_for_approval'].includes(status) ? `We have received your order #${orderCode(order)}.${itemList(order)}` : getStatusMessage(order, status).body;
   const pay = status === 'out_for_delivery' && toCollect(order) > 0 ? ` Please keep ${rupees(toCollect(order))} ready.` : '';
   return waLink(phone, `Assalam o Alaikum ${order.userName || ''},\n${news}${pay}\nAlizay Baking`.replace(' ,', ','));
 };

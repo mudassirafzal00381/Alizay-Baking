@@ -32,10 +32,11 @@ describe('product values', () => {
 });
 
 describe('products', () => {
-  const add = async (user, { name = 'Brownie', price = '300' } = {}) => {
+  const add = async (user, { name = 'Brownie', price = '300', unit = 'piece' } = {}) => {
     await user.click(screen.getByText('Add Product'));
     fireEvent.change(screen.getByLabelText('Product Name'), { target: { value: name } });
     fireEvent.change(screen.getByLabelText('Price'), { target: { value: price } });
+    fireEvent.change(screen.getByLabelText('Price Unit'), { target: { value: unit } });
     fireEvent.submit(screen.getByLabelText('Price').closest('form'));
   };
 
@@ -47,6 +48,7 @@ describe('products', () => {
     await user.upload(screen.getByLabelText('Product Image'), picture());
     await type(user, screen.getByLabelText('Product Name'), '  Brownie ');
     await type(user, screen.getByLabelText('Price'), '300');
+    await user.selectOptions(screen.getByLabelText('Price Unit'), 'piece');
     expect(screen.getByLabelText('Category')).toHaveValue('Cookies');
     fireEvent.submit(screen.getByLabelText('Price').closest('form'));
     fireEvent.submit(screen.getByLabelText('Price').closest('form'));
@@ -61,6 +63,20 @@ describe('products', () => {
     await add(user, { name, price });
     expect(window.alert).toHaveBeenCalled();
     expect(listData('products')).toHaveLength(0);
+  });
+
+  it('does not save a price without saying what it is for', async () => {
+    const user = userEvent.setup();
+    await openPage('/products', { docs: CATEGORIES });
+    await add(user, { unit: '' });
+    expect(window.alert).toHaveBeenLastCalledWith(expect.stringContaining('what the price is for'));
+    fireEvent.change(screen.getByLabelText('Price Unit'), { target: { value: 'box' } });
+    fireEvent.submit(screen.getByLabelText('Price').closest('form'));
+    expect(window.alert).toHaveBeenLastCalledWith(expect.stringContaining('how many are in one box'));
+    expect(listData('products')).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText('How Many in One Box'), { target: { value: '6' } });
+    fireEvent.submit(screen.getByLabelText('Price').closest('form'));
+    await waitFor(() => expect(listData('products')[0]).toMatchObject({ priceUnit: 'box', unitCount: 6, hasPhoto: false }));
   });
 
   it('refuses a file that is not a picture', async () => {
@@ -86,6 +102,7 @@ describe('products', () => {
     await user.click(screen.getByTitle('Edit Old Cake'));
     expect(screen.getByLabelText('Category')).toHaveValue('Retired Cakes');
     await type(user, screen.getByLabelText('Price'), '950');
+    await user.selectOptions(screen.getByLabelText('Price Unit'), 'lb');
     await user.click(screen.getByText('Save Changes'));
     await waitFor(() => expect(getData('products/p1')).toMatchObject({ price: 950, stock: 99, category: 'Retired Cakes', occasion: 'Eid' }));
   });
@@ -96,6 +113,7 @@ describe('products', () => {
     expect(screen.getByText('Stock Out')).toBeVisible();
     await user.click(screen.getByTitle('Edit Tart'));
     await user.selectOptions(screen.getByLabelText('Stock Status'), 'in');
+    await user.selectOptions(screen.getByLabelText('Price Unit'), 'piece');
     await user.click(screen.getByText('Save Changes'));
     await waitFor(() => expect(isInStock(getData('products/p1'))).toBe(true));
   });
@@ -189,7 +207,7 @@ describe('builder options', () => {
     const user = userEvent.setup();
     await openPage('/builder-options', { docs });
     await user.click(screen.getByText('Cup Cake'));
-    await waitFor(() => expect(names()).toContain('Sponge Flavor'));
+    await waitFor(() => expect(names()).toContain('Sponge Flavour'));
     fireEvent.change(screen.getAllByLabelText('Field Name')[0], { target: { value: 'Changed' } });
     await user.click(screen.getByText('Birthday Cakes'));
     await waitFor(() => expect(names()).toContain('Pound/Weight'));

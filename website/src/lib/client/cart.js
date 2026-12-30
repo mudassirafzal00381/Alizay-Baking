@@ -3,6 +3,7 @@
 // come from the menu each time (see `priceCart`), and the server checks them again.
 import { areasOf, feeFor, findArea } from '../../../../customer-app/src/utils/delivery.js';
 import { calculateCartTotals, getItemTotal } from '../../../../customer-app/src/utils/pricing.js';
+import { soldByWeight } from '../../../../customer-app/src/utils/units.js';
 import { newKey } from '../../../../customer-app/src/utils/orderKey.js';
 import { createStore } from './store.js';
 
@@ -32,7 +33,7 @@ export const priceCart = (cart, menu, fulfillmentType = 'delivery', settings = {
     const product = menu[line.productId];
     const item = product && {
       productPrice: product.basePrice, discount: product.discount, quantity: line.quantity,
-      sizeMultiplier: product.unit === 'lb' ? parseFloat(line.customization?.size) || 1 : 1,
+      sizeMultiplier: soldByWeight(product) ? parseFloat(line.customization?.size) || 1 : 1,
     };
     return { ...line, product, sum: item && getItemTotal(item), item, available: Boolean(product?.inStock) };
   });

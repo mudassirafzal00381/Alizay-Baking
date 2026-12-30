@@ -1,6 +1,7 @@
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../firebase/config';
-import { isCake, parsePrice } from '../utils/format';
+import { soldByWeight } from '../../customer-app/src/utils/units.js';
+import { parsePrice } from '../utils/format';
 import { feeFor, slotsOf } from '../../customer-app/src/utils/delivery.js';
 import { lineTotal } from '../utils/pricing';
 
@@ -17,7 +18,7 @@ export const getFormTotal = (form, products, settings) => {
       subtotal += price * Number(item.quantity);
     } else {
       const product = products.find(({ id }) => id === item.productId);
-      if (!product || (isCake(product.category) && !(Number(item.pounds) > 0))) return null;
+      if (!product || (soldByWeight(product) && !(Number(item.pounds) > 0))) return null;
       subtotal += lineTotal(product, `${Number(item.pounds)}lb`, Number(item.quantity));
     }
   }
@@ -46,7 +47,7 @@ const toItem = (item, products) => {
     return { name: item.name.trim(), price: parsePrice(item.price), quantity: Number(item.quantity), customization };
   }
   const product = products.find(({ id }) => id === item.productId);
-  if (isCake(product.category)) customization.size = `${Number(item.pounds)}lb`;
+  if (soldByWeight(product)) customization.size = `${Number(item.pounds)}lb`;
   return { productId: item.productId, quantity: Number(item.quantity), customization };
 };
 

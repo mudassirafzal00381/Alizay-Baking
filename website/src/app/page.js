@@ -1,10 +1,8 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import donuts from '../../../customer-app/assets/products/pink_donut.png';
-import cupcakes from '../../../customer-app/assets/products/rose_velvet_cupcake.png';
-import truffle from '../../../customer-app/assets/products/chocolate_truffle.png';
-import wedding from '../../../customer-app/assets/products/royal_wedding_cake.png';
 import { deliveryWords } from '../../../customer-app/src/utils/shopWords.js';
+import { tierUnit } from '../../../customer-app/src/utils/units.js';
+import CakeDrawing from '../components/CakeDrawing';
 import CakeMaker from '../components/CakeMaker';
 import Categories from '../components/Categories';
 import Facts from '../components/Facts';
@@ -25,8 +23,8 @@ const STEPS = [
 
 const Home = async () => {
   const { products, categories, settings, sliders } = await getShop();
-  // The admin's featured products first, and nothing sold out in the shop window
-  const shown = [...products].filter((item) => item.inStock).sort((a, b) => b.featured - a.featured);
+  // Nothing sold out in the shop window; products with a photo first, then the admin's featured ones
+  const shown = [...products].filter((item) => item.inStock).sort((a, b) => b.hasPhoto - a.hasPhoto || b.featured - a.featured);
   const best = shown.slice(0, shown.length >= 9 ? 9 : shown.length >= 5 ? 5 : 4); // these numbers fill the rows
   const weddings = categories.find(({ name }) => /wedding/i.test(name));
   return (
@@ -39,9 +37,9 @@ const Home = async () => {
           <div className="actions"><Link className="main" href="/menu">See the menu</Link><Link className="second" href="#cake">Design your own</Link></div>
         </div>
         <div className="treats">
-          <span><Image src={truffle} alt="Chocolate cake with pink buttercream roses on a cake stand" sizes="(max-width: 800px) 75vw, 42vw" preload /></span>
-          <span><Image src={cupcakes} alt="" sizes="(max-width: 800px) 36vw, 20vw" /></span>
-          <span><Image src={donuts} alt="" sizes="(max-width: 800px) 30vw, 17vw" /></span>
+          <span><CakeDrawing sponge="Chocolate" top="Roses" words="Happy Birthday" label="Drawing of a birthday cake with three tiers, pink icing and roses" /></span>
+          <span><CakeDrawing tiers={1} colour="Chocolate" top="Cherries" /></span>
+          <span><CakeDrawing tiers={2} colour="Blue" /></span>
         </div>
       </section>
 
@@ -67,7 +65,7 @@ const Home = async () => {
 
       {weddings && (
         <section className="big-day">
-          <Image src={wedding} alt="Tall white wedding cake with pink roses down one side" sizes="100vw" />
+          <CakeDrawing colour="White" top="Roses" label="Drawing of a white wedding cake with three tiers and roses on top" />
           <div><h2>Getting married?</h2><p>Tiers, flowers and your colours, baked for your date.</p><Link className="main" href={categoryPath(weddings)}>See wedding cakes</Link></div>
         </section>
       )}
@@ -76,7 +74,7 @@ const Home = async () => {
         <h2>Write a name on it</h2>
         <p>Put a cake together and send it to us. We reply with a price before you decide.</p>
         <CakeMaker />
-        {settings.tiers.length > 0 && <ul className="prices">{settings.tiers.map(({ name, price }) => <li key={name}><span>{name}</span><b>{rupees(price)} per pound</b></li>)}</ul>}
+        {settings.tiers.length > 0 && <ul className="prices">{settings.tiers.map(({ name, price }) => <li key={name}><span>{name}</span><b>{rupees(price)} {tierUnit(name)}</b></li>)}</ul>}
       </section>
 
       <section className="band">

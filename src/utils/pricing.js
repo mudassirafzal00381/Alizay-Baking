@@ -1,4 +1,5 @@
-import { isCake, toNumber } from './format';
+import { soldByWeight } from '../../customer-app/src/utils/units.js';
+import { toNumber } from './format';
 
 // The total shown while the bakery types in an order. The server calculates it again and
 // refuses a different total. Keep in step with functions/orderTotals.js (a test compares them).
@@ -9,7 +10,7 @@ const getDiscount = (value) => {
 };
 
 export const lineTotal = (product, size, quantity) => {
-  const pounds = isCake(product.category) ? parseFloat(size) || 1 : 1;
+  const pounds = soldByWeight(product) ? parseFloat(size) || 1 : 1;
   return Math.round(toNumber(product.price) * pounds * (1 - getDiscount(product.discount) / 100) * quantity);
 };
 

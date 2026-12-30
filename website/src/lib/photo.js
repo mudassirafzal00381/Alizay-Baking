@@ -11,15 +11,17 @@ const MAX_BYTES = 8000000;
 // Only our own file storage: the server must not fetch any address that is typed in somewhere
 const STORAGE = /^https:\/\/(firebasestorage\.googleapis\.com|storage\.googleapis\.com|[\w-]+\.firebasestorage\.app)\//;
 
-// The pictures that are part of the app; products can name one of these
+// The drawings that are part of the app; a category can name one of these. Products cannot: the
+// built-in cake pictures were made by a computer and must not look like our own cakes.
 const ASSETS = path.join(process.cwd(), /website$/.test(process.cwd()) ? '..' : '.', 'customer-app/assets');
 const BUILT_IN = {
-  products: ['chocolate_truffle', 'rose_velvet_cupcake', 'pink_donut', 'royal_wedding_cake'],
   categories: ['pink_wedding_cake', 'tasty_brownie', 'anniversary_cake', 'baby_cake', 'chocolate_cake', 'red_velvet_cake', 'vanilla_cake', 'custom_cake', 'cookies'],
 };
 const asset = async (file) => ({ type: 'image/png', body: await readFile(path.join(ASSETS, file)) });
 // The logo with space around it, so that no page cuts it off
 const NO_PHOTO = '../../website/assets/no-photo.png';
+// "Photo coming soon"
+const SOON = '../../website/assets/photo-soon.png';
 
 const download = async (address) => {
   const response = await fetch(address, { signal: AbortSignal.timeout(10000), redirect: 'error', cache: 'no-store' });
@@ -30,7 +32,7 @@ const download = async (address) => {
   return { type, body };
 };
 
-// null when there is no such product; the logo when it has no photo yet
+// null when there is no such product; a tile when it has no photo yet
 export const loadPhoto = async (collection, id) => {
   if (!COLLECTIONS.includes(collection) || !/^[\w-]{1,128}$/.test(id)) return null;
   const found = await getDocument(`${collection}/${id}`, ['image']);
@@ -40,5 +42,5 @@ export const loadPhoto = async (collection, id) => {
   if (saved) return { type: saved[1], body: Buffer.from(saved[2], 'base64') };
   if (STORAGE.test(image)) return download(image);
   const name = image.length < 300 && BUILT_IN[collection]?.find((item) => image.includes(item));
-  return asset(name ? `${collection}/${name}.png` : NO_PHOTO);
+  return asset(name ? `${collection}/${name}.png` : collection === 'products' ? SOON : NO_PHOTO);
 };

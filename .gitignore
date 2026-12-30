@@ -52,3 +52,6 @@ Thumbs.db
 .idea/
 ~$*
 *.sw?
+
+# Copies of the saved menu (tools/catalog)
+/backups/

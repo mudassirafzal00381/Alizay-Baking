@@ -54,13 +54,13 @@ describe('the cake maker', () => {
 
 describe('choosing a cake', () => {
   it('has buttons for the weight that change the total, and shows the message in icing', () => {
-    render(<ChooseProduct product={{ id: 'p1', name: 'Truffle', unit: 'lb', basePrice: 1000, discount: 0, inStock: true }} />);
+    render(<ChooseProduct product={{ id: 'p1', name: 'Truffle', priceUnit: 'lb', basePrice: 1000, discount: 0, inStock: true }} />);
     fireEvent.click(screen.getByRole('button', { name: '3 lb' }));
-    expect(screen.getByLabelText('Weight in pounds').value).toBe('3');
+    expect(screen.getByLabelText('Weight in lb (pounds)').value).toBe('3');
     expect(screen.getByText('PKR 3,000')).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/Message on the cake/), { target: { value: 'Eid Mubarak' } });
     expect(screen.getByText('Eid Mubarak').className).toBe('plaque');
-    fireEvent.change(screen.getByLabelText('Weight in pounds'), { target: { value: '2.5' } });
+    fireEvent.change(screen.getByLabelText('Weight in lb (pounds)'), { target: { value: '2.5' } });
     expect(screen.getByRole('button', { name: '3 lb' }).getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByText('PKR 2,500')).toBeTruthy();
   });

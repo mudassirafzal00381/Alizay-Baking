@@ -55,6 +55,7 @@ it('saves food facts, but never eggless together with egg', async () => {
   await user.click(screen.getByLabelText('Egg'));
   await user.click(screen.getByLabelText('Eggless'));
   await user.type(screen.getByLabelText('Preparation Time'), '24');
+  await user.selectOptions(screen.getByLabelText('Price Unit'), 'lb');
   const save = screen.getByText(/Save Changes|Update Product/);
   await user.click(save);
   expect(window.alert).toHaveBeenCalledWith(expect.stringContaining('cannot be eggless'));

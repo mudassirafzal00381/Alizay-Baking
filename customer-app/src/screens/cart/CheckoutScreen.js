@@ -18,6 +18,7 @@ import { SIZES, SHADOWS } from '../../constants/theme';
 import GlassCard from '../../components/GlassCard';
 import Toast from 'react-native-toast-message';
 import { advanceFor, getItemTotal, isCake } from '../../utils/pricing';
+import { linePerUnit } from '../../utils/units';
 import { useShopSettings } from '../../hooks/useShopSettings';
 import { normalizePhone, PHONE_ERROR } from '../../utils/validation';
 import { useStepBack } from '../../hooks/useStepBack';
@@ -674,9 +675,9 @@ function CheckoutScreen() {
 
               return (
                 <View key={item.cartItemId} style={[styles.summaryItemRow, { alignItems: 'center' }]}>
-                  <Text style={[styles.summaryItemName, { flex: 1 }]} numberOfLines={1}>
+                  <Text style={[styles.summaryItemName, { flex: 1 }]} numberOfLines={3}>
                     {item.quantity}x {item.productName}
-                    {isCakeItem ? ` (${item.customization?.size || '1lb'})` : ''}
+                    {isCakeItem ? ` (${item.customization?.size || '1lb'}, PKR ${item.productPrice?.toLocaleString()} per lb)` : linePerUnit(item) ? ` (PKR ${item.productPrice?.toLocaleString()} ${linePerUnit(item)})` : ''}
                   </Text>
                   <Text style={[styles.summaryItemPrice, { marginRight: 10 }]}>
                     PKR {rowTotal.toLocaleString()}

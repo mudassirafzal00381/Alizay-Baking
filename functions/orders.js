@@ -5,7 +5,7 @@ const { areasOf, customLead, earliestText, feeFor, findArea, hoursNeeded, isTooS
 const { addOne, fingerprint, readCount } = require('./limits');
 const { CHANNELS, describeSource } = require('./source');
 const { roleOfLogin } = require('./team');
-const { advanceFor, getDiscount, isCake, lineTotal, toNumber } = require('./orderTotals');
+const { advanceFor, getDiscount, lineTotal, soldByWeight, toNumber, unitOf } = require('./orderTotals');
 
 const FIRST_NUMBER = 1001;
 const PAYMENT_METHODS = ['cod'];
@@ -160,9 +160,9 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
         ...item,
         customization: {
           size: text(choice.size, 'Size', 40),
-          flavor: text(choice.flavor, 'Flavor', 100),
+          flavor: text(choice.flavor, 'Flavour', 100),
           message: text(choice.message, 'Message on cake', 300),
-          themeColor: text(choice.themeColor, 'Theme color', 100),
+          themeColor: text(choice.themeColor, 'Theme colour', 100),
           specialInstructions: text(choice.specialInstructions, 'Special instructions', 1000),
           designImageUrl: photo(choice.designImageUrl),
         },
@@ -178,7 +178,8 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
   };
   // Turns the customer's choice into an order line with the price of the menu
   const priceLine = (item, product) => {
-    const cake = isCake(product.category);
+    const cake = soldByWeight(product);
+    const unit = unitOf(product);
     const pounds = cake ? parseFloat(item.customization.size || '1') : 1;
     if (!(pounds > 0 && pounds <= MAX_POUNDS)) refuse(`The weight of ${product.name} is not valid.`);
     const price = toNumber(product.price);
@@ -196,6 +197,8 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
         image: menuPicture(product),
         quantity: item.quantity,
         isCake: cake,
+        priceUnit: unit,
+        ...(unit === 'box' ? { unitCount: toNumber(product.unitCount) } : {}),
         weight: cake ? size : null,
         sizeMultiplier: pounds,
         customization: { ...item.customization, size, flavor: item.customization.flavor || 'Standard' },
@@ -494,7 +497,7 @@ const createOrderApi = ({ db, FieldValue, HttpsError, clock = () => new Date() }
       advanceRequired: toNumber(found.advanceRequired),
       items: found.isCustomRequest
         ? [{ name: found.category || 'Custom Cake', quantity: 1, size: '' }]
-        : (found.products || []).map((line) => ({ name: line.productName || 'Item', quantity: line.quantity || 1, size: line.isCake ? line.weight || '' : '' })),
+        : (found.products || []).map((line) => ({ name: line.productName || 'Item', quantity: line.quantity || 1, size: line.isCake ? line.weight || '' : line.priceUnit === 'box' && line.unitCount > 1 ? `box of ${line.unitCount}` : line.priceUnit === 'dozen' ? 'dozen' : '' })),
     };
   };
 

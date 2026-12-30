@@ -22,7 +22,9 @@ import { ratingOf, useReviews } from '../../utils/reviews';
 import ProductCard from '../../components/ProductCard';
 import { getAllProducts } from '../../firebase/productService';
 import { useFavorites } from '../../context/FavoritesContext';
-import { isCake, toNumber, getDiscount } from '../../utils/pricing';
+import { toNumber, getDiscount } from '../../utils/pricing';
+import { photoSource } from '../../utils/productPhoto';
+import { perUnit, soldByWeight } from '../../utils/units';
 import { isInStock } from '../../utils/stock';
 import { prepareImage } from '../../utils/image';
 import { showAlert } from '../../utils/dialog';
@@ -171,7 +173,7 @@ function ProductDetail() {
   const basePrice = toNumber(product.price);
   const isAvailable = isInStock(product) && basePrice > 0;
   const discount = getDiscount(product.discount);
-  const isItemCake = isCake(product.category);
+  const isItemCake = soldByWeight(product);
   const multiplier = isItemCake ? (parseFloat(enteredWeight) || 0) : 1;
   const subtotal = basePrice * multiplier;
   const lineQuantity = isItemCake ? 1 : quantity;
@@ -180,6 +182,7 @@ function ProductDetail() {
 
   // Format a price in PKR (or "Price on Request" if price is 0)
   const formatPrice = (amount) => amount === 0 ? 'Price on Request' : `PKR ${amount.toLocaleString()}`;
+  const priceWithUnit = `${formatPrice(basePrice)}${basePrice > 0 ? ` ${perUnit(product)}` : ''}`;
 
   // Open phone gallery to pick an optional cake design reference photo
   const pickDesignImage = async () => {
@@ -194,7 +197,7 @@ function ProductDetail() {
   // w  Validate cake weight, build customization details,
   //  and update cart, add to cart, or open Checkout
   const handlePreAdd = (action) => {
-    const isItemCake = isCake(product.category);
+    const isItemCake = soldByWeight(product);
     // Make sure customer entered a valid positive cake weight
     if (isItemCake) {
       const weightVal = parseFloat(enteredWeight);
@@ -252,26 +255,17 @@ function ProductDetail() {
         {/* Top big product photo with Back, Share, Favorite heart, and Discount badge */}
         <View style={styles.imageSection}>
           {/* Product photo (online URL or built-in local image) or placeholder icon */}
-          {product.image ? (
+          {photoSource(product.image) ? (
             <Image
-              source={
-                product.image.startsWith('http')
-                  ? { uri: product.image }
-                  : product.image.includes('chocolate_truffle')
-                    ? require('../../../assets/products/chocolate_truffle.png')
-                    : product.image.includes('rose_velvet_cupcake')
-                      ? require('../../../assets/products/rose_velvet_cupcake.png')
-                      : product.image.includes('pink_donut')
-                        ? require('../../../assets/products/pink_donut.png')
-                        : product.image.includes('royal_wedding_cake')
-                          ? require('../../../assets/products/royal_wedding_cake.png')
-                          : { uri: product.image }
-              }
+              source={photoSource(product.image)}
               style={styles.image}
               resizeMode="cover"
             />
           ) : (
-            <Ionicons name="gift-outline" size={80} color={COLORS.gray} />
+            <>
+              <Ionicons name="gift-outline" size={80} color={COLORS.gray} />
+              <Text style={{ marginTop: 8, fontWeight: '700', color: COLORS.primaryDark }}>Photo coming soon</Text>
+            </>
           )}
           {/*  u Floating Back button in top-left corner */}
           <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" style={styles.backBtn} onPress={() => navigation.goBack()}>
@@ -302,11 +296,7 @@ function ProductDetail() {
          name, per-pound price, stars, total price, stock status, and description */}
         <GlassCard style={styles.infoCard}>
           <Text style={styles.productName}>{product.name}</Text>
-          {isCake(product.category) && (
-            <Text style={{ fontSize: 15, color: COLORS.primaryDark, fontWeight: '700', marginBottom: 8 }}>
-              {formatPrice(basePrice)}{basePrice > 0 ? ' / lb' : ''}
-            </Text>
-          )}
+          <Text style={{ fontSize: 15, color: COLORS.primaryDark, fontWeight: '700', marginBottom: 8 }}>{priceWithUnit}</Text>
           {/* Star rating and total review count */}
           <View style={styles.ratingRow}>
             <View style={styles.starsRow}>{renderStars(stars.average)}</View>
@@ -354,7 +344,7 @@ function ProductDetail() {
         </GlassCard>
 
         {/* u customize your cake  */}
-        {isAvailable && isCake(product.category) && !product.name?.toLowerCase().includes('graduation') && (
+        {isAvailable && soldByWeight(product) && !product.name?.toLowerCase().includes('graduation') && (
           <GlassCard style={styles.customCard}>
             <Text style={styles.sectionTitle}>Customize Your Cake</Text>
 
@@ -407,7 +397,7 @@ function ProductDetail() {
         )}
 
         {/* u Quantity plus/minus picker (shown for non-cake items like cupcakes, cookies, donuts) */}
-        {isAvailable && !isCake(product.category) && (
+        {isAvailable && !soldByWeight(product) && (
           <GlassCard style={styles.quantityCard}>
             <Text style={styles.sectionTitle}>Select Quantity</Text>
             <View style={styles.quantityStepperRow}>
@@ -432,13 +422,13 @@ function ProductDetail() {
         <GlassCard style={styles.summaryCard}>
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>
-              {isCake(product.category) ? 'Price per pound' : 'Unit Price'}
+              Price
             </Text>
             <Text style={styles.summaryValue}>
-              {formatPrice(basePrice)}{isCake(product.category) ? ' / lb' : ''}
+              {priceWithUnit}
             </Text>
           </View>
-          {isCake(product.category) && (
+          {soldByWeight(product) && (
             <View style={styles.summaryRow}>
               <Text style={styles.summaryLabel}>Selected Weight</Text>
               <Text style={styles.summaryValue}>{enteredWeight ? `${enteredWeight} lb` : '—'}</Text>
@@ -446,11 +436,11 @@ function ProductDetail() {
           )}
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>Quantity</Text>
-            <Text style={styles.summaryValue}>{isCake(product.category) ? 1 : quantity}</Text>
+            <Text style={styles.summaryValue}>{soldByWeight(product) ? 1 : quantity}</Text>
           </View>
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>Subtotal</Text>
-            <Text style={styles.summaryValue}>{formatPrice(subtotal * (isCake(product.category) ? 1 : quantity))}</Text>
+            <Text style={styles.summaryValue}>{formatPrice(subtotal * (soldByWeight(product) ? 1 : quantity))}</Text>
           </View>
           {discountAmount > 0 && (
             <View style={styles.summaryRow}>

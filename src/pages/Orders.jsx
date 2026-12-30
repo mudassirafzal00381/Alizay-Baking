@@ -15,6 +15,7 @@ import { changeOrderStatus, markOpened } from '../services/orders';
 import { confirmPayment } from '../services/payments';
 import { readMapLink } from '../../customer-app/src/utils/delivery.js';
 import { downloadCsv, ordersToCsv } from '../utils/csv';
+import { linePerUnit, packOf, soldByWeight } from '../../customer-app/src/utils/units.js';
 import { isCake, todayString, toNumber } from '../utils/format';
 import { customerPhoto, openImage } from '../utils/image';
 import { getSourceKey, SOURCES } from '../utils/orderSource';
@@ -640,7 +641,7 @@ const Orders = () => {
                 </div>
                 <div style={{ border: '1px solid #e2e8f0', borderRadius: '12px', overflow: 'hidden' }}>
                   {(selectedOrder.products || selectedOrder.items || []).map((item, idx) => {
-                    const isCakeProduct = isCake(item.productCategory || item.category || '');
+                    const isCakeProduct = item.priceUnit ? soldByWeight(item) : isCake(item.productCategory || item.category || '');
                     const size = item.customization?.size || '1lb';
                     // same rule as the customer app, so that both show the same amounts
                     const multiplier = item.sizeMultiplier ?? (isCakeProduct ? getMultiplier(size) : 1);
@@ -664,7 +665,7 @@ const Orders = () => {
                           {isCakeProduct ? (
                             <span>Weight: {size} | Unit Price: PKR {unitPrice.toLocaleString()} per lb</span>
                           ) : (
-                            <span>Size/Pack: {size} | Unit Price: PKR {unitPrice.toLocaleString()} per item</span>
+                            <span>Size/Pack: {packOf(item) || size} | Unit Price: PKR {unitPrice.toLocaleString()} {linePerUnit(item) || 'per item'}</span>
                           )}
                           {item.discount > 0 && ` | Discount: ${item.discount}%`}
                         </div>
@@ -674,8 +675,8 @@ const Orders = () => {
                           <div style={{ marginTop: '8px', padding: '8px 12px', background: 'rgba(135,206,235,0.08)', borderRadius: '8px', fontSize: '0.8rem', color: '#475569', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                             <div>🎨 Customization Details:</div>
                             {item.customization.size && <div>• <strong>Size:</strong> {item.customization.size}</div>}
-                            {item.customization.flavor && <div>• <strong>Flavor:</strong> {item.customization.flavor}</div>}
-                            {item.customization.themeColor && <div>• <strong>Theme Color:</strong> {item.customization.themeColor}</div>}
+                            {item.customization.flavor && <div>• <strong>Flavour:</strong> {item.customization.flavor}</div>}
+                            {item.customization.themeColor && <div>• <strong>Theme Colour:</strong> {item.customization.themeColor}</div>}
                             {item.customization.message && (
                               <div style={{ background: '#fef08a', padding: '4px 8px', borderRadius: '4px', margin: '4px 0', color: '#854d0e', fontWeight: '600' }}>
                                 ✍️ Message on Cake: "{item.customization.message}"

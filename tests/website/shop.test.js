@@ -1,7 +1,7 @@
 // The website's menu comes from the same products and settings as the app and the admin panel.
 import { readFile } from 'node:fs/promises';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { FRESH_FOR, getFreshShop, inCategory, loadQuestions, loadShop, searchProducts, toMenu } from '../../website/src/lib/shop.js';
+import { findCategory, FRESH_FOR, getFreshShop, inCategory, loadQuestions, loadShop, searchProducts, toMenu } from '../../website/src/lib/shop.js';
 import { loadPhoto } from '../../website/src/lib/photo.js';
 import { pickDatabase } from '../../website/src/lib/database.js';
 import { calculateCartTotals } from '../../customer-app/src/utils/pricing.js';
@@ -56,8 +56,8 @@ describe('menu', () => {
     const { products, categories, settings } = await loadShop();
     expect(products.map((item) => item.name)).toEqual(['Truffle Cake', 'Cookie']); // nothing is sold for 0
     const inApp = calculateCartTotals([{ productPrice: 999, discount: 7, sizeMultiplier: 1, quantity: 1 }]).subtotal;
-    expect(products[0]).toMatchObject({ price: inApp, fullPrice: 999, unit: 'lb', inStock: true, featured: true });
-    expect(products[1]).toMatchObject({ price: 90, unit: 'piece', inStock: false });
+    expect(products[0]).toMatchObject({ price: inApp, fullPrice: 999, priceUnit: 'lb', inStock: true, featured: true });
+    expect(products[1]).toMatchObject({ price: 90, priceUnit: 'piece', inStock: false });
     expect(categories.map((item) => item.name)).toEqual(['Birthday Cakes']);
     expect(settings.tiers).toEqual([{ name: 'Sponge', price: 1200 }]);
     expect(settings.secretNote).toBeUndefined();
@@ -102,6 +102,16 @@ describe('menu', () => {
   });
 });
 
+it('finds a category at its old, misspelled address', () => {
+  const categories = [{ name: 'Cupcakes' }, { name: 'Wedding Cakes' }];
+  expect(findCategory(categories, 'cupcakes')).toEqual({ category: categories[0], moved: false });
+  expect(findCategory(categories, 'cup-cake')).toEqual({ category: categories[0], moved: true });
+  expect(findCategory(categories, 'weednig-cakes')).toEqual({ category: categories[1], moved: true });
+  expect(findCategory(categories, 'pizza').category).toBeUndefined();
+  // before the menu is corrected
+  expect(findCategory([{ name: 'cup cake' }], 'cup-cake').moved).toBe(false);
+});
+
 describe('cart', () => {
   it('uses today\'s prices, and leaves out what cannot be bought', async () => {
     const menu = toMenu((await loadShop()).products);
@@ -113,6 +123,8 @@ describe('cart', () => {
     const sum = calculateCartTotals([{ productPrice: 999, discount: 7, sizeMultiplier: 2, quantity: 2 }]);
     expect(priceCart(cart, menu)).toMatchObject({ subtotal: sum.subtotal, deliveryFee: sum.deliveryFee, total: sum.subtotal + sum.deliveryFee });
     expect(priceCart(cart, menu, 'pickup').deliveryFee).toBe(0);
+    // a whole cake with one price is not multiplied by a weight
+    expect(priceCart([cart[0]], { ...menu, cake: { ...menu.cake, priceUnit: 'piece' } }).subtotal).toBe(sum.subtotal / 2);
     expect(priceCart(cart, menu).soldOut.map((line) => line.lineId)).toEqual(['2', '3']);
   });
 });
@@ -122,20 +134,32 @@ describe('photos', () => {
     expect(await loadPhoto('products', 'cake')).toEqual({ type: 'image/png', body: Buffer.from('AAAA', 'base64') });
   });
 
-  it.each(['data:image/svg+xml;base64,AAAA', 'data:text/html;base64,AAAA', 'javascript:alert(1)', 'https://example.com/a.png', 'http://firebasestorage.googleapis.com/a', '../../../.env', 5, undefined])('shows the logo instead of %s', async (image) => {
+  it.each(['data:image/svg+xml;base64,AAAA', 'data:text/html;base64,AAAA', 'javascript:alert(1)', 'https://example.com/a.png', 'http://firebasestorage.googleapis.com/a', '../../../.env', 5, undefined])('shows "Photo coming soon" instead of %s', async (image) => {
     const loads = [];
     const answer = global.fetch;
     vi.stubGlobal('fetch', (address, options) => { loads.push(String(address)); return answer(address, options); });
     docs['products/cake'].image = image;
     const photo = await loadPhoto('products', 'cake');
     expect(photo.type).toBe('image/png');
-    expect(photo.body.equals(await readFile(new URL('../../website/assets/no-photo.png', import.meta.url)))).toBe(true);
+    expect(photo.body.equals(await readFile(new URL('../../website/assets/photo-soon.png', import.meta.url)))).toBe(true);
     expect(loads.filter((address) => !address.includes('/documents/'))).toEqual([]); // nothing was fetched from there
   });
 
-  it('gives a picture that is built into the app', async () => {
-    docs['products/cake'].image = 'chocolate_truffle';
-    expect((await loadPhoto('products', 'cake')).body.equals(await readFile(new URL('../../customer-app/assets/products/chocolate_truffle.png', import.meta.url)))).toBe(true);
+  it('never shows a computer-made picture of the app as if it were our cake', async () => {
+    docs['products/cake'].image = '/images/pink_donut.png';
+    expect((await loadPhoto('products', 'cake')).body.equals(await readFile(new URL('../../website/assets/photo-soon.png', import.meta.url)))).toBe(true);
+  });
+
+  it('gives a drawing that is built into the app to a category', async () => {
+    docs['categories/a'].image = 'chocolate_cake';
+    expect((await loadPhoto('categories', 'a')).body.equals(await readFile(new URL('../../customer-app/assets/categories/chocolate_cake.png', import.meta.url)))).toBe(true);
+  });
+
+  it('describes the photo, and says so when there is none', async () => {
+    docs['products/cake'].photoAlt = 'Chocolate cake with roses';
+    docs['products/cookie'].hasPhoto = false;
+    const { products } = await loadShop();
+    expect(products.map((item) => item.photoAlt)).toEqual(['Chocolate cake with roses', 'Cookie: photo coming soon']);
   });
 
   it.each([['users', 'customer'], ['products', '../users/customer'], ['products', 'a/b'], ['products', '']])('does not read %s/%s', async (collection, id) => {

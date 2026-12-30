@@ -4,7 +4,8 @@ import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { Loader2, Plus, Trash, X } from 'lucide-react';
 import { db } from '../firebase/config';
 import { buildManualOrder, checkManualOrder, getFormTotal, newOrderKey, placeManualOrder, slotLoad } from '../services/manualOrder';
-import { isCake, isInStock, todayString, toNumber } from '../utils/format';
+import { perUnit, soldByWeight } from '../../customer-app/src/utils/units.js';
+import { isInStock, todayString, toNumber } from '../utils/format';
 import { areaPrice } from '../../customer-app/src/utils/shopWords.js';
 import { areasOf } from '../../customer-app/src/utils/delivery.js';
 import { CHANNELS, SOURCES } from '../utils/orderSource';
@@ -120,14 +121,14 @@ const AddOrderForm = ({ orders = [], onClose, onAdded }) => {
                   <select style={inputStyle} value={item.productId} onChange={setItem(item.id, 'productId')}>
                     <option value="">Choose...</option>
                     <option value="custom">✏️ Special item (not on the menu)</option>
-                    {products.map(({ id, name, price }) => <option key={id} value={id}>{name} (PKR {toNumber(price).toLocaleString()})</option>)}
+                    {products.map((one) => <option key={one.id} value={one.id}>{one.name} (PKR {toNumber(one.price).toLocaleString()} {perUnit(one)})</option>)}
                   </select>
                 </Field>
                 {item.productId === 'custom' && <>
                   <Field label="Item name"><input style={inputStyle} value={item.name} maxLength={100} onChange={setItem(item.id, 'name')} /></Field>
                   <Field label="Price of one (PKR)"><input style={inputStyle} type="number" min="1" value={item.price} onChange={setItem(item.id, 'price')} /></Field>
                 </>}
-                {product && isCake(product.category) && (
+                {product && soldByWeight(product) && (
                   <Field label="Weight (lb)"><input style={inputStyle} type="number" min="0.5" step="0.5" value={item.pounds} onChange={setItem(item.id, 'pounds')} /></Field>
                 )}
                 <Field label="Quantity"><input style={inputStyle} type="number" min="1" max="100" value={item.quantity} onChange={setItem(item.id, 'quantity')} /></Field>

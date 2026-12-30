@@ -226,7 +226,7 @@ details p { padding-bottom: 16px; }
 .treats span::before { content: ''; position: absolute; inset: -5%; background: #fff; mask: var(--cookie) center / 100% 100% no-repeat; }
 .treats span:nth-child(2)::before { background: var(--peach); }
 .treats span:nth-child(3)::before { background: var(--sky); }
-.treats img, .cookie { position: relative; width: 100%; height: 100%; aspect-ratio: 1; object-fit: cover; mask: var(--cookie) center / 100% 100% no-repeat; }
+.treats svg, .cookie { position: relative; display: block; width: 100%; height: 100%; aspect-ratio: 1; padding: 10%; background: var(--rose-pale); mask: var(--cookie) center / 100% 100% no-repeat; }
 .cookie { width: 260px; height: auto; }
 .treats span:nth-child(1) { width: 80%; right: 0; top: 0; }
 .treats span:nth-child(2) { width: 42%; left: 0; bottom: 6%; }
@@ -241,7 +241,6 @@ details p { padding-bottom: 16px; }
 
 .cards.first li:first-child { grid-area: span 2 / span 2; }
 .cards.first li:first-child a { grid-template-rows: 1fr auto auto auto; }
-.cards.first li:first-child img { aspect-ratio: auto; height: 100%; min-height: 300px; }
 .cards.first li:first-child h3 { font: 400 clamp(26px, 3vw, 36px)/1.1 var(--title), sans-serif; color: var(--wine); }
 .pick { background: var(--rose-pale); color: var(--rose-dark); transition: background .2s, color .2s; }
 .cards a:hover .pick:not(.out) { background: var(--rose-dark); color: #fff; }
@@ -250,7 +249,7 @@ details p { padding-bottom: 16px; }
 .sky > p { font-size: 18px; max-width: 48ch; margin-top: 10px; }
 .maker { display: grid; grid-template-columns: 1.1fr 1fr; gap: clamp(20px, 5vw, 72px); align-items: center; margin-top: 20px; }
 .maker svg { width: 100%; max-height: 520px; overflow: visible; }
-.maker svg text { font-family: var(--icing), cursive; }
+.drawn text { font-family: var(--icing), cursive; }
 .maker label, .pills b { font-weight: 800; }
 .maker input { width: 100%; min-height: 60px; padding: 6px 18px; border: 2px solid var(--sky-deep); border-radius: 12px; background: #fff; font: 400 24px var(--icing), cursive; }
 .maker .actions { align-items: center; margin-top: 8px; }
@@ -264,9 +263,9 @@ details p { padding-bottom: 16px; }
 .prices b { font: 400 22px var(--title), sans-serif; color: var(--sky-deep); }
 .tiers li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 10px 0; }
 
-/* Wedding cakes: one large photo with a card on it */
-.big-day { position: relative; display: grid; align-items: end; min-height: min(640px, 80dvh); padding: 60px max(4vw, 16px); }
-.big-day img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; }
+/* Wedding cakes: a drawn cake with a card next to it */
+.big-day { position: relative; display: grid; align-items: center; min-height: min(600px, 80dvh); background: var(--rose-pale); padding: 60px max(4vw, 16px); }
+.big-day svg { position: absolute; right: max(6vw, 16px); top: 5%; width: min(50vw, 580px); height: 90%; }
 .big-day > div { position: relative; display: grid; gap: 14px; justify-items: start; width: min(430px, 100%); padding: clamp(22px, 3vw, 36px); border-radius: 22px; background: #fff; }
 .big-day p { font-size: 18px; }
 
@@ -299,7 +298,8 @@ details p { padding-bottom: 16px; }
   .kinds li { flex: 0 0 42%; scroll-snap-align: center; }
   .cards.first li:first-child { grid-area: auto / span 2; }
   .maker { grid-template-columns: 1fr; }
-  .big-day { min-height: 560px; padding-block: 24px; }
+  .big-day { min-height: 0; padding-block: 24px; }
+  .big-day svg { position: static; width: min(100%, 360px); height: auto; justify-self: center; }
   .maker svg { max-height: 330px; }
   .steps li:nth-child(1) { width: 76%; } .steps li:nth-child(2) { width: 84%; } .steps li:nth-child(3) { width: 92%; }
 }

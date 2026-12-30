@@ -28,7 +28,7 @@ describe('times', () => {
 });
 
 it('takes the charge of the area, and says when it is not known yet', () => {
-  const menu = { cake: { basePrice: 2500, discount: 0, unit: 'lb', inStock: true } };
+  const menu = { cake: { basePrice: 2500, discount: 0, priceUnit: 'lb', inStock: true } };
   const cart = [{ productId: 'cake', quantity: 2, customization: { size: '1lb' } }];
   const price = (...args) => { const { deliveryFee, areaMissing, total } = priceCart(cart, menu, ...args); return [deliveryFee, areaMissing, total]; };
   expect(price('delivery', RULES, '')).toEqual([0, true, 5000]);

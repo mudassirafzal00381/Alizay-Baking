@@ -1,6 +1,7 @@
 import { toNumber } from './format';
 import { customerPhoto } from './image';
 import { getSourceKey, sourceLabel, SOURCES } from './orderSource';
+import { packOf } from '../../customer-app/src/utils/units.js';
 import { orderCode, paymentLabel } from './orderStatus';
 
 const escapeHtml = (value) => String(value ?? '')
@@ -11,8 +12,8 @@ const money = (value) => `PKR ${Math.round(toNumber(value)).toLocaleString('en-U
 const itemRows = (order, details) => (order.products || order.items || []).map((item) => {
   const choice = item.customization || {};
   const photo = customerPhoto(choice.designImageUrl);
-  return `<section><h2>${escapeHtml(item.quantity || 1)} × ${escapeHtml(item.productName || item.name)}${choice.size ? ` (${escapeHtml(choice.size)})` : ''}${item.eggless ? ' · EGGLESS' : ''}</h2>${details ? `
-    ${row('Flavor', choice.flavor)}${row('Shape', choice.shape)}${row('Layers', choice.layers)}${row('Frosting', choice.frosting)}
+  return `<section><h2>${escapeHtml(item.quantity || 1)} × ${escapeHtml(item.productName || item.name)}${packOf(item) || choice.size ? ` (${escapeHtml(packOf(item) || choice.size)})` : ''}${item.eggless ? ' · EGGLESS' : ''}</h2>${details ? `
+    ${row('Flavour', choice.flavor)}${row('Shape', choice.shape)}${row('Layers', choice.layers)}${row('Frosting', choice.frosting)}
     ${row('Theme', choice.theme || choice.themeColor)}${row('Decoration', choice.decoration)}
     ${choice.message ? `<p class="message">Message on cake: ${escapeHtml(choice.message)}</p>` : ''}
     ${row('Request', choice.specialInstructions)}${photo ? `<img src="${escapeHtml(photo)}" alt="">` : ''}` : ''}</section>`;

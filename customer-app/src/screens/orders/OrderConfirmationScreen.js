@@ -14,6 +14,7 @@ import COLORS from '../../constants/colors';
 import { SIZES, SHADOWS } from '../../constants/theme';
 import GlassCard from '../../components/GlassCard';
 import { getItemTotal, isCake } from '../../utils/pricing';
+import { linePerUnit } from '../../utils/units';
 import PushPermissionCard from '../../components/PushPermissionCard';
 import { AdvanceCard } from '../../components/SafePayment';
 import { orderLabel } from '../../utils/orderNumber';
@@ -171,8 +172,8 @@ export default function OrderConfirmationScreen() {
                   <Text style={styles.itemName}>{item.quantity}x {item.productName}</Text>
                   <Text style={styles.itemDetail}>
                     {isCakeItem
-                      ? `Weight: ${item.customization?.size || '1lb'} (PKR ${item.productPrice?.toLocaleString()}/lb)`
-                      : `Unit Price: PKR ${item.productPrice?.toLocaleString()}`
+                      ? `Weight: ${item.customization?.size || '1lb'} (PKR ${item.productPrice?.toLocaleString()} per lb)`
+                      : `Unit Price: PKR ${item.productPrice?.toLocaleString()} ${linePerUnit(item)}`.trim()
                     }
                   </Text>
                 </View>

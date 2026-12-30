@@ -106,7 +106,7 @@ export const sendQuote = async (request, value) => {
   await updateDoc(doc(db, 'customOrders', request.id), { quotePrice: price, status: 'quote_sent' });
   await sendBakeryMessage(
     request.userId,
-    `💰 Custom Cake Quotation:\n- Weight: ${weight}\n- Flavor: ${flavor}\n- Quote Price: PKR ${price.toLocaleString()}\nLet me know if you would like to proceed!`,
+    `💰 Custom Cake Quotation:\n- Weight: ${weight}\n- Flavour: ${flavor}\n- Quote Price: PKR ${price.toLocaleString()}\nLet me know if you would like to proceed!`,
     { preview: `💰 Quote: PKR ${price.toLocaleString()}`, userName: request.userName }
   );
   await notifyCustomer(request.userId, {

@@ -186,7 +186,7 @@ const guestOrder = async (tab) => {
   await page.getByLabel('Search the menu').fill('chocolate buttercream');
   await page.getByRole('button', { name: 'Search' }).click();
   await page.getByRole('link', { name: /Chocolate Truffle Cake/ }).click();
-  await page.getByLabel('Weight in pounds').fill('2');
+  await page.getByLabel('Weight in lb (pounds)').fill('2');
   await page.getByLabel(/Message on the cake/).fill('Happy Birthday Sara');
   await page.locator('input[type=file]').setInputFiles(path.join(root, 'customer-app/assets/logo.png'));
   await page.locator('.photo-field img').waitFor();

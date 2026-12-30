@@ -14,6 +14,8 @@ import COLORS from '../../constants/colors';
 import { SIZES, SHADOWS } from '../../constants/theme';
 import GlassCard from '../../components/GlassCard';
 import { getItemTotal, isCake } from '../../utils/pricing';
+import { photoSource } from '../../utils/productPhoto';
+import { linePerUnit } from '../../utils/units';
 import { countStep } from '../../utils/steps';
 
 // Main CartScreen component
@@ -74,21 +76,9 @@ export default function CartScreen() {
             onPress={() => navigation.navigate('ProductDetail', { editCartItem: item })}
           >
             {/*  Displays the correct product image. */}
-            {item.image ? (
+            {photoSource(item.image) ? (
               <Image
-                source={
-                  item.image.startsWith('http')
-                    ? { uri: item.image }
-                    : item.image.includes('chocolate_truffle')
-                      ? require('../../../assets/products/chocolate_truffle.png')
-                      : item.image.includes('rose_velvet_cupcake')
-                        ? require('../../../assets/products/rose_velvet_cupcake.png')
-                        : item.image.includes('pink_donut')
-                          ? require('../../../assets/products/pink_donut.png')
-                          : item.image.includes('royal_wedding_cake')
-                            ? require('../../../assets/products/royal_wedding_cake.png')
-                            : { uri: item.image }
-                }
+                source={photoSource(item.image)}
                 style={styles.itemImage}
               />
             ) : (
@@ -106,8 +96,8 @@ export default function CartScreen() {
             </TouchableOpacity>
             <Text style={styles.itemCustomization}>
               {isCakeItem
-                ? `Weight: ${item.customization?.size || '1lb'}`
-                : `Unit Price: Rs. ${item.productPrice?.toLocaleString()}`
+                ? `Weight: ${item.customization?.size || '1lb'} (Rs. ${item.productPrice?.toLocaleString()} per lb)`
+                : `Unit Price: Rs. ${item.productPrice?.toLocaleString()} ${linePerUnit(item)}`.trim()
               }
             </Text>
             {item.customization?.message ? (

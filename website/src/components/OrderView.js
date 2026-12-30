@@ -8,7 +8,7 @@ import { getItemTotal } from '../../../customer-app/src/utils/pricing.js';
 import { canCancel, cancelOrder, watchOrder } from '../lib/client/account';
 import { addToCart } from '../lib/client/cart';
 import { useSession } from '../lib/client/session';
-import { longDate, rupees } from '../lib/format';
+import { longDate, orderQuestion, rupees } from '../lib/format';
 import { describe } from './CartView';
 import Advance from './Advance';
 import Money from './Money';
@@ -63,7 +63,7 @@ const OrderView = ({ kind, id, whatsapp, accounts }) => {
       <p className="problem" role="alert">{problem}</p>
       <div className="actions">
         {again.length > 0 && <button className="main" type="button" onClick={orderAgain}>Order again</button>}
-        {whatsapp && <a className="second" href={`${whatsapp}?text=${encodeURIComponent(`Assalam o Alaikum, about my order ${orderLabel(order)}: `)}`} target="_blank" rel="noopener">Ask on WhatsApp</a>}
+        {whatsapp && <a className="second" href={`${whatsapp}?text=${encodeURIComponent(orderQuestion(orderLabel(order), (order.products || []).map((line) => ({ quantity: line.quantity || 1, name: line.productName || 'Item', details: describe(line) }))))}`} target="_blank" rel="noopener">Ask on WhatsApp</a>}
         {/* a guest has no account that may change an order (firestore.rules) */}
         {canCancel(order) && session.profile && !asking && <button className="second" type="button" onClick={() => setAsking(true)}>Cancel order</button>}
       </div>

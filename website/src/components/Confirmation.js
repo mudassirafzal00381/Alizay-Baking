@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { lastOrder } from '../lib/client/lastOrder';
-import { longDate, rupees } from '../lib/format';
+import { longDate, orderQuestion, rupees } from '../lib/format';
 import Advance from './Advance';
 
 const Confirmation = ({ whatsapp, accounts }) => {
@@ -19,7 +19,7 @@ const Confirmation = ({ whatsapp, accounts }) => {
         <div className="total"><dt>{order.advanceRequired > 0 ? 'Total' : 'To pay in cash'}</dt><dd>{rupees(order.totalAmount)}</dd></div>
       </dl>
       <Advance order={order} accounts={accounts} />
-      <div className="actions"><Link className="main" href={`/track?order=${order.orderNumber}`}>Track this order</Link>{whatsapp && <a className="second" href={`${whatsapp}?text=${encodeURIComponent(`Assalam o Alaikum, about my order ${order.orderNumber}: `)}`} target="_blank" rel="noopener">Ask on WhatsApp</a>}</div>
+      <div className="actions"><Link className="main" href={`/track?order=${order.orderNumber}`}>Track this order</Link>{whatsapp && <a className="second" href={`${whatsapp}?text=${encodeURIComponent(orderQuestion(order.orderNumber, order.items))}`} target="_blank" rel="noopener">Ask on WhatsApp</a>}</div>
       <p><Link href="/menu">Back to the menu</Link></p>
     </>
   );

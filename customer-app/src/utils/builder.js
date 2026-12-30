@@ -24,7 +24,7 @@ export const cleanFields = (fields) =>
 // The questions when the admin has not set any for a category. Used by the app and the website.
 export const FALLBACK_CONFIG = {
   cake: [
-    { name: 'Flavor', type: 'select', options: 'Chocolate, Vanilla, Red Velvet, Marble, Strawberry' },
+    { name: 'Flavour', type: 'select', options: 'Chocolate, Vanilla, Red Velvet, Marble, Strawberry' },
     { name: 'Sponge Type', type: 'select', options: 'Standard, Premium' },
     { name: 'Number of Layers', type: 'select', options: '1 Layer, 2 Layers, 3 Layers, 4+ Layers' },
     { name: 'Shape', type: 'select', options: 'Round, Square, Heart, Custom' },
@@ -32,16 +32,16 @@ export const FALLBACK_CONFIG = {
     { name: 'Number of Servings', type: 'select', options: '6-8 People, 10-15 People, 20-30 People, 40+ People' },
     { name: 'Cream/Frosting', type: 'select', options: 'Buttercream, Fondant, Whipped Cream, Ganache' },
     { name: 'Theme', type: 'text', options: '' },
-    { name: 'Colors', type: 'text', options: '' },
+    { name: 'Colours', type: 'text', options: '' },
     { name: 'Toppings', type: 'text', options: '' },
     { name: 'Message on Cake', type: 'text', options: '' }
   ],
 
   cupcake: [
     { name: 'Quantity', type: 'select', options: '6 pcs, 12 pcs, 18 pcs, 24 pcs, Custom' },
-    { name: 'Sponge Flavor', type: 'select', options: 'Vanilla, Chocolate, Red Velvet, Strawberry, Oreo' },
-    { name: 'Cream Flavor', type: 'select', options: 'Vanilla, Chocolate, Strawberry, Cream Cheese' },
-    { name: 'Cream Color', type: 'text', options: '' },
+    { name: 'Sponge Flavour', type: 'select', options: 'Vanilla, Chocolate, Red Velvet, Strawberry, Oreo' },
+    { name: 'Cream Flavour', type: 'select', options: 'Vanilla, Chocolate, Strawberry, Cream Cheese' },
+    { name: 'Cream Colour', type: 'text', options: '' },
     { name: 'Filling', type: 'text', options: '' },
     { name: 'Chocolate Drizzle', type: 'select', options: 'Yes, No' },
     { name: 'Chocolate Chunks', type: 'select', options: 'Yes, No' },
@@ -50,7 +50,7 @@ export const FALLBACK_CONFIG = {
 
   cookie: [
     { name: 'Quantity', type: 'select', options: '6 pcs, 12 pcs, 18 pcs, 24 pcs, Custom' },
-    { name: 'Cookie Flavor', type: 'select', options: 'Chocolate Chip, Double Chocolate, Sugar, Oatmeal, Peanut Butter' },
+    { name: 'Cookie Flavour', type: 'select', options: 'Chocolate Chip, Double Chocolate, Sugar, Oatmeal, Peanut Butter' },
     { name: 'Cookie Type', type: 'select', options: 'Soft/Chewy, Crispy, Filled' },
     { name: 'Toppings', type: 'text', options: '' },
     { name: 'Chocolate Chips', type: 'select', options: 'Yes, No' },
@@ -60,8 +60,8 @@ export const FALLBACK_CONFIG = {
 
   donut: [
     { name: 'Quantity', type: 'select', options: '6 pcs, 12 pcs, 18 pcs, 24 pcs, Custom' },
-    { name: 'Donut Flavor', type: 'select', options: 'Classic Yeast, Cake Donut, None' },
-    { name: 'Frosting Flavor', type: 'select', options: 'Vanilla, Chocolate, Strawberry, Caramel, Maple' },
+    { name: 'Donut Flavour', type: 'select', options: 'Classic Yeast, Cake Donut, None' },
+    { name: 'Frosting Flavour', type: 'select', options: 'Vanilla, Chocolate, Strawberry, Caramel, Maple' },
     { name: 'Chocolate Coating', type: 'select', options: 'None, White Chocolate, Dark Chocolate, Milk Chocolate' },
     { name: 'Sprinkles', type: 'select', options: 'Yes, No' },
     { name: 'Nuts', type: 'text', options: '' },
@@ -70,7 +70,7 @@ export const FALLBACK_CONFIG = {
 
   brownie: [
     { name: 'Quantity', type: 'select', options: '6 pcs, 12 pcs, 18 pcs, 24 pcs, Custom' },
-    { name: 'Brownie Flavor', type: 'select', options: 'Fudge, Cakey, Blondie' },
+    { name: 'Brownie Flavour', type: 'select', options: 'Fudge, Cakey, Blondie' },
     { name: 'Chocolate Type', type: 'select', options: 'Milk, Dark, White' },
     { name: 'Nuts', type: 'text', options: 'Walnut, Almond, None' },
     { name: 'Toppings', type: 'text', options: 'Oreo, Caramel Drizzle, Chocolate Chips, Ganache' }

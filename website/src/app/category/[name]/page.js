@@ -1,15 +1,16 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import Products from '../../../components/Products';
-import { categoryPath, slugify } from '../../../lib/format';
-import { getShop, inCategory } from '../../../lib/shop';
+import { categoryPath } from '../../../lib/format';
+import { findCategory, getShop, inCategory } from '../../../lib/shop';
 import { pageInfo } from '../../../lib/site';
 
 const find = async (params) => {
   const { name } = await params;
   const shop = await getShop();
-  const category = shop.categories.find((item) => slugify(item.name) === name);
+  const { category, moved } = findCategory(shop.categories, name);
   if (!category) notFound();
+  if (moved) permanentRedirect(categoryPath(category));
   return { ...shop, category, found: inCategory(shop.products, category) };
 };
 

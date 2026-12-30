@@ -48,7 +48,7 @@ const getInitialSettings = (saved) => ({
   // Fallback to legacy fields if pricing tiers aren't set up yet
   customPricingTiers: Array.isArray(saved?.customPricingTiers) ? saved.customPricingTiers : [
     { id: 'sponge', name: 'Standard Sponge/Cream', price: Number(saved?.customSpongePrice) || 1200 },
-    { id: 'premium', name: 'Premium Flavors (Lotus, Velvet)', price: Number(saved?.customPremiumPrice) || 1500 },
+    { id: 'premium', name: 'Premium Flavours (Lotus, Velvet)', price: Number(saved?.customPremiumPrice) || 1500 },
     { id: 'fondant', name: 'Fondant Art Customization', price: Number(saved?.customFondantPrice) || 2000 },
     { id: 'sculpted', name: '3D / Sculpted Cakes', price: Number(saved?.customSculptedPrice) || 2500 }
   ]

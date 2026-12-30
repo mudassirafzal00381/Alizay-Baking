@@ -9,7 +9,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../constants/colors';
 import { SHADOWS } from '../constants/theme';
 import { useFavorites } from '../context/FavoritesContext';
-import { isCake, toNumber, getDiscount } from '../utils/pricing';
+import { toNumber, getDiscount } from '../utils/pricing';
+import { photoSource } from '../utils/productPhoto';
+import { perUnit } from '../utils/units';
 import { isInStock } from '../utils/stock';
 
 // Calculate 2-column card width
@@ -29,8 +31,7 @@ const ProductCard = ({ product, onPress, onAddToCart }) => {
   // Format price in Rs. (or "Price on Request")
   const formatPrice = (amount) => {
     if (amount === 0) return 'Price on Request';
-    const suffix = isCake(product.category) ? ' / lb' : '';
-    return `Rs. ${amount.toLocaleString()}${suffix}`;
+    return `Rs. ${amount.toLocaleString()} ${perUnit(product)}`;
   };
 
   // Product card layout
@@ -43,26 +44,14 @@ const ProductCard = ({ product, onPress, onAddToCart }) => {
       {/* Product photo with badges and heart button */}
       <View style={styles.imageArea}>
         {/* Online URL or local photo or cake emoji */}
-        {product.image ? (
+        {photoSource(product.image) ? (
           <Image
-            source={
-              product.image.startsWith('http')
-                ? { uri: product.image }
-                : product.image.includes('chocolate_truffle')
-                  ? require('../../assets/products/chocolate_truffle.png')
-                  : product.image.includes('rose_velvet_cupcake')
-                    ? require('../../assets/products/rose_velvet_cupcake.png')
-                    : product.image.includes('pink_donut')
-                      ? require('../../assets/products/pink_donut.png')
-                      : product.image.includes('royal_wedding_cake')
-                        ? require('../../assets/products/royal_wedding_cake.png')
-                        : { uri: product.image }
-            }
+            source={photoSource(product.image)}
             style={styles.image}
             resizeMode="cover"
           />
         ) : (
-          <Text style={styles.imageEmoji}>🎂</Text>
+          <><Text style={styles.imageEmoji}>🎂</Text><Text style={styles.noPhoto}>Photo coming soon</Text></>
         )}
 
         {/* Red discount percentage tag */}
@@ -155,6 +144,7 @@ const styles = StyleSheet.create({
   imageEmoji: {
     fontSize: 50,
   },
+  noPhoto: { fontSize: 12, fontWeight: '700', color: COLORS.primaryDark, marginTop: 4 },
   // Discount and featured badge styles
   discountBadge: {
     position: 'absolute',

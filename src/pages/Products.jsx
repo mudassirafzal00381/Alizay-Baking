@@ -8,7 +8,10 @@ import FoodFields from '../components/FoodFields';
 import { isLeadTime } from '../utils/deliverySettings';
 import { MAX_LEAD } from '../../customer-app/src/utils/delivery.js';
 import { useSaveMutation } from '../utils/useSaveMutation';
-import { isCake, isInStock, parsePrice, toNumber } from '../utils/format';
+import { isBoxCount, MAX_IN_BOX, perUnit, PRICE_UNITS } from '../../customer-app/src/utils/units.js';
+import { isInStock, parsePrice, toNumber } from '../utils/format';
+import { photoSource } from '../../customer-app/src/utils/productPhoto.js';
+import PriceUnitFields from '../components/PriceUnitFields';
 import { compressImage, isImageFile } from '../utils/image';
 import { Plus, Search, Filter, Edit, Trash2, Image as ImageIcon, Loader2, X } from 'lucide-react';
 import './Products.css';
@@ -41,7 +44,7 @@ const fetchQuickActions = async () => {
 };
 
 // Category is empty until the admin picks one; the form then shows the first category
-const EMPTY_PRODUCT = { name: '', category: '', price: '', stock: 99, featured: false };
+const EMPTY_PRODUCT = { name: '', category: '', price: '', priceUnit: '', unitCount: '', stock: 99, featured: false };
 
 // Check the form and prepare the values to save
 const prepareProduct = (form, defaultCategory) => {
@@ -49,6 +52,8 @@ const prepareProduct = (form, defaultCategory) => {
   const price = parsePrice(form.price);
   if (!name) return { problem: 'Please enter a product name.' };
   if (price === null) return { problem: 'Please enter a price above 0.' };
+  if (!PRICE_UNITS.some(([unit]) => unit === form.priceUnit)) return { problem: 'Please choose what the price is for: per lb, per piece, per box or per dozen.' };
+  if (form.priceUnit === 'box' && !isBoxCount(form.unitCount)) return { problem: `Please enter how many are in one box, from 2 to ${MAX_IN_BOX}.` };
   if (!isLeadTime(form.leadHours)) return { problem: `The preparation time must be a whole number from 0 to ${MAX_LEAD} hours.` };
   const allergens = Array.isArray(form.allergens) ? form.allergens : [];
   if (form.eggless && allergens.includes('Egg')) return { problem: 'A product cannot be eggless and contain egg. Please untick one of them.' };
@@ -58,6 +63,7 @@ const prepareProduct = (form, defaultCategory) => {
       ...form,
       name,
       price,
+      unitCount: form.priceUnit === 'box' ? Number(form.unitCount) : null,
       category: form.category || defaultCategory,
       stock: inStock ? Math.max(parseInt(form.stock, 10) || 99, 1) : 0,
       isAvailable: inStock,
@@ -74,14 +80,6 @@ const prepareProduct = (form, defaultCategory) => {
 
 // Keep a value that is no longer in the list, so that editing does not hide or change it
 const withCurrent = (options, current) => (!current || options.includes(current) ? options : [current, ...options]);
-
-const priceNote = (category) => {
-  const name = String(category || '').toLowerCase();
-  if (isCake(name)) return 'Note: Price entered is per pound (lb).';
-  if (name.includes('cup')) return 'Note: Price entered represents 1 cupcake.';
-  if (name.includes('brownie')) return 'Note: Price entered represents 1 brownie.';
-  return 'Note: Price entered represents 1 unit of this product.';
-};
 
 // Main Products page component
 const Products = () => {
@@ -132,7 +130,7 @@ const Products = () => {
   // Filter active categories and occasions,default ,first 
   const activeCategories = categories.length > 0
     ? categories.filter(c => c.status === 'Active' || !c.status).map(c => c.name)
-    : ['Cake', 'cup cake', 'donuts', 'Custom cakes', 'Wedding cakes'];
+    : ['Cake', 'Cupcakes', 'Donuts', 'Custom Cakes', 'Wedding Cakes'];
 
   const activeOccasions = quickActions.length > 0
     ? quickActions.filter(q => q.status === 'Active' || !q.status).map(q => q.label)
@@ -176,7 +174,8 @@ const Products = () => {
 
       const finalData = {
         ...productData,
-        image: imageUrl
+        image: imageUrl,
+        hasPhoto: Boolean(imageUrl), // the website asks this instead of loading every photo
       };
       const docRef = await addDoc(collection(db, 'products'), finalData);
       return { id: docRef.id, ...finalData };
@@ -225,7 +224,7 @@ const Products = () => {
         imageUrl = await compressImage(imageFile);
       }
 
-      const finalData = { ...data, image: imageUrl };
+      const finalData = { ...data, image: imageUrl, hasPhoto: Boolean(photoSource(imageUrl)) };
       const docRef = doc(db, 'products', id);
       await updateDoc(docRef, finalData);
       return { id, ...finalData };
@@ -382,7 +381,7 @@ const Products = () => {
                 <h3>{product.name}</h3>
                 <div className="product-meta">
                   <span className="price">
-                    PKR {toNumber(product.price).toLocaleString()}{isCake(product.category) ? ' / lb' : ''}
+                    PKR {toNumber(product.price).toLocaleString()} {perUnit(product)}
                   </span>
                   <span className={`stock ${isInStock(product) ? '' : 'low'}`}>
                     {isInStock(product) ? 'Stock In' : 'Stock Out'}
@@ -482,10 +481,8 @@ const Products = () => {
                     onChange={(e) => setNewProduct({ ...newProduct, price: e.target.value })}
                     placeholder="e.g. 1200"
                   />
-                  <span className="form-help-text" style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', marginTop: '4px', display: 'block' }}>
-                    {priceNote(newProduct.category || defaultCategory)}
-                  </span>
                 </div>
+                <PriceUnitFields product={newProduct} onChange={setNewProduct} />
 
                 <div className="form-group">
                   <label>Description (Optional)</label>
@@ -622,10 +619,8 @@ const Products = () => {
                     onChange={(e) => setEditingProduct({ ...editingProduct, price: e.target.value })}
                     placeholder="e.g. 1200"
                   />
-                  <span className="form-help-text" style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', marginTop: '4px', display: 'block' }}>
-                    {priceNote(editingProduct.category || defaultCategory)}
-                  </span>
                 </div>
+                <PriceUnitFields product={editingProduct} onChange={setEditingProduct} />
 
                 <div className="form-group">
                   <label>Description (Optional)</label>
