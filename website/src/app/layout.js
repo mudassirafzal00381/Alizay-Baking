@@ -16,11 +16,12 @@ const text = Mulish({ subsets: ['latin'], variable: '--text' });
 export const dynamic = 'force-dynamic'; // prices and stock are read when the page is opened
 export const metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: 'Alizay Baking: cakes and custom orders', template: '%s | Alizay Baking' },
+  title: { default: 'Alizay Baking: home bakery in Muzaffargarh', template: '%s | Alizay Baking' },
   description: 'Order cakes, cupcakes, cookies and custom cakes online. Home delivery or pickup, pay in cash.',
   applicationName: 'Alizay Baking',
   openGraph: { siteName: 'Alizay Baking', locale: 'en_PK', type: 'website', images: ['/share.jpg'] },
-  robots: IN_GOOGLE ? {} : { index: false, follow: false },
+  robots: IN_GOOGLE ? { index: true, follow: true, 'max-image-preview': 'large' } : { index: false, follow: false },
+  ...(process.env.GOOGLE_VERIFICATION ? { verification: { google: process.env.GOOGLE_VERIFICATION } } : {}),
   formatDetection: { telephone: false },
   // Not visible. tools/launch/check-live.js reads it, so that the real website never uses the test database unnoticed
   other: { 'shop-database': process.env.SHOP_DATABASE || 'unknown' },

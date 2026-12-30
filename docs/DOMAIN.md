@@ -50,7 +50,7 @@ Environment variables mein `SITE_URL` hai to use mitayein ya `https://www.aapkid
 ## Qadam 6: App aur Google
 
 1. App ke links: agli app build se pehle `EXPO_PUBLIC_SITE_URL=https://www.aapkidukaan.com` (`MOBILE_APP.md`).
-2. **Google mein sirf launch ke baad.** Abhi website test menu dikhati hai, is liye Google se jaan boojh kar chhupi hai. Launch par: `GO_LIVE.md`, phir `SHOW_IN_GOOGLE` = `yes`.
+2. Google ke liye website khuli hai (`GOOGLE.md`). Vercel par jayen to wahan bhi `SHOW_IN_GOOGLE` = `yes` lagayein.
 3. [Search Console](https://search.google.com/search-console) > Add property > **Domain** > diya gaya TXT record DNS mein `@` par. 2 ya 3 din lag sakte hain. **Yeh record baad mein bhi na mitayein.** Phir **Sitemaps** mein `https://www.aapkidukaan.com/sitemap.xml`.
 4. Google Business Profile, Instagram aur Facebook mein naya link.
 

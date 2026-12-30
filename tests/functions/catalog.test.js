@@ -91,7 +91,7 @@ it('corrects only the contact details in Settings, and can take it back', () => 
   const saved = { id: 'global', whatsapp: '03000000000', phone: CONTACT.phone, deliveryFee: 250 };
   const plan = makePlan({ settings: [saved, { id: 'app', paused: false }] }, CONTACT_RULES);
   expect(plan).toHaveLength(1);
-  expect(Object.keys(plan[0].after).sort()).toEqual(['address', 'email', 'facebook', 'instagram', 'whatsapp']);
+  expect(Object.keys(plan[0].after).sort()).toEqual(['address', 'email', 'facebook', 'instagram', 'tiktok', 'whatsapp']);
   expect(plan[0].after.whatsapp).toBe(CONTACT.phone);
   const { back } = undoFields(plan[0], { ...saved, ...plan[0].after });
   expect(back.whatsapp).toBe('03000000000');

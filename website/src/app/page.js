@@ -12,19 +12,19 @@ import Search from '../components/Search';
 import Tiles from '../components/Tiles';
 import Voices from '../components/Voices';
 import Works from '../components/Works';
-import { bakeryData } from '../lib/data';
+import { bakeryData, websiteData } from '../lib/data';
 import { categoryPath, rupees } from '../lib/format';
 import { menuPath } from '../lib/filters';
 import { whatsappLink } from '../lib/contact';
-import { landingPath, leadFor, startingPrice } from '../lib/occasions';
+import { LANDINGS, landingPath, leadFor, startingPrice } from '../lib/occasions';
 import { pageInfo } from '../lib/site';
 import { getShop, getVoices, inCategory, shopWindow, toRules, withPhotos } from '../lib/shop';
 
 export const generateMetadata = async () => {
   const { products, settings } = await getShop();
   const price = startingPrice(products);
-  const info = pageInfo({ title: `Birthday & Wedding Cakes in ${placeWords(settings)}`, path: '/',
-    description: `Birthday, wedding and custom cakes with home delivery in ${placeWords(settings)}, or collect them from us. ${price ? `${price.text}. ` : ''}Pay in cash when you receive it.` });
+  const info = pageInfo({ title: `Bakery & Cake Delivery in ${placeWords(settings)}`, path: '/',
+    description: `Order cakes online in ${placeWords(settings)}: birthday, wedding, anniversary and custom cakes with home delivery. ${price ? `${price.text}. ` : ''}Pay in cash when you receive it.` });
   return info;
 };
 
@@ -50,13 +50,14 @@ const Home = async () => {
   const wall = events.length > 0 ? events : works;
   return (
     <>
-      <Facts data={bakeryData(settings)} />
+      <Facts data={bakeryData(settings, price)} />
+      <Facts data={websiteData(settings)} />
       <section className="hero">
         <div className="words">
-          <h1>Cakes made for your big day</h1>
-          <p>Home delivery in {place}, or collect it from us. Pay in cash when you receive it.</p>
+          <h1>Cakes in {place} for your big day</h1>
+          <p>Home delivery, or collect it from us. Pay in cash when you receive it.</p>
           {(price || lead) && <dl className="quick">{price && <div><dt>{price.cake ? 'Cakes' : 'Menu'}</dt><dd>{price.text}</dd></div>}{lead && <div><dt>Order ahead</dt><dd>At least {lead}</dd></div>}</dl>}
-          <div className="actions"><Link className="main" href="/menu">See the menu</Link><Link className="second" href="#cake">Design your own</Link></div>
+          <div className="actions"><Link className="main" href="/menu" prefetch={false}>See the menu</Link><a className="second" href="#cake">Design your own</a></div>
         </div>
         <div className="treats">
           <span><CakeDrawing sponge="Chocolate" top="Roses" words="Happy Birthday" label="Drawing of a birthday cake with three tiers, pink icing and roses" /></span>
@@ -66,9 +67,10 @@ const Home = async () => {
       </section>
 
       <section className="where" aria-label="Delivery area">
-        <h2>We deliver in {place}</h2>
+        <h2>Cake delivery in {place}</h2>
+        <p>We are a home bakery. We bake {LANDINGS.map(({ name, title }, i) => <span key={name}>{i > 0 && (i === LANDINGS.length - 1 ? ' and ' : ', ')}<Link href={landingPath(name)} prefetch={false}>{title.replace(/^(?!Eid)./, (letter) => letter.toLowerCase())}</Link></span>)} to order, and <Link href="/custom-cake" prefetch={false}>custom cakes</Link> in your own design.</p>
         <p>{deliveryWords(settings)} Collecting it is free{settings.address && <>: {map ? <a href={map} target="_blank" rel="noopener noreferrer">{settings.address}</a> : settings.address}</>}.</p>
-        <p><Link href="/delivery">Areas and charges</Link>{whatsapp && <a href={whatsapp} target="_blank" rel="noopener">Live somewhere else? Ask first</a>}</p>
+        <p><Link href="/delivery" prefetch={false}>Areas and charges</Link>{whatsapp && <a href={whatsapp} target="_blank" rel="noopener">Live somewhere else? Ask first</a>}</p>
       </section>
 
       <section className="band party">
@@ -88,7 +90,7 @@ const Home = async () => {
         <section className="band">
           <h2>{windowTitle}</h2>
           <Products products={best} first={best.length >= 5} />
-          <Link className="more" href="/menu">See all {products.length} products</Link>
+          <Link className="more" href="/menu" prefetch={false}>See all {products.length} products</Link>
         </section>
       )}
 
@@ -96,7 +98,7 @@ const Home = async () => {
         <section className="band">
           <h2>{events.length > 0 ? 'From real celebrations' : 'Cakes we have made'}</h2>
           <Works works={wall.slice(0, wall.length >= 5 ? 5 : wall.length)} brief />
-          <Link className="more" href="/our-cakes">See all our cakes</Link>
+          <Link className="more" href="/our-cakes" prefetch={false}>See all our cakes</Link>
         </section>
       )}
 

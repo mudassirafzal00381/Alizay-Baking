@@ -296,6 +296,9 @@ const HomeScreen = () => {
       case 'facebook':
         url = globalSettings?.facebook || '';
         break;
+      case 'tiktok':
+        url = globalSettings?.tiktok || '';
+        break;
     }
     // The bakery has not added this link in the admin settings yet
     if (!url) {
@@ -690,7 +693,7 @@ const HomeScreen = () => {
                 Make moments of joy with every bite. Baked fresh daily with the finest ingredients to bring you the most delicious and beautiful cakes for your special occasions.
               </Text>
 
-              {/* WhatsApp, Instagram, and Facebook buttons */}
+              {/* WhatsApp, Instagram, Facebook and TikTok buttons */}
               <View style={styles.socialContainer}>
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel="WhatsApp" style={styles.socialIconBtn} onPress={() => handleSocialLink('whatsapp')}>
                   <Ionicons name="logo-whatsapp" size={22} color={COLORS.primary} />
@@ -700,6 +703,9 @@ const HomeScreen = () => {
                 </TouchableOpacity>
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel="Facebook" style={styles.socialIconBtn} onPress={() => handleSocialLink('facebook')}>
                   <Ionicons name="logo-facebook" size={22} color={COLORS.primary} />
+                </TouchableOpacity>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="TikTok" style={styles.socialIconBtn} onPress={() => handleSocialLink('tiktok')}>
+                  <Ionicons name="logo-tiktok" size={22} color={COLORS.primary} />
                 </TouchableOpacity>
               </View>
 

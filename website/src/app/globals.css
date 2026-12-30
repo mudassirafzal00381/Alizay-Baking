@@ -459,6 +459,8 @@ details p { padding-bottom: 16px; }
 .where { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 32px; padding: 54px max(4vw, 16px) 22px; }
 .where h2 { width: 100%; font-size: clamp(24px, 2.6vw, 32px); }
 .where a { display: inline-block; padding: 10px 0; }
+.where p:not(:last-child) { line-height: 2; }
+.where p:not(:last-child) a { display: inline; }
 .where p:last-child { display: flex; flex-wrap: wrap; gap: 0 24px; font-weight: 700; color: var(--rose-dark); }
 
 /* Cakes we have made: a wall of photos on the first page, cards with facts on their own page */
@@ -574,3 +576,9 @@ details p { padding-bottom: 16px; }
   .stages { margin-bottom: -26px; }
   .review dl > div { grid-template-columns: 7rem 1fr; }
 }
+
+/* Further down the page: the phone draws these parts only when somebody comes near them.
+   600px is a guess for the scroll bar; after that the browser remembers the real height.
+   The link "Design your own" needs the real heights, or it stops at the wrong place. */
+main > section:nth-of-type(n + 4) { content-visibility: auto; contain-intrinsic-size: auto 600px; }
+main:has(> #cake:target) > section { content-visibility: visible; }

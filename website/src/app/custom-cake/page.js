@@ -6,13 +6,13 @@ import { customWords } from '../../../../customer-app/src/utils/shopWords.js';
 import { tierUnit } from '../../../../customer-app/src/utils/units.js';
 import { whatsappLink } from '../../lib/contact';
 import { rupees } from '../../lib/format';
-import { getQuestions, getShop, toRules } from '../../lib/shop';
+import { getQuestions, getShopNow, toRules } from '../../lib/shop';
 import { pageInfo } from '../../lib/site';
 
-export const generateMetadata = async () => { const place = placeWords((await getShop()).settings); return pageInfo({ title: `Custom Cakes in ${place}`, path: '/custom-cake', description: `Your own cake design in ${place}: send a picture, the date and your wishes. You get a price before you decide.` }); };
+export const generateMetadata = async () => { const place = placeWords((await getShopNow()).settings); return pageInfo({ title: `Custom Cakes in ${place}: Your Own Design`, path: '/custom-cake', description: `Your own cake design in ${place}: send a picture, the date and your wishes. You get a price before you decide.` }); };
 
 const CustomCake = async () => {
-  const { products, categories, occasions, settings, works } = await getShop();
+  const { products, categories, occasions, settings, works } = await getShopNow();
   const questions = await getQuestions(categories.length > 0 ? categories.map(({ name }) => ({ name })) : [{ name: 'Custom Cake' }]);
   // Only what the owner has marked as really made here, and only a promise the owner has entered
   const examples = [...works.map(({ id, title, photo }) => ({ id: `work-${id}`, name: title, photo, photoAlt: `${title}, made by us` })), ...products.filter((item) => item.ownWork)].slice(0, 6);

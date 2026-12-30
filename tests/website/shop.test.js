@@ -1,7 +1,8 @@
 // The website's menu comes from the same products and settings as the app and the admin panel.
 import { readFile } from 'node:fs/promises';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { findCategory, FRESH_FOR, getFreshShop, inCategory, loadQuestions, loadShop, searchProducts, toMenu } from '../../website/src/lib/shop.js';
+import { mayShow } from '../../website/src/lib/site.js';
+import { findCategory, FRESH_FOR, getFreshShop, inCategory, kept, loadQuestions, loadShop, LOOKING, ORDERING, searchProducts, toMenu } from '../../website/src/lib/shop.js';
 import { loadPhoto } from '../../website/src/lib/photo.js';
 import { pickDatabase } from '../../website/src/lib/database.js';
 import { calculateCartTotals } from '../../customer-app/src/utils/pricing.js';
@@ -70,14 +71,36 @@ describe('menu', () => {
     expect(settings.secretNote).toBeUndefined();
   });
 
-  it('never loads the photos together with the menu, and is at most a minute old', async () => {
+  it('never loads the photos together with the menu, and reads it again soon', async () => {
     const { products } = await loadShop();
     expect(asked.some((url) => url.searchParams.getAll('mask.fieldPaths').includes('image'))).toBe(false);
     expect(products[0].photo).toBe(`/photo/products/cake?v=${Date.parse(UPDATED)}`);
     expect(FRESH_FOR).toBeLessThan(60);
   });
 
-  it('is never older than a minute, also when nobody visited for hours', async () => {
+  it('does not let a visitor wait for the database when the menu is a few minutes old, but never orders with it', async () => {
+    saved.value = { ...await loadShop(), loadedAt: Date.now() - 5 * 60000 };
+    docs['products/cake'].price = 2000;
+    asked.length = 0;
+    expect((await getFreshShop(LOOKING)).products[0].fullPrice).toBe(999);
+    expect(asked).toEqual([]);
+    expect((await getFreshShop(ORDERING)).products[0].fullPrice).toBe(2000);
+    saved.value.loadedAt = Date.now() - 11 * 60000;
+    expect((await getFreshShop(LOOKING)).products[0].fullPrice).toBe(2000);
+    for (const page of ['cart', 'checkout', 'custom-cake']) expect(await readFile(new URL(`../../website/src/app/${page}/page.js`, import.meta.url), 'utf8')).not.toMatch(/getShop\(/);
+  });
+
+  it('keeps the menu of each database apart', async () => {
+    const before = process.env.SHOP_DATABASE;
+    process.env.SHOP_DATABASE = 'staging';
+    const staging = kept('shop');
+    process.env.SHOP_DATABASE = 'production';
+    expect(kept('shop')).not.toEqual(staging);
+    process.env.SHOP_DATABASE = before;
+    expect(await readFile(new URL('../../website/src/lib/shop.js', import.meta.url), 'utf8')).not.toMatch(/unstable_cache\([^\n]*, \['/);
+  });
+
+  it('is never older than a minute where somebody orders, also when nobody visited for hours', async () => {
     saved.value = { ...await loadShop(), loadedAt: Date.now() - 3 * 3600000 };
     docs['products/cake'].price = 2000;
     expect((await getFreshShop()).products[0].fullPrice).toBe(2000);
@@ -198,6 +221,17 @@ describe('photos', () => {
     expect(await loadPhoto(collection, id)).toBeNull();
     expect(asked).toEqual([]);
   });
+});
+
+it('is in Google only where the owner has said yes, never from this computer or a preview', async () => {
+  const site = 'https://alizay-baking.netlify.app';
+  expect(mayShow({ SHOP_DATABASE: 'staging', SHOW_IN_GOOGLE: 'yes' }, site)).toBe(true);
+  expect(mayShow({ SHOP_DATABASE: 'production' }, site)).toBe(false);
+  expect(mayShow({ SHOP_DATABASE: 'local', SHOW_IN_GOOGLE: 'yes' }, site)).toBe(false);
+  expect(mayShow({ SHOP_DATABASE: 'production', SHOW_IN_GOOGLE: 'yes' }, 'http://localhost:3200')).toBe(false);
+  // On Netlify the yes stands only under the website itself; previews use [build.environment]
+  const parts = (await readFile(new URL('../../netlify.toml', import.meta.url), 'utf8')).split(/^(?=\[)/m).filter((part) => /^ +SHOW_IN_GOOGLE/m.test(part));
+  expect(parts.map((part) => part.split(/\r?\n/)[0])).toEqual(['[context.production.environment]']);
 });
 
 it('uses the real bakery only in a real build', () => {

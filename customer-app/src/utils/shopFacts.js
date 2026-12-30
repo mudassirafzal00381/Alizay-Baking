@@ -13,6 +13,9 @@ export const FACTS = {
   busyDays: '2 to 3', // days ahead for Eid and other busy days
   replyFrom: '08:00', replyTo: '22:00', // answers on WhatsApp and phone, while Settings has nothing else
 };
+// The bakery's own pages, as the owner gave them on 30 December 2026. What Settings says comes first.
+export const SOCIAL = { facebook: 'https://www.facebook.com/alizaybaking', instagram: 'https://www.instagram.com/alizay_baking', tiktok: 'https://www.tiktok.com/@alizay_baking' };
+export const socialPages = (settings) => Object.fromEntries(Object.entries(SOCIAL).map(([key, usual]) => [key, String(settings?.[key] || '').trim() || usual]));
 // Terms, Refunds and Privacy
 export const POLICY_DATE = '1 January 2027';
 

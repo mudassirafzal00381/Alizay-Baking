@@ -1,17 +1,24 @@
 // Facts for Google (schema.org). Only what is really in the settings; ratings only from real
 // reviews of customers with an account, which also stand on the page.
-import { international, isTime } from './contact.js';
+import { international, isTime, socialLinks } from './contact.js';
 import { perUnit } from '../../../customer-app/src/utils/units.js';
 import { FACTS, placeWords, shopMapLink } from '../../../customer-app/src/utils/shopFacts.js';
 import { productPath } from './format.js';
 import { SITE_URL } from './site.js';
 
-export const bakeryData = (settings) => ({
+// The name that Google writes above the address
+export const websiteData = (settings) => ({ '@context': 'https://schema.org', '@type': 'WebSite', '@id': `${SITE_URL}/#website`, name: settings.storeName, url: `${SITE_URL}/`, inLanguage: 'en-PK', publisher: { '@id': `${SITE_URL}/#bakery` } });
+
+export const bakeryData = (settings, price) => ({
   '@context': 'https://schema.org',
   '@type': 'Bakery',
   '@id': `${SITE_URL}/#bakery`,
   name: settings.storeName,
   url: SITE_URL,
+  description: `Home bakery in ${placeWords(settings)}: birthday, wedding and custom cakes, with home delivery.`,
+  logo: `${SITE_URL}/icon.png`,
+  hasMenu: `${SITE_URL}/menu`,
+  ...(price ? { priceRange: price.text } : {}),
   image: `${SITE_URL}/share.jpg`,
   currenciesAccepted: 'PKR',
   paymentAccepted: 'Cash',
@@ -24,7 +31,7 @@ export const bakeryData = (settings) => ({
     '@type': 'OpeningHoursSpecification', opens: settings.openTime, closes: settings.closeTime,
     dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
   } } : {}),
-  ...([settings.instagram, settings.facebook, settings.googleLink].some(Boolean) ? { sameAs: [settings.instagram, settings.facebook, settings.googleLink].filter(Boolean) } : {}),
+  ...(socialLinks(settings).length > 0 ? { sameAs: socialLinks(settings).map(([, link]) => link) } : {}),
 });
 
 export const productData = (product, reviews = []) => ({

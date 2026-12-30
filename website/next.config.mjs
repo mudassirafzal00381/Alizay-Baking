@@ -15,6 +15,9 @@ export default (phase) => {
       SHOP_DATABASE: database,
       // Both are public by design (docs/WEBSITE.md). The first one only exists in the emulator.
       WEBSITE_APP_ID: database === 'local' ? '1:000000000000:web:demo-website' : process.env.WEBSITE_APP_ID || '',
+      // Netlify's settings file is only read while building
+      SHOW_IN_GOOGLE: process.env.SHOW_IN_GOOGLE || '',
+      GOOGLE_VERIFICATION: process.env.GOOGLE_VERIFICATION || '', // from Search Console, public by design (docs/GOOGLE.md)
       APP_CHECK_KEY: process.env.APP_CHECK_KEY || '',
       // Netlify tells the address of the website only while building
       ...(process.env.NETLIFY && !process.env.SITE_URL && process.env.URL ? { SITE_URL: process.env.URL } : {}),

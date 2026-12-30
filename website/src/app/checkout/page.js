@@ -1,12 +1,12 @@
 import CheckoutForm from '../../components/CheckoutForm';
 import { deliveryAreas, whatsappLink } from '../../lib/contact';
-import { getShop, toMenu, toRules } from '../../lib/shop';
+import { getShopNow, toMenu, toRules } from '../../lib/shop';
 import { pageInfo } from '../../lib/site';
 
 export const metadata = pageInfo({ title: 'Checkout', path: '/checkout', description: 'Finish your order', index: false });
 
 const Checkout = async () => {
-  const { products, settings } = await getShop();
+  const { products, settings } = await getShopNow();
   return (
     <div className="band narrow">
       <h1>Checkout</h1>

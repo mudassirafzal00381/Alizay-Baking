@@ -10,17 +10,18 @@ import { flavourChoicesOf, perPound } from '../../../customer-app/src/utils/cake
 import { flavoursOf, occasionsOf, sameName, shownOccasions } from '../../../customer-app/src/utils/occasions.js';
 import { activeOffers } from '../../../customer-app/src/utils/offers.js';
 import { ratingOf } from '../../../customer-app/src/utils/stars.js';
+import { socialPages } from '../../../customer-app/src/utils/shopFacts.js';
 import { ABOUT_FIELDS, isRealReview, toAbout, toWork } from '../../../customer-app/src/utils/ourWork.js';
 import { slugify, withSlugs } from '../../../customer-app/src/utils/links.js';
 import { foodFacts } from '../../../customer-app/src/utils/shopWords.js';
 import { cleanFields, FALLBACK_CONFIG, getFallbackKey } from '../../../customer-app/src/utils/builder.js';
 
-// Seconds. A changed price or stock has to be on the website within a minute.
+// Seconds. After that the menu is read again.
 export const FRESH_FOR = 45;
 
 const PRODUCT_FIELDS = ['name', 'category', 'price', 'discount', 'stock', 'isAvailable', 'featured', 'isFeatured', 'description', 'occasion', 'occasions', 'flavours',
   'leadHours', 'ingredients', 'allergens', 'eggless', 'halal', 'priceUnit', 'unitCount', 'hasPhoto', 'photoAlt', 'allergensChecked', 'sugarFree', 'storage', 'flavourChoices', 'ownWork', 'bestseller', 'earlierNames'];
-const SETTINGS_FIELDS = ['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook', 'openTime', 'closeTime', 'customPricingTiers',
+const SETTINGS_FIELDS = ['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook', 'tiktok', 'openTime', 'closeTime', 'customPricingTiers',
   'address', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink', 'mapsLink', 'replyFrom', 'replyTo', 'deliveryFee', 'deliveryFreeAbove', 'advancePercent', 'advanceFrom', 'advanceForCustom', 'deliveryZones', 'deliverySlots', 'customLeadHours',
   'defaultLeadHours', 'weddingLeadHours', 'orderDays', 'eventDays', 'closedDates', 'maxOrdersPerDay', 'offers',
   'showEstimate', 'servingsFrom', 'servingsTo', 'tierPounds', 'extraTierPrice', 'replyWithin', 'eventContact', 'googleLink'];
@@ -94,23 +95,31 @@ export const loadShop = async () => {
       .map((item) => ({ id: item.id, name: String(item.name), emoji: String(item.emoji || ''), photo: photoOf('categories', item) })),
     settings: {
       ...settings,
+      ...socialPages(settings),
       storeName: settings?.storeName || 'Alizay Baking',
       tiers: (settings?.customPricingTiers || []).filter((tier) => tier?.name && toNumber(tier.price) > 0),
     },
   };
 };
 
+// With the database in the name: a saved menu must never be shown for another database
+export const kept = (name) => [name, String(process.env.SHOP_DATABASE)];
 // A new name whenever toProduct gets new fields: a copy saved by the previous version does not have them
-const savedShop = unstable_cache(loadShop, ['shop-with-short-addresses'], { revalidate: FRESH_FOR });
+const savedShop = unstable_cache(loadShop, kept('shop-with-tiktok'), { revalidate: FRESH_FOR });
 
 // The saved menu is given out once more after it has expired, also hours later when nobody
 // visited in between. Such an old one is loaded again; it is only used when that fails.
-export const getFreshShop = async () => {
+// Pages to look at may be up to ten minutes old: the visitor does not wait for the database, and
+// the next one sees the new menu. Where somebody orders, it is never older than a minute.
+export const LOOKING = 600000;
+export const ORDERING = 58000;
+export const getFreshShop = async (most = ORDERING) => {
   const saved = await savedShop();
-  if (Date.now() - saved.loadedAt < 58000) return saved;
+  if (Date.now() - saved.loadedAt < most) return saved;
   return loadShop().catch((error) => { console.error('The menu could not be refreshed:', error); return saved; });
 };
-export const getShop = cache(getFreshShop);
+export const getShop = cache(() => getFreshShop(LOOKING));
+export const getShopNow = cache(() => getFreshShop(ORDERING)); // cart, checkout, custom cake
 
 // What customers wrote about one product: approved by the bakery and from an account, newest
 // first. Only the first name is shown.
@@ -135,7 +144,7 @@ export const toVoices = (rows, occasion) => rows
     photo: !row.userId && row.hasPhoto === true ? photoOf('reviews', row) : '',
     day: DAY(row),
   }));
-const savedReviews = unstable_cache(() => listWhere('reviews', 'isApproved', true, REVIEW_FIELDS), ['reviews-with-source'], { revalidate: FRESH_FOR });
+const savedReviews = unstable_cache(() => listWhere('reviews', 'isApproved', true, REVIEW_FIELDS), kept('reviews-with-source'), { revalidate: FRESH_FOR });
 // Without them the page still opens
 export const getReviews = async (productId) => {
   try { return toReviews(await savedReviews(), productId); } catch (error) { console.error('The reviews could not be read:', error.message); return []; }
@@ -201,7 +210,7 @@ export const loadQuestions = async (categories) => {
     return { name, fields: (fields.length > 0 ? fields : FALLBACK_CONFIG[getFallbackKey(key)]).map(({ name: question, type, options }) => ({ name: question, type, options })) };
   });
 };
-export const getQuestions = unstable_cache(loadQuestions, ['questions'], { revalidate: FRESH_FOR });
+export const getQuestions = unstable_cache(loadQuestions, kept('questions'), { revalidate: FRESH_FOR });
 
 // Only what the cart and checkout need, to keep those pages small
 export const toMenu = (products) => Object.fromEntries(products.map(({ id, name, slug, basePrice, discount, priceUnit, unitCount, inStock, photo, photoAlt, category, occasions, flavourChoices, leadHours: hours }) => [id, { id, name, slug, category, occasions, flavourChoices, basePrice, discount, priceUnit, unitCount, inStock, photo, photoAlt, leadHours: hours }]));

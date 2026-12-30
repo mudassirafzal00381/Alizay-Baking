@@ -5,7 +5,7 @@ import { faqData } from '../../lib/data';
 import { getShop } from '../../lib/shop';
 import { pageInfo } from '../../lib/site';
 
-export const metadata = pageInfo({ title: 'Questions and answers', path: '/faq', description: 'How early to order, how much cake you need, delivery, payment, eggless cakes, changes and cancelling.' });
+export const metadata = pageInfo({ title: 'Cake Orders: Questions and Answers', path: '/faq', description: 'Ordering a cake in Muzaffargarh: how early to order, how much cake you need, delivery, payment, eggless cakes, changes and cancelling.' });
 
 // Only how this website works. Every other answer is shared with the app: shopFacts.js
 const questionsFor = (settings) => [

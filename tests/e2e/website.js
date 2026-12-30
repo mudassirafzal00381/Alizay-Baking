@@ -46,9 +46,11 @@ const newTab = async (viewport, expected = []) => {
   tab.page.context().on('page', (page) => { if (page !== tab.page) page.close().catch(() => {}); }); // WhatsApp and the like
   return tab;
 };
-const open = async (tab, url) => {
+// Parts far down are drawn late and have no text for a test until then. `asIs`: like a visitor gets it
+const open = async (tab, url, asIs) => {
   await tab.page.goto(base + url, { waitUntil: 'load' });
   await tab.page.waitForFunction(() => !document.querySelector('.waiting, #main fieldset:disabled'), null, { timeout: 15000 });
+  if (!asIs) await tab.page.addStyleTag({ content: 'main > section { content-visibility: visible !important }' });
   await settle(tab.page);
 };
 
@@ -173,6 +175,10 @@ await Promise.all((only === 'orders' ? [] : SIZES).map(async ([width, height]) =
     await page.locator('.pages summary').click();
     await page.locator('.pages nav').getByRole('link', { name: 'Track order' }).click();
     await page.waitForURL(`${base}/track`);
+    // Parts further down are drawn late (content-visibility): a link into the page has to arrive all the same
+    await open(tab, '/', true);
+    await page.getByRole('link', { name: 'Design your own' }).click();
+    if (!await page.waitForFunction(() => { const { top } = document.querySelector('#cake h2').getBoundingClientRect(); return top > 0 && top < innerHeight / 2; }, null, { timeout: 6000 }).catch(() => null)) report(tab.place, '"Design your own" does not arrive');
     if (await shown()) report(tab.place, 'The menu stays open on the next page');
   }
   await tab.page.context().close();
@@ -201,9 +207,11 @@ for (const [from, to] of [['/product/chocolate-truffle-cake--chocolate', '/produ
   if (answer.status !== 301 || answer.headers.get('location') !== to) report(from, `answers ${answer.status} to ${answer.headers.get('location')}, not 301 to ${to}`);
 }
 if ((await plain('/product/chocolate')).status !== 404) report('/product/chocolate', 'An id is no address');
+const titlesOfMap = [];
 for (const url of inSitemap) {
   const page = await (await fetch(base + url)).text();
   const [, name] = /<title>([^<]*)/.exec(page) || [];
+  titlesOfMap.push([name || '', url]);
   const has = (pattern, what) => { if (!pattern.test(page)) report(url, `NO ${what}`); };
   if (url.includes('--')) report(url, 'An old address is in the sitemap');
   if (!name || name.length > 75) report(url, `TITLE of ${name?.length} letters: ${name}`);
@@ -215,6 +223,10 @@ for (const url of inSitemap) {
     try { if (JSON.parse(facts).aggregateRating && !/class="rating|stars/.test(page)) report(url, 'STARS for Google that the page does not show'); } catch { report(url, 'FACTS for Google cannot be read'); }
   }
 }
+// Google shows one page for one title
+const sameTitle = Object.entries(Object.groupBy(titlesOfMap, ([title]) => title)).filter(([, list]) => list.length > 1);
+for (const [title, list] of sameTitle) report(list.map(([, url]) => url).join(' and '), `have the same TITLE ${title}`);
+if (!titlesOfMap.every(([title]) => title.includes('Alizay Baking'))) report('titles', 'One is without the name of the bakery');
 const [, photo] = /src="(\/_next\/image[^"]+)"/.exec(await (await fetch(`${base}/`)).text()) || [];
 const picture = await fetch(`${base}${photo?.replaceAll('&amp;', '&')}`, { headers: { accept: 'image/webp,*/*' } });
 if (picture.headers.get('content-type') !== 'image/webp') report('pictures', `are sent as ${picture.headers.get('content-type')}, not as WebP`);

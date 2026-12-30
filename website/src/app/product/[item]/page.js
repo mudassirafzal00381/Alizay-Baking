@@ -29,7 +29,7 @@ export const generateMetadata = async ({ params }) => {
   const { product, settings } = await find(params);
   const place = placeWords(settings);
   return pageInfo({
-    title: `${product.name} in ${place}`, path: productPath(product), image: product.hasPhoto ? product.photo : undefined,
+    title: `${product.name} Price in ${place}`, path: productPath(product), image: product.hasPhoto ? product.photo : undefined,
     description: `${product.description ? `${product.description.slice(0, 110)}. ` : ''}${rupees(product.price)} ${perUnit(product)}. Home delivery in ${place} or pickup.`,
   });
 };

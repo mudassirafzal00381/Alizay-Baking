@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { placeWords } from '../../../customer-app/src/utils/shopFacts.js';
 import { LANDINGS, landingPath } from '../lib/occasions';
 import { openingTimes, socialLinks, telLink, whatsappLink } from '../lib/contact';
 
@@ -25,6 +26,7 @@ const Footer = ({ settings, offers, works }) => {
       )}
       <div className="shop">
         <h2>{settings.storeName}</h2>
+        <p>Home bakery in {placeWords(settings)}</p>
         {settings.address && <p>{settings.address}</p>}
         {times && <p>Open {times}</p>}
         {settings.phone && <p>Phone calls <a href={telLink(settings.phone)}>{settings.phone}</a></p>}
@@ -36,6 +38,7 @@ const Footer = ({ settings, offers, works }) => {
       ))}
       {social.length > 0 && (
         <p className="elsewhere">
+          <b>Follow us</b>
           {social.map(([name, link]) => <a key={name} href={link} target="_blank" rel="noopener">{name}</a>)}
         </p>
       )}

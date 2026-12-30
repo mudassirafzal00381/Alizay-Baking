@@ -399,3 +399,17 @@ Read from the online menu copy (41 products) on 30 December 2026.
 - Seven rules were broken on purpose; each time a test failed, as it should.
 - Found and corrected on the way: Cart lay over the name at 360 px, the checkout jumped while opening, stars for Google could have stood without a review on the page.
 - Not tested: real phones, a screen reader, sending on WhatsApp, the load test, a real domain, the live website and servers.
+
+## Google, social pages and speed (30 December 2026, branch `website-seo`)
+
+Asked for by the owner: be found in Google in Muzaffargarh, links to Facebook, Instagram and TikTok, a faster website. Guide for the owner: `docs/GOOGLE.md`.
+
+- **Why it was not in Google:** the online copy said `noindex`, and its robots.txt closed every page. Now open through `SHOW_IN_GOOGLE` in `netlify.toml`, only for the website itself, never for previews or this computer.
+- **Words people search for:** titles and descriptions for bakery, cake delivery, cake price, birthday, wedding, anniversary, custom cake and cake shop, each with Muzaffargarh; main heading and a paragraph on the first page; headings of the types. All five occasions are in the sitemap (67 addresses with the menu copy, 41 photos). No two pages have the same title. The first page had lost the name of the bakery in its title.
+- **Facts for Google:** name of the website, prices from, menu, the three social pages.
+- **Social pages:** in the footer, near the reviews, in the admin settings (new field TikTok) and in the app. The website shows them even before they are saved in Settings (`SOCIAL`).
+- **Speed:** lower parts of a page are drawn when somebody comes near them. First page, processor slowed down 4 times, 9 runs each in turn: blocked 500 ms before, 152 ms now. Pages to look at may use a menu up to 10 minutes old instead of waiting for the database; cart, checkout and custom cake at most 1 minute.
+- **Found on the way:** the saved menu did not know which database it came from (now in its name); "Design your own" stopped at the wrong place with the late drawing (corrected, checked at four sizes).
+- **Stays:** Netlify's free server is in Ohio, so the first answer in Pakistan took 0.7 to 1.2 s. Another region needs a paid plan.
+- Position in Google cannot be promised or tested here. Google Business Profile and Search Console need the owner.
+- **Tests:** 1007 unit tests, admin 100 pages, website 84 pages with 3 test orders, app 70 screens: no problem. Six rules broken on purpose were all noticed. The database rules did not change and were not run again. Not tested: the live website, real phones.

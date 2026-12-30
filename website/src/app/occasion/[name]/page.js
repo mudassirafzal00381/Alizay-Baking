@@ -2,11 +2,13 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { placeWords, VENUE } from '../../../../../customer-app/src/utils/shopFacts.js';
 import CakeDrawing from '../../../components/CakeDrawing';
+import Facts from '../../../components/Facts';
 import Products from '../../../components/Products';
 import StartCake from '../../../components/StartCake';
 import Voices from '../../../components/Voices';
 import Works from '../../../components/Works';
 import { whatsappLink } from '../../../lib/contact';
+import { pathData } from '../../../lib/data';
 import { menuPath } from '../../../lib/filters';
 import { LANDINGS, landingPath, leadWordsFor, perPound, productsFor, questionsAbout, servingsGuide, startingPrice, worksFor } from '../../../lib/occasions';
 import { getShop, getVoices } from '../../../lib/shop';
@@ -22,8 +24,8 @@ const find = async (params) => {
 };
 
 export const generateMetadata = async ({ params }) => {
-  const { landing, products, works, price, place, lead } = await find(params);
-  return pageInfo({ title: `${landing.title} in ${place}`, path: landingPath(landing.name), index: products.length + works.length > 0, image: works[0]?.photo,
+  const { landing, works, price, place, lead } = await find(params);
+  return pageInfo({ title: `${landing.title} in ${place}`, path: landingPath(landing.name), image: works[0]?.photo,
     description: `${landing.title} with home delivery in ${place}. ${price ? `${price.text}. ` : ''}Order at least ${lead.short} ahead.` });
 };
 
@@ -35,6 +37,7 @@ const Occasion = async ({ params }) => {
   const wedding = landing.slug === 'wedding';
   return (
     <>
+      <Facts data={pathData([['Home', '/'], [landing.title, landingPath(landing.name)]])} />
       <div className="head occasion">
         <div className="words">
           <h1>{landing.title} in {place}</h1>

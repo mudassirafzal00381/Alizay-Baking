@@ -9,6 +9,8 @@ import { LANDINGS, leadWordsFor, productsFor, questionsAbout, servingsGuide, sta
 import { answerWords, statusGuide, statusWords } from '../../website/src/lib/tracking.js';
 import { shopWindow, toProduct, toReviews, toVoices } from '../../website/src/lib/shop.js';
 import { similarTo } from '../../website/src/lib/similar.js';
+import { SOCIAL, socialPages } from '../../customer-app/src/utils/shopFacts.js';
+import { CONTACT } from '../../tools/catalog/contact.js';
 import { socialLinks } from '../../website/src/lib/contact.js';
 import { cakeDraft } from '../../website/src/lib/client/cakeDraft.js';
 import { getTimeline, WAITING_STATUS } from '../../customer-app/src/utils/timeline.js';
@@ -44,7 +46,7 @@ describe('first page', () => {
     const hero = container.querySelector('.hero');
     for (const words of ['Muzaffargarh', 'From PKR 1,500 per lb', 'At least 24 hours']) expect(hero).toHaveTextContent(words);
     expect(within(hero).getAllByRole('link').map((link) => link.textContent)).toEqual(['See the menu', 'Design your own']);
-    expect(container.querySelector('.where')).toHaveTextContent('We deliver in Muzaffargarh');
+    expect(container.querySelector('.where')).toHaveTextContent('Cake delivery in Muzaffargarh');
     expect(container.querySelector('.where')).toHaveTextContent('PKR 300');
   });
 
@@ -111,13 +113,13 @@ describe('pages of occasions', () => {
     expect(servingsGuide({}, [2, 12])).toEqual([{ pounds: 2, people: expect.stringContaining('8 to 12'), tiers: 1 }, { pounds: 12, people: expect.stringContaining('48 to 72'), tiers: 3 }]);
   });
 
-  it('answers 404 for other names, and the map of the website has only pages with something on them', async () => {
+  it('answers 404 for other names, and the map of the website has every occasion, but no empty portfolio', async () => {
     await expect(open('halloween')).rejects.toThrow('404');
     expect(productsFor('Birthday', [product('x', { stock: 0 })])).toEqual([]);
     now.shop.occasions = [];
     const paths = (await sitemap()).map(({ url }) => new URL(url).pathname);
     expect(paths).toContain('/occasion/birthday');
-    expect(paths).not.toContain('/occasion/eid');
+    expect(paths).toContain('/occasion/eid');
     expect(paths).not.toContain('/our-cakes');
   });
 });
@@ -169,6 +171,10 @@ describe('reviews', () => {
     expect(toVoices(ROWS, 'Wedding').map((item) => item.id)).toEqual(['google']);
   });
   it('a review entered by the bakery is not a review of a product', () => { expect(toReviews(ROWS, 'cake').map((item) => item.id)).toEqual(['app']); });
+  it('links to the pages of the bakery, and what Settings says comes first', () => {
+    expect(socialLinks(socialPages({ instagram: 'https://instagram.com/new', facebook: ' ' }))).toEqual([['Instagram', 'https://instagram.com/new'], ['Facebook', SOCIAL.facebook], ['TikTok', SOCIAL.tiktok]]);
+    expect(SOCIAL).toEqual({ facebook: CONTACT.facebook, instagram: CONTACT.instagram, tiktok: CONTACT.tiktok });
+  });
   it('links to Google and Instagram', () => { expect(socialLinks({ instagram: 'https://instagram.com/x', googleLink: 'https://g.page/x' }).map(([name]) => name)).toEqual(['Instagram', 'Google']); });
 });
 

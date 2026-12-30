@@ -6,7 +6,7 @@ import { whatsappLink } from '../../lib/contact';
 import { getShop } from '../../lib/shop';
 import { pageInfo } from '../../lib/site';
 
-export const metadata = pageInfo({ title: 'Contact', path: '/contact', description: 'WhatsApp, phone, address, opening times and a message form of Alizay Baking.' });
+export const metadata = pageInfo({ title: 'Cake Shop in Muzaffargarh: Contact', path: '/contact', description: 'Order a cake in Muzaffargarh by WhatsApp or phone: phone, address, opening times and a message form of Alizay Baking.' });
 
 const Contact = async () => {
   const { settings } = await getShop();

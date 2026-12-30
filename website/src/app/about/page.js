@@ -6,7 +6,7 @@ import Voices from '../../components/Voices';
 import { getShop, getVoices } from '../../lib/shop';
 import { pageInfo } from '../../lib/site';
 
-export const metadata = pageInfo({ title: 'About us', path: '/about', description: 'Who bakes your cake, and how ordering works.' });
+export const metadata = pageInfo({ title: 'About our Home Bakery in Muzaffargarh', path: '/about', description: 'Alizay Baking is a home bakery in Muzaffargarh. Who bakes your cake, and how ordering works.' });
 
 const About = async () => {
   const { about, categories, settings, works } = await getShop();

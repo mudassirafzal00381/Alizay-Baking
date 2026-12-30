@@ -29,6 +29,7 @@ const DEFAULT_SETTINGS = {
   whatsapp: '',
   instagram: '',
   facebook: '',
+  tiktok: '',
   address: '',
   mapsLink: '',
   foodLicence: '',
@@ -91,7 +92,7 @@ const prepareSettings = (form) => {
   for (const [key, label] of [['phone', 'phone'], ['whatsapp', 'WhatsApp']]) {
     if (text(key) && !/^\+?\d{10,15}$/.test(text(key).replace(/[\s()-]/g, ''))) return { problem: `Please enter a valid ${label} number.` };
   }
-  for (const [key, label] of [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['googleLink', 'Google'], ['playStoreLink', 'Google Play'], ['appStoreLink', 'App Store']]) {
+  for (const [key, label] of [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['tiktok', 'TikTok'], ['googleLink', 'Google'], ['playStoreLink', 'Google Play'], ['appStoreLink', 'App Store']]) {
     if (text(key) && !isWebLink(text(key))) return { problem: `The ${label} link must start with https://` };
   }
   if (text('mapsLink') && readMapLink(text('mapsLink')) !== text('mapsLink')) return { problem: 'The Google Maps link must start with https://maps.app.goo.gl/ or https://www.google.com/maps' };
@@ -115,7 +116,7 @@ const prepareSettings = (form) => {
     if (price === null) return { problem: `Please enter a price above 0 for "${name}".` };
     tiers.push({ ...tier, name, price });
   }
-  const cleaned = Object.fromEntries(['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook', 'address', 'mapsLink', 'googleLink', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink', 'paymentAccounts'].map(key => [key, text(key)]));
+  const cleaned = Object.fromEntries(['storeName', 'email', 'phone', 'whatsapp', 'instagram', 'facebook', 'tiktok', 'address', 'mapsLink', 'googleLink', 'foodLicence', 'deliveryAreas', 'playStoreLink', 'appStoreLink', 'paymentAccounts'].map(key => [key, text(key)]));
   return { data: { ...form, ...cleaned, ...delivery, ...offers, ...cakePlan, advancePercent: percent, advanceFrom: from, advanceForCustom: form.advanceForCustom === true, customPricingTiers: tiers } };
 };
 
@@ -299,6 +300,18 @@ const Settings = () => {
                   className="glass" 
                   style={{ width: '100%', padding: '0.75rem', border: '1px solid var(--glass-border)', borderRadius: '8px', outline: 'none' }} 
                   placeholder="https://facebook.com/alizaybaking"
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>TikTok Link</label>
+                <input 
+                  type="text" 
+                  aria-label="TikTok Link"
+                  value={settings.tiktok || ''} 
+                  onChange={(e) => setSettings({...settings, tiktok: e.target.value})}
+                  className="glass" 
+                  style={{ width: '100%', padding: '0.75rem', border: '1px solid var(--glass-border)', borderRadius: '8px', outline: 'none' }} 
+                  placeholder="https://www.tiktok.com/@alizay_baking"
                 />
               </div>
             </div>

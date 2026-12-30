@@ -4,7 +4,7 @@
 export const CONTACT = {
   phone: '03061919029', whatsapp: '03061919029', email: 'aleezaybaking@gmail.com',
   address: 'Qinwan Chowk, Near Khan Trust Plaza, Muzaffargarh',
-  instagram: 'https://www.instagram.com/alizay_baking', facebook: 'https://www.facebook.com/alizaybaking',
+  instagram: 'https://www.instagram.com/alizay_baking', facebook: 'https://www.facebook.com/alizaybaking', tiktok: 'https://www.tiktok.com/@alizay_baking',
 };
 export const contactChanges = (saved, id) => (id === 'global' ? Object.fromEntries(Object.entries(CONTACT).filter(([key, value]) => saved[key] !== value)) : {});
 export const CONTACT_RULES = { settings: contactChanges };

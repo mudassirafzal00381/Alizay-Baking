@@ -18,7 +18,7 @@ const find = async (searchParams) => {
 
 export const generateMetadata = async ({ searchParams }) => {
   const { filters, title, settings } = await find(searchParams);
-  return pageInfo({ title: title === 'Menu' ? `Cake Menu and Prices in ${placeWords(settings)}` : title, path: '/menu', description: `All cakes, cupcakes, cookies and more, with prices in rupees. Home delivery in ${placeWords(settings)} or pickup.`, index: Object.keys(filters).length === 0 });
+  return pageInfo({ title: title === 'Menu' ? `Cake Prices and Menu in ${placeWords(settings)}` : title, path: '/menu', description: `All cakes, cupcakes, cookies and more, with prices in rupees. Home delivery in ${placeWords(settings)} or pickup.`, index: Object.keys(filters).length === 0 });
 };
 
 const Menu = async ({ searchParams }) => {

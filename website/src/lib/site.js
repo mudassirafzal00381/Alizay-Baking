@@ -2,11 +2,13 @@
 const host = process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:3200');
 export const SITE_URL = host.replace(/\/+$/, '');
 
-// Only the finished website with the real menu may appear in Google; tests and previews never
-export const IN_GOOGLE = process.env.SHOP_DATABASE === 'production' && process.env.SHOW_IN_GOOGLE === 'yes';
+// Only where the owner has said yes (netlify.toml, or the settings of the host). Never the test
+// database of this computer, and never an address that only this computer knows.
+export const mayShow = ({ SHOP_DATABASE, SHOW_IN_GOOGLE } = process.env, site = SITE_URL) => SHOW_IN_GOOGLE === 'yes' && SHOP_DATABASE !== 'local' && !/\/\/localhost/.test(site);
+export const IN_GOOGLE = mayShow({ SHOP_DATABASE: process.env.SHOP_DATABASE, SHOW_IN_GOOGLE: process.env.SHOW_IN_GOOGLE });
 
 export const pageInfo = ({ title, description, path, image, index = true }) => ({
-  title,
+  title: path === '/' ? { absolute: `${title} | Alizay Baking` } : title, // the first page does not get the name from the layout
   description,
   alternates: { canonical: path },
   ...(index ? {} : { robots: { index: false, follow: false } }),

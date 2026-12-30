@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { areasOf } from '../../../../customer-app/src/utils/delivery.js';
 import { oneFee } from '../../../../customer-app/src/utils/pricing.js';
-import { areaNames, daysWords, FACTS, leadWords, openingTimes, OUTSIDE, shopMapLink, slotTimes, VENUE, whereWords } from '../../../../customer-app/src/utils/shopFacts.js';
+import { areaNames, daysWords, FACTS, leadWords, openingTimes, OUTSIDE, placeWords, shopMapLink, slotTimes, VENUE, whereWords } from '../../../../customer-app/src/utils/shopFacts.js';
 import { areaPrice, deliveryWords } from '../../../../customer-app/src/utils/shopWords.js';
 import Table from '../../components/Table';
 import { getShop } from '../../lib/shop';
 import { pageInfo } from '../../lib/site';
 
-export const generateMetadata = async () => pageInfo({ title: 'Delivery areas and charges', path: '/delivery', description: `${deliveryWords((await getShop()).settings)} See where we deliver.` });
+export const generateMetadata = async () => { const { settings } = await getShop(); return pageInfo({ title: `Cake Delivery in ${placeWords(settings)}: Charges`, path: '/delivery', description: `${deliveryWords(settings)} See where we deliver, the times, and how early to order your cake.` }); };
 
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 

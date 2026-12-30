@@ -21,7 +21,7 @@ const Voices = ({ voices, settings, most = 3, short = false, title = 'What custo
           </li>
         ))}
       </ul>
-      {more.length > 0 && <p className="elsewhere-links">See more on {more.map(([name, link], index) => <span key={name}>{index > 0 && ' and '}<a href={link} target="_blank" rel="noopener">{name}</a></span>)}</p>}
+      {more.length > 0 && <p className="elsewhere-links">See more on {more.map(([name, link], index) => <span key={name}>{index > 0 && (index === more.length - 1 ? ' and ' : ', ')}<a href={link} target="_blank" rel="noopener">{name}</a></span>)}</p>}
     </section>
   );
 };

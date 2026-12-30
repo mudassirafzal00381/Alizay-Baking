@@ -8,6 +8,10 @@
   # website itself changed. The first check lets a build without an earlier version go ahead.
   ignore = "[ \"$CACHED_COMMIT_REF\" != \"$COMMIT_REF\" ] && git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ../customer-app/src ../customer-app/assets ../netlify.toml"
 
+# Only the website itself may be in Google, not the previews of new versions. The owner asked for it on 30 December 2026.
+[context.production.environment]
+  SHOW_IN_GOOGLE = "yes"
+
 [build.environment]
   DATABASE = "staging"
   NODE_VERSION = "22"

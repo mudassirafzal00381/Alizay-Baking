@@ -214,7 +214,7 @@ describe('settings', () => {
 
   it.each([
     ['Store Name', ' '], ['Contact Email', 'nonsense'], ['Phone Number', '12'], ['Instagram Link', 'instagram.com/x'],
-    ['Facebook Link', 'javascript:alert(1)'], ['Option Name', ''], ['Option Price', ''], ['Option Price', '-4'],
+    ['Facebook Link', 'javascript:alert(1)'], ['TikTok Link', 'tiktok.com/@x'], ['Option Name', ''], ['Option Price', ''], ['Option Price', '-4'],
   ])('refuses %s "%s"', async (label, value) => {
     await openPage('/settings', { docs });
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
