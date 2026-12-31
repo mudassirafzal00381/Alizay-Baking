@@ -39,7 +39,7 @@ export default (phase) => {
     outputFileTracingRoot: root,
     outputFileTracingIncludes: { '/photo/*': ['../customer-app/assets/**/*.png', './assets/*.png'] }, // read by src/lib/photo.js
     images: {
-      localPatterns: [{ pathname: '/photo/**' }, { pathname: '/_next/static/media/**' }],
+      localPatterns: [{ pathname: '/photo/**' }, { pathname: '/cakes/**' }, { pathname: '/_next/static/media/**' }],
       minimumCacheTTL: 2678400, // the address of a photo changes when the photo does
     },
   };

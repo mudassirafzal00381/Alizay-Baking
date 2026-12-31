@@ -7,6 +7,7 @@ import { datesFor } from '../lib/cakeForm';
 import { useReady } from '../lib/client/useReady';
 import CakeDrawing, { COLOURS, SPONGES } from './CakeDrawing';
 import Estimate from './Estimate';
+import WrittenCake from './WrittenCake';
 
 const TIERS = [['One', 1], ['Two', 2], ['Three', 3], ['Four', 4]];
 const TOPS = ['Candles', 'Roses', 'Cherries'];
@@ -41,7 +42,13 @@ const CakeMaker = ({ rules = {} }) => {
   const start = () => startFrom({ guests, date, time: '', pounds: null, tiers: chosen, finish, flavour: sponge[0], colours: `${colour[0]} icing`, topping: top, message: text });
   return (
     <div className="maker">
-      <CakeDrawing tiers={tiers} colour={colour[0]} sponge={sponge[0]} top={top} words={text} label={`Drawing of a cake: ${wish}`} />
+      <div className="show">
+        <WrittenCake words={text} colour={colour[0]} />
+        <figure>
+          <CakeDrawing tiers={tiers} colour={colour[0]} sponge={sponge[0]} top={top} words={text} label={`Drawing of a cake: ${wish}`} />
+          <figcaption>The photo is our own cake with your words and icing colour. The drawing shows your tiers, sponge and topping.</figcaption>
+        </figure>
+      </div>
       <fieldset disabled={!ready}>
         <label htmlFor="cake-words">Words on the cake</label>
         <input id="cake-words" type="text" maxLength={26} value={words} onChange={(event) => setWords(event.target.value)} autoComplete="off" />

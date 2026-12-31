@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Proof of real work: the first page, pages of occasions, portfolio, reviews, About, tracking.
 // The main rule: what the owner has not entered is not on the website.
+import { existsSync } from 'node:fs';
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -76,6 +77,19 @@ describe('first page', () => {
     expect([...container.querySelectorAll('.treats img')].map((img) => img.alt)).toEqual(['Cake a, made by us', 'Cake b, made by us', 'Cake c, made by us']);
     expect(container.querySelector('.treats svg')).toBeNull();
     expect([...container.querySelectorAll('.wall h3')].map((name) => name.textContent)).toEqual(['Cake d', 'Cake e', 'Cake f', 'Cake g', 'Cake h']);
+  });
+
+  it('shows two real cakes to couples, and only when there are wedding cakes to order', async () => {
+    expect(render(await Home()).container.querySelector('.big-day')).toBeNull();
+    cleanup();
+    now.shop.products = [product('rose', { category: 'Wedding Cakes' })];
+    now.shop.categories = [{ id: 'w', name: 'Wedding Cakes' }];
+    const part = render(await Home()).container.querySelector('.big-day');
+    expect(part.querySelector('svg')).toBeNull();
+    const photos = [...part.querySelectorAll('img')];
+    expect(photos).toHaveLength(2);
+    photos.forEach((img) => { expect(img.alt).toMatch(/made by us$/); expect(existsSync(`website/public${img.getAttribute('src')}`)).toBe(true); });
+    expect(within(part).getByRole('link', { name: 'See wedding cakes' })).toHaveAttribute('href', '/occasion/wedding');
   });
 
   it('takes the picture of an occasion from our own cakes first', () => {

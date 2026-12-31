@@ -424,3 +424,12 @@ Asked for by the owner: take the real pictures from Instagram, new background, s
 - **Stays:** the other products keep their older pictures; seven still have none.
 - **Tests:** rules and server 1135 passed. Unit tests passed; 40 in the app and admin first ran out of time on a computer short of memory and passed when repeated alone. Apply, undo and apply again rehearsed in the emulator. Five rules broken on purpose were all noticed.
 - **Found:** the online copy still had the security rules of 27 December, without the portfolio. They must be published before the photos.
+
+## Real cakes in "Getting married?" and "Write a name on it" (31 December 2026, branch `website-real-photos`)
+
+Asked for by the owner: real cakes in these two sections, with fine movement.
+
+- **Getting married?** Our cake with the bride and groom rises, our mehndi cake rolls in, a light passes over it and petals fall twice, then it is quiet.
+- **Write a name on it:** the visitor's words are written letter by letter on a photo of our own cake, in the chosen icing. The small drawing beside it still shows tiers, sponge and topping, and a sentence says which is which. The choices and the way into the custom cake form did not change.
+- **Changed in the photos** (`website/public/cakes/`): from the couple cake the "Happy Anniversary" sign was taken off, from the pink cake the old writing; the other four icings are the pink cake coloured on the computer.
+- **How:** `Reveal.js` (starts when seen and the picture has arrived, after 6 seconds at the latest; nothing moves for visitors who want less movement), `WrittenCake.js`, `lib/lettering.js`. No new package.

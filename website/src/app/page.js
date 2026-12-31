@@ -8,6 +8,7 @@ import CakeDrawing from '../components/CakeDrawing';
 import CakeMaker from '../components/CakeMaker';
 import Facts from '../components/Facts';
 import Products from '../components/Products';
+import Reveal from '../components/Reveal';
 import Search from '../components/Search';
 import Tiles from '../components/Tiles';
 import Voices from '../components/Voices';
@@ -116,10 +117,14 @@ const Home = async () => {
       )}
 
       {weddings && (
-        <section className="big-day">
-          <CakeDrawing colour="White" top="Roses" label="Drawing of a white wedding cake with three tiers and roses on top" />
+        <Reveal as="section" className="big-day">
+          <div className="cakes">
+            <span><Image src="/cakes/mehndi.webp" alt="Mehndi cake with a dholki and a flower garland, made by us" width={640} height={617} sizes="(max-width: 800px) 44vw, 260px" /></span>
+            <span><Image src="/cakes/wedding.webp" alt="White cake with a bride and groom, gold pearls and red roses, made by us" width={900} height={928} sizes="(max-width: 800px) 80vw, 480px" /></span>
+            {Array.from({ length: 9 }, (_, i) => <i key={i} aria-hidden="true" />)}
+          </div>
           <div><h2>Getting married?</h2><p>Tiers, flowers and your colours, baked for your date.</p><Link className="main" href={landingPath('Wedding')}>See wedding cakes</Link></div>
-        </section>
+        </Reveal>
       )}
 
       <section className="band sky" id="cake">
